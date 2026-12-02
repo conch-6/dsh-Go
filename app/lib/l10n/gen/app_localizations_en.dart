@@ -7736,7 +7736,7 @@ class L10nEn extends L10n {
 
   @override
   String get companionScreenHint =>
-      'She watches the screen with you and speaks up when something catches her eye; the screen itself is not kept, only her last few remarks';
+      'She watches the screen with you and speaks up when something catches her eye; screenshots and the text on screen are not kept';
 
   @override
   String get companionScreenNeedsAccess =>
@@ -7758,6 +7758,16 @@ class L10nEn extends L10n {
 
   @override
   String get companionScreenVisionModel => 'Model for screen images';
+
+  @override
+  String get companionScreenMemory => 'Remember what you watch together';
+
+  @override
+  String get companionScreenMemoryHint =>
+      'What you saw together, what she said and how you answered become shared memories and her diary';
+
+  @override
+  String get companionScreenMemoryNotSaved => 'This choice was not saved and may go back after a restart';
 
   @override
   String get companionScreenVisionChoose => 'Choose a model that accepts images';
@@ -15234,6 +15244,14 @@ class L10nEn extends L10n {
 
   @override
   String get phoneSelfCheckPartial => 'Partial check — only observed items have results';
+
+  @override
+  String get phoneTraceSelfCheckScope =>
+      'Read the current screen locally three times and verify each call\'s saved timing record by reading it back. No model is called. This check is separate from the background self-check report above.';
+
+  @override
+  String get phoneTraceSelfCheckTiming =>
+      'T runs from starting this batch until its actual work finishes. It excludes subsequent saving and readback. Σ is the sum of the three read-call intervals, and R = T − Σ. The addition check passes only for complete, ordered intervals with nonnegative R. Measured 0 ms stays zero; the nonzero condition is checked separately.';
 
   @override
   String get phoneSelfCheckScope =>

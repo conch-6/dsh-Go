@@ -7273,7 +7273,7 @@ class L10nZh extends L10n {
   String get companionScreen => '陪你看屏幕';
 
   @override
-  String get companionScreenHint => '陪你一起看屏幕，看到有意思的就说出来；屏幕内容不会存下来，她只记得自己刚说过的几句';
+  String get companionScreenHint => '陪你一起看屏幕，看到有意思的就说出来；截图和屏幕上的原文都不会存下来';
 
   @override
   String get companionScreenNeedsAccess => '要先打开手机操控的无障碍，或者允许她录屏';
@@ -7292,6 +7292,15 @@ class L10nZh extends L10n {
 
   @override
   String get companionScreenVisionModel => '看图使用的模型';
+
+  @override
+  String get companionScreenMemory => '看屏时的事也记住';
+
+  @override
+  String get companionScreenMemoryHint => '一起看到的事、她说的话和你的回应，会记成你们的共同回忆和她的日记';
+
+  @override
+  String get companionScreenMemoryNotSaved => '这个选择没能保存，重启后可能会恢复原样';
 
   @override
   String get companionScreenVisionChoose => '选择支持图片的模型';
@@ -14425,6 +14434,13 @@ class L10nZh extends L10n {
 
   @override
   String get phoneSelfCheckPartial => '部分自检：仅已观察的项目有结果';
+
+  @override
+  String get phoneTraceSelfCheckScope => '在本机读取当前屏幕三次，并保存、读回各次调用的计时记录。不会调用模型。这项检查独立于上面的后台自检报告。';
+
+  @override
+  String get phoneTraceSelfCheckTiming =>
+      'T 从发起本轮读屏到实际执行结束，不包含之后的保存与读回。Σ 是三个读取调用区间之和，R = T − Σ。区间完整、有序且 R 非负时，加和检查才通过。实际 0 毫秒保留原值；非零条件单独判断。';
 
   @override
   String get phoneSelfCheckScope => '使用已选择并连接的通道和临时展示屏。应用启动、文字输入、截图、OCR及主屏受扰情况均未测试。清理通过不代表展示屏创建成功。';

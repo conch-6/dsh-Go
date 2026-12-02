@@ -4,7 +4,7 @@ import io.github.ccch1mneyyy.dsh_app.phone.SensitiveWords
 
 // The compact screen text the model reads:
 //
-//   屏幕 s7 · 高德地图 · 竖屏 · 键盘收起 · 共 12 项
+//   屏幕 s7·高德地图·竖屏·键盘收起·共 12 项
 //   顶部
 //     [1] 按钮 返回
 //     [2] 输入框 "瑞幸咖啡" 已聚焦
@@ -77,6 +77,11 @@ class ScreenElement(
     val key: String,
     /** Masked content and state, not just the stable action-target identity. */
     internal val observationKey: String = fingerprint,
+    /** Independent, masked content description for literal selectors; not input contents. */
+    val description: String? = null,
+    /** Readable, masked INPUT content; null for secrets or unknown content, not an empty-value claim. */
+    val value: String? = null,
+    val focused: Boolean = false,
 )
 
 class FormattedScreen(
@@ -185,7 +190,7 @@ object ScreenFormat {
         // l10n:keep model screen format
         val app = clean(input.appLabel) ?: input.packageName ?: "未知应用"
         // l10n:keep model screen format
-        header.append("屏幕 ${input.screenId} · $app · $orientation · $keyboard · 共 $count 项")
+        header.append("屏幕 ${input.screenId}·$app·$orientation·$keyboard·共 $count 项")
         for (note in notes) header.append('\n').append(note)
         // l10n:keep model screen format
         if (count == 0) header.append('\n').append("（没有可读的元素）")
@@ -303,6 +308,13 @@ object ScreenFormat {
             horizontal = horizontal, viewId = node.viewId, sensitiveWord = sensitive, listId = listId, parentId = parentId,
             fingerprint = fingerprint(), key = key,
             observationKey = observationKey(),
+            description = clean(node.desc)?.let { clip(it, FULL_CAP) },
+            value = when {
+                kind != ElementKind.INPUT || node.password || secret -> null
+                node.showingHint -> ""
+                else -> content
+            },
+            focused = kind == ElementKind.INPUT && node.focused,
         )
     }
 

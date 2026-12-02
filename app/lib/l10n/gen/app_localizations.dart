@@ -13515,7 +13515,7 @@ abstract class L10n {
   /// No description provided for @companionScreenHint.
   ///
   /// In zh, this message translates to:
-  /// **'陪你一起看屏幕，看到有意思的就说出来；屏幕内容不会存下来，她只记得自己刚说过的几句'**
+  /// **'陪你一起看屏幕，看到有意思的就说出来；截图和屏幕上的原文都不会存下来'**
   String get companionScreenHint;
 
   /// No description provided for @companionScreenNeedsAccess.
@@ -13553,6 +13553,24 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'看图使用的模型'**
   String get companionScreenVisionModel;
+
+  /// No description provided for @companionScreenMemory.
+  ///
+  /// In zh, this message translates to:
+  /// **'看屏时的事也记住'**
+  String get companionScreenMemory;
+
+  /// No description provided for @companionScreenMemoryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'一起看到的事、她说的话和你的回应，会记成你们的共同回忆和她的日记'**
+  String get companionScreenMemoryHint;
+
+  /// No description provided for @companionScreenMemoryNotSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个选择没能保存，重启后可能会恢复原样'**
+  String get companionScreenMemoryNotSaved;
 
   /// No description provided for @companionScreenVisionChoose.
   ///
@@ -26873,6 +26891,18 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'部分自检：仅已观察的项目有结果'**
   String get phoneSelfCheckPartial;
+
+  /// No description provided for @phoneTraceSelfCheckScope.
+  ///
+  /// In zh, this message translates to:
+  /// **'在本机读取当前屏幕三次，并保存、读回各次调用的计时记录。不会调用模型。这项检查独立于上面的后台自检报告。'**
+  String get phoneTraceSelfCheckScope;
+
+  /// No description provided for @phoneTraceSelfCheckTiming.
+  ///
+  /// In zh, this message translates to:
+  /// **'T 从发起本轮读屏到实际执行结束，不包含之后的保存与读回。Σ 是三个读取调用区间之和，R = T − Σ。区间完整、有序且 R 非负时，加和检查才通过。实际 0 毫秒保留原值；非零条件单独判断。'**
+  String get phoneTraceSelfCheckTiming;
 
   /// No description provided for @phoneSelfCheckScope.
   ///

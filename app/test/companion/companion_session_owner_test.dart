@@ -16,6 +16,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 class _RpcHost extends DshCarrier {
   _RpcHost(this.name);
@@ -56,6 +57,39 @@ class _RpcHost extends DshCarrier {
       _ => throw StateError('unexpected RPC $endpoint'),
     });
   }
+}
+
+/// The real SharedPreferences cache sits above this platform backing. Only one
+/// binding write can be refused; all other keys and later writes are unchanged.
+class _BindingPreferences extends InMemorySharedPreferencesStore {
+  _BindingPreferences() : super.empty();
+
+  bool refuseNextBinding = false;
+  int bindingWrites = 0;
+
+  @override
+  Future<bool> setValue(String type, String key, Object value) async {
+    if (key == 'flutter.companion_sessions') {
+      bindingWrites++;
+      if (refuseNextBinding) {
+        refuseNextBinding = false;
+        return false;
+      }
+    }
+    return super.setValue(type, key, value);
+  }
+}
+
+_BindingPreferences _bindingPreferences() {
+  final previous = SharedPreferencesStorePlatform.instance;
+  final platform = _BindingPreferences();
+  SharedPreferences.resetStatic();
+  SharedPreferencesStorePlatform.instance = platform;
+  addTearDown(() {
+    SharedPreferences.resetStatic();
+    SharedPreferencesStorePlatform.instance = previous;
+  });
+  return platform;
 }
 
 class _ActiveHost extends ActiveHostController {
@@ -217,7 +251,7 @@ void main() {
     };
     final first = room.sessions.ensureForCharacter(role, memoryArchiveId: archive, memoryControlRevision: 4);
     await started.future.timeout(const Duration(seconds: 5));
-    final fresh = room.sessions.startNewForCharacter(role, memoryArchiveId: archive, memoryControlRevision: 4);
+    final fresh = room.sessions.startNewForCharacter(role, memoryArchiveId: archive, memoryControlRevision: 4, memoryHistoryAfterSeq: 0);
     room.a.held['session/create'] = (_) async => const RpcOk({'sessionId': 'other-still-live'});
     expect((await room.sessions.ensureForCharacter(other)).sessionId, 'other-still-live');
     expect(room.a.argsOf('workspace/archiveSession'), isEmpty);
@@ -241,6 +275,200 @@ void main() {
     expect((saved['character:"local:local":"import:one"'] as Map)['id'], 'fresh-role');
   });
 
+  test('a restarted room keeps its phone screen cutoff through model changes and preference reload', () async {
+    final platform = _bindingPreferences();
+    final room = _Room();
+    await room.loaded();
+    const role = 'import:screen-room';
+    const archive = 'phone-archive';
+    const model = ModelSelection(provider: 'deepseek', model: 'deepseek-chat');
+    final first = await room.sessions.ensureForCharacter(role, memoryArchiveId: archive, memoryControlRevision: 4);
+    expect(first.phoneScreenAfterSeq, 0, reason: 'first binding still admits her unbound phone lines');
+    room.a.held['session/create'] = (_) async => const RpcOk({'sessionId': 'restarted-room'});
+    final fresh = await room.sessions.startNewForCharacter(
+      role,
+      memoryArchiveId: archive,
+      memoryControlRevision: 4, memoryHistoryAfterSeq: 0,
+      phoneScreenAfterSeq: 23,
+    );
+    expect(fresh.phoneScreenAfterSeq, 23);
+    await room.sessions.rememberModel(
+      HostRef.local,
+      role,
+      fresh.sessionId,
+      model,
+    );
+    expect(room.sessions.ofCharacter(HostRef.local, role)!.phoneScreenAfterSeq, 23);
+    room.a.held['session/create'] = (_) async => const RpcOk({'sessionId': 'same-archive-replacement'});
+    room.a.held['session/modelCatalog'] = (_) async => RpcOk({'default': model.toJson()});
+    final replacement = await room.sessions.ensureForCharacter(
+      role,
+      memoryArchiveId: archive,
+      memoryControlRevision: 5,
+    );
+    expect(replacement.phoneScreenAfterSeq, 23, reason: 'a phone generation replacement is still after that restart');
+    expect(replacement.model?.toJson(), model.toJson());
+    expect(room.a.argsOf('session/modelCatalog'), hasLength(1));
+    final stored = jsonDecode((await platform.getAll())['flutter.companion_sessions']! as String) as Map;
+    expect((stored['character:"local:local":"import:screen-room"'] as Map)['phoneScreenAfterSeq'], 23);
+    SharedPreferences.resetStatic();
+    room.container.invalidate(companionSessionsProvider);
+    await room.sessions.ready;
+    final reopened = room.sessions.ofCharacter(HostRef.local, role)!;
+    expect(reopened.sessionId, replacement.sessionId);
+    expect(reopened.phoneScreenAfterSeq, 23);
+    expect(reopened.memoryArchiveId, archive);
+    room.a.held['session/create'] = (_) async => const RpcOk({'sessionId': 'another-archive'});
+    room.a.held['session/modelCatalog'] = (_) async => RpcOk({'default': model.toJson()});
+    final other = await room.sessions.ensureForCharacter(
+      role,
+      memoryArchiveId: 'new-phone-archive',
+      memoryControlRevision: 0,
+    );
+    expect(other.phoneScreenAfterSeq, 0, reason: 'sequence numbers from another phone archive are not a cutoff here');
+    expect(other.model?.toJson(), model.toJson());
+    expect(room.a.argsOf('session/modelCatalog'), hasLength(2));
+    expect(CompanionBinding.fromJson(const {'id': 'legacy', 'full': true}).phoneScreenAfterSeq, 0);
+  });
+
+  test('a refused save of an ordinary binding still serves this visit', () async {
+    final platform = _bindingPreferences();
+    final room = _Room();
+    await room.sessions.ready;
+    const role = 'import:ordinary-save';
+    platform.refuseNextBinding = true;
+    final binding = await room.sessions.ensureForCharacter(role, memoryArchiveId: 'phone-archive', memoryControlRevision: 4);
+    expect(room.sessions.ofCharacter(HostRef.local, role), same(binding));
+    expect(platform.bindingWrites, 1);
+  });
+
+  test('a refused binding save reports failure without a second write or a false cold restart', () async {
+    final platform = _bindingPreferences();
+    final room = _Room();
+    await room.sessions.ready;
+    const role = 'import:save-result';
+    const archive = 'phone-archive';
+    final first = await room.sessions.ensureForCharacter(role, memoryArchiveId: archive, memoryControlRevision: 4);
+    final storedBefore = (await platform.getAll())['flutter.companion_sessions'];
+    room.a.held['session/create'] = (_) async => const RpcOk({'sessionId': 'unsaved-room'});
+    platform.refuseNextBinding = true;
+
+    expect(
+      await _outcome(room.sessions.startNewForCharacter(
+        role, memoryArchiveId: archive, memoryControlRevision: 4, memoryHistoryAfterSeq: 0, phoneScreenAfterSeq: 23,
+      )),
+      isA<StateError>(),
+    );
+    final live = room.sessions.ofCharacter(HostRef.local, role)!;
+    expect(live.sessionId, 'unsaved-room');
+    expect(live.phoneScreenAfterSeq, 23, reason: 'publication stays before the persistence acknowledgement');
+    expect(platform.bindingWrites, 2, reason: 'a local save failure must not enter the Dsh partial-create save');
+    expect((await platform.getAll())['flutter.companion_sessions'], storedBefore);
+    expect(
+      await room.sessions.ensureForCharacter(role, memoryArchiveId: archive, memoryControlRevision: 4)
+          .timeout(const Duration(seconds: 5)),
+      same(live),
+      reason: 'the failed save must release the per-role operation queue',
+    );
+    expect(platform.bindingWrites, 2, reason: 'reusing the live binding does not silently retry the failed write');
+
+    // A provider reload alone would still read the plugin's warm cache.
+    SharedPreferences.resetStatic();
+    room.container.invalidate(companionSessionsProvider);
+    await room.sessions.ready;
+    final reopened = room.sessions.ofCharacter(HostRef.local, role)!;
+    expect(reopened.sessionId, first.sessionId);
+    expect(reopened.phoneScreenAfterSeq, 0);
+    expect(reopened.memoryArchiveId, archive);
+    expect(room.a.argsOf('session/create'), hasLength(2));
+  });
+
+  test('a saved partial creation keeps its new room and cutoff after a cold preference read', () async {
+    final platform = _bindingPreferences();
+    final room = _Room();
+    await room.sessions.ready;
+    const role = 'import:partial-create';
+    const archive = 'phone-archive';
+    await room.sessions.ensureForCharacter(role, memoryArchiveId: archive, memoryControlRevision: 4);
+    room.a.held['session/create'] = (_) async => const RpcOk({'sessionId': 'partially-configured-room'});
+    room.a.held['agentPresets/select'] = (_) async =>
+        const RpcError(DshRemoteException('preset/denied', 'preset selection failed'));
+
+    expect(
+      await _outcome(room.sessions.startNewForCharacter(
+        role, memoryArchiveId: archive, memoryControlRevision: 4, memoryHistoryAfterSeq: 0, phoneScreenAfterSeq: 23,
+      )),
+      isA<DshRemoteException>().having((error) => error.code, 'code', 'preset/denied'),
+    );
+    expect(platform.bindingWrites, 2);
+    final stored = jsonDecode((await platform.getAll())['flutter.companion_sessions']! as String) as Map;
+    expect(stored['character:"local:local":"import:partial-create"'], containsPair('id', 'partially-configured-room'));
+    SharedPreferences.resetStatic();
+    room.container.invalidate(companionSessionsProvider);
+    await room.sessions.ready;
+    final reopened = room.sessions.ofCharacter(HostRef.local, role)!;
+    expect(reopened.sessionId, 'partially-configured-room');
+    expect(reopened.phoneScreenAfterSeq, 23);
+    expect(reopened.inlinePersona, isTrue);
+    final reused = await room.sessions.ensureForCharacter(role, memoryArchiveId: archive, memoryControlRevision: 4);
+    expect(reused.sessionId, reopened.sessionId);
+    expect(reused.phoneScreenAfterSeq, 23);
+    expect(reused.inlinePersona, isFalse);
+    expect(room.a.argsOf('session/create'), hasLength(2), reason: 'preset recovery reuses the saved partial creation');
+  });
+
+  test('a refused character forget reports failure and keeps the binding a cold reload finds', () async {
+    final platform = _bindingPreferences();
+    final room = _Room();
+    await room.sessions.ready;
+    const role = 'import:forget-result';
+    const archive = 'phone-archive';
+    final first = await room.sessions.ensureForCharacter(role, memoryArchiveId: archive, memoryControlRevision: 4);
+    final storedBefore = (await platform.getAll())['flutter.companion_sessions'];
+    final callsBefore = room.a.calls.length;
+    platform.refuseNextBinding = true;
+
+    await expectLater(
+      room.sessions.forgetCharacter(role).timeout(const Duration(seconds: 5)),
+      throwsA(isA<StateError>()),
+    );
+    expect(room.sessions.ofCharacter(HostRef.local, role)?.toJson(), first.toJson(),
+        reason: 'full mode keeps the saved host conversation before the app reopens');
+    expect(platform.bindingWrites, 2, reason: 'forget reports the refused write without retrying it');
+    expect((await platform.getAll())['flutter.companion_sessions'], storedBefore);
+    expect(room.a.calls, hasLength(callsBefore), reason: 'forget has no Host archive or allocation step');
+
+    // A provider reload alone would still read the plugin's warm cache.
+    SharedPreferences.resetStatic();
+    room.container.invalidate(companionSessionsProvider);
+    await room.sessions.ready.timeout(const Duration(seconds: 5));
+    final reopened = room.sessions.ofCharacter(HostRef.local, role)!;
+    expect(reopened.toJson(), first.toJson(), reason: 'the failed write leaves the old platform binding intact');
+    expect(platform.bindingWrites, 2);
+    expect(room.a.calls, hasLength(callsBefore));
+  });
+
+  test('a refused clear does not bring back a room a later clear removed', () async {
+    final platform = _bindingPreferences();
+    final room = _Room();
+    await room.sessions.ready;
+    const role = 'import:forget-twice';
+    await room.sessions.ensureForCharacter(role, memoryArchiveId: 'phone-archive', memoryControlRevision: 4);
+    platform.refuseNextBinding = true;
+
+    final refused = room.sessions.forgetCharacter(role);
+    final later = room.sessions.forgetCharacter(role);
+    await expectLater(refused.timeout(const Duration(seconds: 5)), throwsA(isA<StateError>()));
+    await later.timeout(const Duration(seconds: 5));
+    expect(platform.bindingWrites, 3);
+    expect(room.sessions.ofCharacter(HostRef.local, role), isNull);
+
+    SharedPreferences.resetStatic();
+    room.container.invalidate(companionSessionsProvider);
+    await room.sessions.ready.timeout(const Duration(seconds: 5));
+    expect(room.sessions.ofCharacter(HostRef.local, role), isNull, reason: 'live state and a cold start agree');
+  });
+
   test('a queued new conversation never continues on a replacement host', () async {
     _savedA();
     final room = _Room();
@@ -252,7 +480,7 @@ void main() {
       return archive.future;
     };
     final result = _outcome(room.sessions.startNewForCharacter(
-      companionBundledCharacterKey, memoryArchiveId: 'phone', memoryControlRevision: 0,
+      companionBundledCharacterKey, memoryArchiveId: 'phone', memoryControlRevision: 0, memoryHistoryAfterSeq: 0,
     ));
     await entered.future.timeout(const Duration(seconds: 5));
     room.host.change(_Room.bHost);
@@ -274,13 +502,13 @@ void main() {
       return created.future;
     };
     final retiring = _outcome(room.sessions.startNewForCharacter(
-      'pack:first', memoryArchiveId: 'phone', memoryControlRevision: 0,
+      'pack:first', memoryArchiveId: 'phone', memoryControlRevision: 0, memoryHistoryAfterSeq: 0,
     ));
     await entered.future.timeout(const Duration(seconds: 5));
     // The actual visit calls retirePending synchronously in updateCharacter.
     room.sessions.retirePending();
     final next = await room.sessions.startNewForCharacter(
-      'pack:next', memoryArchiveId: 'phone', memoryControlRevision: 0,
+      'pack:next', memoryArchiveId: 'phone', memoryControlRevision: 0, memoryHistoryAfterSeq: 0,
     );
     created.complete(const RpcOk({'sessionId': 'late-first'}));
     expect(await retiring, isA<DshClosedException>());

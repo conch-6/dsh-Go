@@ -157,6 +157,8 @@ class PrivilegedDisplayCore internal constructor(
         try {
             if (!BackgroundAfterVisual.validRequest(op, request.containsKey(Proto.AFTER_LOCAL_VISUAL),
                     request.get(Proto.AFTER_LOCAL_VISUAL))) throw Fault("invalidArguments")
+            if (!BackgroundRuntime.validRequest(op, request.containsKey(Proto.RUNTIME_WAIT),
+                    request.get(Proto.RUNTIME_WAIT))) throw Fault("invalidArguments")
             if (op == Proto.OP_PROBE) {
                 response.putBoolean(Proto.OK, true)
                 response.putInt(Proto.UID, Process.myUid())
@@ -167,6 +169,7 @@ class PrivilegedDisplayCore internal constructor(
                 response.putInt(Proto.BACKGROUND_COORDINATES, 1)
                 response.putInt(Proto.AFTER_LOCAL_VISUAL, 1)
                 response.putInt(Proto.REPLAY_NAVIGATION, 1)
+                response.putInt(Proto.RUNTIME_WAIT, 1)
                 // Protocol facts of this APK, not device checks: a device that cannot do something
                 // reports it from the real operation, with its own error code.
                 response.putInt(Proto.RELEASE_RECEIPT, 1)
@@ -350,7 +353,7 @@ class PrivilegedDisplayCore internal constructor(
             Proto.OP_TAP -> {
                 requireShown(pkg, expected?.uid)
                 tap(pkg, request)
-                sleepChecked(250)
+                waitAfterAction(request)
                 observeAfterAction(pkg, request, response, localVisual = localVisual)
                 if (localVisual) response.putString(Proto.VISUAL_CHANGE,
                     visualObservation?.changeFrom(previousVisual, SystemClock.uptimeMillis()) ?: "unavailable")
@@ -358,7 +361,7 @@ class PrivilegedDisplayCore internal constructor(
             Proto.OP_SCROLL -> {
                 requireShown(pkg, expected?.uid)
                 scroll(pkg, request)
-                sleepChecked(250)
+                waitAfterAction(request)
                 observeAfterAction(pkg, request, response, localVisual = localVisual)
                 if (localVisual) response.putString(Proto.VISUAL_CHANGE,
                     visualObservation?.changeFrom(previousVisual, SystemClock.uptimeMillis()) ?: "unavailable")
@@ -366,13 +369,13 @@ class PrivilegedDisplayCore internal constructor(
             Proto.OP_KEY -> {
                 requireShown(pkg, expected?.uid)
                 globalKey(request.getString(Proto.DIR))
-                sleepChecked(250)
+                waitAfterAction(request)
                 observeAfterAction(pkg, request, response)
             }
             Proto.OP_TEXT -> {
                 requireShown(pkg, expected?.uid)
                 typeText(pkg, request, response)
-                sleepChecked(200)
+                waitAfterAction(request)
                 observeAfterAction(pkg, request, response)
             }
             else -> throw Fault("invalidArguments")
@@ -969,17 +972,27 @@ class PrivilegedDisplayCore internal constructor(
 
     // ---- observation (tree + optional screenshot) --------------------------
 
+    /** Only a peer that advertises the capability may move this delay to the App waiter. */
+    private fun waitAfterAction(request: Bundle) {
+        sleepChecked(if (BackgroundRuntime.supported(request.get(Proto.RUNTIME_WAIT))) 0L
+            else BackgroundRuntime.firstMs(checkNotNull(request.getString(Proto.OP))))
+    }
+
     /** Exactly the original post-action read; a diagnostic attachment cannot rewrite the action ACK. */
     private fun observeAfterAction(pkg: String, request: Bundle, response: Bundle,
                                    localVisual: Boolean = false,
                                    coordinatePost: BackgroundCoordinateObservation? = null) {
         if (!request.containsKey(Proto.AFTER_LOCAL_VISUAL)) {
-            observe(openedPackage(request, pkg), false, response, localVisual = localVisual, coordinatePost = coordinatePost)
+            observe(openedPackage(request, pkg), false, response,
+                detail = BackgroundRuntime.supported(request.get(Proto.RUNTIME_WAIT)),
+                localVisual = localVisual, coordinatePost = coordinatePost)
             return
         }
         val after = Bundle()
         try {
-            observe(openedPackage(request, pkg), true, after, localVisual = localVisual, coordinates = true, coordinatePost = coordinatePost)
+            observe(openedPackage(request, pkg), true, after,
+                detail = BackgroundRuntime.supported(request.get(Proto.RUNTIME_WAIT)),
+                localVisual = localVisual, coordinates = true, coordinatePost = coordinatePost)
             after.putBoolean(Proto.OK, after.containsKey(Proto.COUNT) && !after.getBoolean(Proto.FRAME_NOT_READY))
         } catch (error: Exception) {
             coordinateObservation = null
@@ -1091,7 +1104,8 @@ class PrivilegedDisplayCore internal constructor(
             val models = elements.mapIndexed { index, e ->
                 Element(index + 1, e.role, e.label, Region.MIDDLE, indent = e.indent,
                     states = e.states, sensitive = e.flags and Proto.FLAG_SENSITIVE != 0,
-                    viewId = e.viewId, bounds = ElementBounds(e.bounds.left, e.bounds.top, e.bounds.right, e.bounds.bottom))
+                    viewId = e.viewId, bounds = ElementBounds(e.bounds.left, e.bounds.top, e.bounds.right, e.bounds.bottom),
+                    inputLabel = e.inputLabel)
             }
             fun payloadFor(count: Int) = Bundle().apply {
                 emitElements(elements, this, count, detail = true)
@@ -1135,6 +1149,7 @@ class PrivilegedDisplayCore internal constructor(
         response.putBoolean(Proto.POOR, elements.count { it.label.isNotEmpty() } < 5)
         val role = arrayOfNulls<String>(n); val label = arrayOfNulls<String>(n)
         val viewIds = arrayOfNulls<String>(n)
+        val inputLabels = arrayOfNulls<String>(n)
         val states = arrayOfNulls<String>(n); val flags = IntArray(n)
         val region = IntArray(n); val indent = IntArray(n)
         val bounds = if (detail) IntArray(n * 4) else null
@@ -1142,6 +1157,7 @@ class PrivilegedDisplayCore internal constructor(
             val e = capped[i]
             role[i] = e.role; label[i] = e.label; states[i] = e.states.joinToString("\u0001")
             viewIds[i] = e.viewId
+            inputLabels[i] = e.inputLabel
             flags[i] = e.flags; region[i] = e.region; indent[i] = e.indent
             if (bounds != null) {
                 bounds[i * 4] = e.bounds.left; bounds[i * 4 + 1] = e.bounds.top
@@ -1150,6 +1166,7 @@ class PrivilegedDisplayCore internal constructor(
         }
         response.putStringArray(Proto.A_ROLE, role)
         response.putStringArray(Proto.A_LABEL, label)
+        response.putStringArray(Proto.A_INPUT_LABEL, inputLabels)
         response.putStringArray(Proto.A_VIEW_ID, viewIds)
         response.putStringArray(Proto.A_STATES, states)
         response.putIntArray(Proto.A_FLAGS, flags)
@@ -1623,7 +1640,9 @@ class PrivilegedDisplayCore internal constructor(
         if (node.isFocused) flags = flags or Proto.FLAG_FOCUSED
         val viewId = node.viewIdResourceName
         if (SensitiveWords.confirmHit(label, viewId) != null) flags = flags or Proto.FLAG_SENSITIVE
-        return BgNode(role, label, states, flags, indent, rect, node.packageName?.toString(), viewId)
+        val inputLabel = if (node.isEditable) BackgroundTree.inputLabel(description, hint,
+            node.text?.toString(), node.isShowingHintText, viewId) else null
+        return BgNode(role, label, states, flags, indent, rect, node.packageName?.toString(), viewId, inputLabel)
     }
 
     private fun role(node: AccessibilityNodeInfo, cls: String): String = when {
@@ -2101,6 +2120,7 @@ class BgNode(
     val bounds: android.graphics.Rect,
     val packageName: String?,
     val viewId: String? = null,
+    val inputLabel: String? = null,
 ) {
     var region: Int = 1
 }
