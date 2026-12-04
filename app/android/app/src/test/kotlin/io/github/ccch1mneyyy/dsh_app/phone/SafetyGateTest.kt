@@ -203,7 +203,7 @@ class SafetyGateTest {
         val refused = gate.filterScreen(plain.copy(packageName = SafetyRules.OWN_PACKAGE))
         assertNull(refused.image)
         assertFalse(refused.text.contains("ordinary"))
-        val secure = gate.filterScreen(plain.copy(secure = true))
+        val secure = gate.filterScreen(plain.copy(hidden = true))
         assertNull(secure.image)
         assertFalse(secure.text.contains("ordinary"))
     }
@@ -242,7 +242,7 @@ class SafetyGateTest {
                 repeat(2) {
                     val verdict = gate.checkWrite(WriteKind.TAP_XY, null, "example.app", "Example",
                         point = 10 to 20, coordinate = action, screen = PhoneScreen.BACKGROUND)
-                    if (mode == ConfirmMode.ASK) {
+                    if (mode == ConfirmMode.ASK && gesture != PhoneAction.CoordinateGesture.TAP) {
                         val question = verdict as SafetyGate.Verdict.Confirm
                         assertTrue(question.request.allowRound)
                         assertFalse(question.request.firstInApp)

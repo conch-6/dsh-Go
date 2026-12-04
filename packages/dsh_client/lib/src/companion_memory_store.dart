@@ -74,22 +74,66 @@ class _MemoryMergePlan {
   final List<String>? controlAnchors;
 }
 
+/// Shared auxiliary allowance. Each physical tool-loop request spends tokens;
+/// ordinary chat remains outside these rolling 24-hour / 30-day limits.
+class CompanionMemoryBudget {
+  const CompanionMemoryBudget({
+    this.dailyExtractRequests = 256,
+    this.dailyInputTokens = 256 * memoryBatchInputTokens * 2,
+    this.dailyOutputTokens = 256 * memoryBatchOutputTokens,
+    this.monthlyCny = 300,
+  });
+
+  final int dailyExtractRequests, dailyInputTokens, dailyOutputTokens, monthlyCny;
+
+  /// Checks an allowance before it is persisted or applied to a Store.
+  void validate() {
+    if ([dailyExtractRequests, dailyInputTokens, dailyOutputTokens].any(
+          (value) => value < 0 || value > 9007199254740991,
+        ) ||
+        monthlyCny < 0 ||
+        monthlyCny > 90071992) {
+      // The monetary allowance must also fit exact integer 1e-8 CNY units.
+      throw ArgumentError.value(this, 'budget', 'Invalid companion memory allowance');
+    }
+  }
+
+  factory CompanionMemoryBudget.fromJson(Map<String, Object?> json) {
+    const defaults = CompanionMemoryBudget();
+    return CompanionMemoryBudget(
+      dailyExtractRequests: json['dailyExtractRequests'] as int? ?? defaults.dailyExtractRequests,
+      dailyInputTokens: json['dailyInputTokens'] as int? ?? defaults.dailyInputTokens,
+      dailyOutputTokens: json['dailyOutputTokens'] as int? ?? defaults.dailyOutputTokens,
+      monthlyCny: json['monthlyCny'] as int? ?? defaults.monthlyCny,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'dailyExtractRequests': dailyExtractRequests,
+    'dailyInputTokens': dailyInputTokens,
+    'dailyOutputTokens': dailyOutputTokens,
+    'monthlyCny': monthlyCny,
+  };
+}
+
 class CompanionMemoryStore {
   /// Takes ownership of [database]. Use one connection on the owning isolate.
   CompanionMemoryStore(Database database, {
     required int Function() nowMilliseconds,
     String Function()? createId,
     bool screenMemoryEnabled = true,
+    CompanionMemoryBudget requestBudget = const CompanionMemoryBudget(),
   })
     : _db = database,
       _now = nowMilliseconds,
       _screenMemoryEnabled = screenMemoryEnabled,
       _createId = createId ?? uuidV4 {
     try {
+      setRequestBudget(requestBudget);
       _db.execute('PRAGMA foreign_keys = ON');
       _db.execute('PRAGMA busy_timeout = 1000');
       final version = _db.select('PRAGMA user_version').single['user_version'] as int;
-      if (version > 17) {
+      if (version > 18) {
         throw const DshRemoteException('companion/newer-store', 'This memory store needs a newer app', {'status': 409});
       }
       if (version == 0) {
@@ -314,9 +358,26 @@ class CompanionMemoryStore {
         });
       }
       if (version < 17) _migrateNotices();
+      if (version < 18) {
+        _transaction(() {
+          // Retirement metadata never makes a withdrawn proof valid again.
+          _db.execute('ALTER TABLE memory_card_cleanup_sources ADD COLUMN direct_source_rev INTEGER');
+          // Only a current direct proof can recover this origin's version.
+          // Withdrawn or inherited identities alone cannot reconstruct it.
+          _db.execute('''
+            UPDATE memory_card_cleanup_sources SET direct_source_rev=(
+              SELECT MAX(s.source_rev) FROM memory_card_sources s
+              JOIN memory_messages m ON m.id=s.message_id AND m.source_rev=s.source_rev
+              WHERE s.card_id=memory_card_cleanup_sources.card_id
+                AND s.message_id=memory_card_cleanup_sources.message_id
+            )
+          ''');
+          _db.execute('PRAGMA user_version = 18');
+        });
+      }
       _transaction(() {
-        // A cold process can read old effects, but cannot retry an unknown
-        // dispatched maintenance source under a new claim identity.
+        // Retire old turns while keeping unfinished sources pending. Original
+        // request receipts and committed cards survive the next extraction.
         _retireAgentMaintenanceOnOpen();
         _db.execute('UPDATE memory_agent_turns SET closed=1 WHERE closed=0');
         // A response captured by the previous process cannot own a new batch.
@@ -347,6 +408,7 @@ class CompanionMemoryStore {
   final int Function() _now;
   final String Function() _createId;
   bool _screenMemoryEnabled;
+  late CompanionMemoryBudget _requestBudget;
 
   _PendingRawErase? _pendingRawErase;
   PreparedStatement? _controlRevisionQuery;
@@ -367,6 +429,15 @@ class CompanionMemoryStore {
   String get lightSessionId => archive['light_session_id'] as String;
 
   bool get screenMemoryEnabled => _screenMemoryEnabled;
+
+  CompanionMemoryBudget get requestBudget => _requestBudget;
+
+  /// A zero allowance permits no spend in that dimension. Existing
+  /// receipts keep their original costs when the person's limit changes.
+  void setRequestBudget(CompanionMemoryBudget budget) {
+    budget.validate();
+    _requestBudget = budget;
+  }
 
   /// Applies to new screen memories, not already remembered shared moments.
   /// Retire captured work before returning so an in-flight answer cannot save it.
@@ -416,17 +487,13 @@ class CompanionMemoryStore {
           _removeAgentScreenSources(claim, continuing[claim['id']]);
           continue;
         }
-        // Keep ordinary cancellation's consumption for the served scope.
-        // An unsent, unchanged role must remain available for later work.
+        // Retire the active scope while keeping ordinary user input pending.
+        // Only a dispatched organize scope counts as already examined.
         for (final turn in _db.select('SELECT * FROM memory_agent_turns WHERE claim_id=? AND closed=0', [
           claim['id'],
         ])) {
-          if (_agentMaintenanceEffectPossible(turn)) {
-            if (claim['kind'] == 'extract') {
-              _skipIncompleteAgentSources(claim, turn['character_id'] as String?);
-            } else {
-              _markAgentOrganizeExamined(turn);
-            }
+          if (claim['kind'] == 'organize' && _agentMaintenanceEffectPossible(turn)) {
+            _markAgentOrganizeExamined(turn);
           }
         }
         if (claim['kind'] == 'organize') {
@@ -446,7 +513,7 @@ class CompanionMemoryStore {
         _db.execute(
           '''
           UPDATE memory_events SET reason='screen_memory_disabled'
-          WHERE seq IN (
+          WHERE (reason IS NULL OR reason!='history_cutoff') AND seq IN (
             SELECT e.seq FROM json_each(?) captured
             JOIN memory_messages m ON m.id=captured.key AND m.source_rev=captured.value
             JOIN memory_events e ON e.seq=m.event_seq AND e.message_id=m.id AND e.source_rev=m.source_rev
@@ -805,13 +872,31 @@ class CompanionMemoryStore {
   MemoryRow editMessage({required String id, required int expectedSourceRev, required String text}) {
     _messageText(text);
     return _transaction(() {
-      final rows = _db.select('SELECT * FROM memory_messages WHERE id=?', [id]);
+      final rows = _db.select('''
+        SELECT m.*,e.state AS extraction_state,e.reason AS extraction_reason FROM memory_messages m
+        JOIN memory_events e ON e.seq=m.event_seq WHERE m.id=?
+      ''', [id]);
       if (rows.isEmpty || rows.single['source_rev'] != expectedSourceRev) throw _conflict;
-      final previous = rows.single;
+      final pendingRevision = rows.single['extraction_state'] == 'pending';
+      final equivalentText = normalizeMemoryText(rows.single['text'] as String) == normalizeMemoryText(text);
+      final retiredRevision = rows.single['extraction_state'] == 'skipped' &&
+          rows.single['extraction_reason'] == 'history_cutoff' &&
+          equivalentText;
+      final previous = Map<String, Object?>.from(rows.single)
+        ..remove('extraction_state')
+        ..remove('extraction_reason');
       if (previous['text'] == text) return Map<String, Object?>.from(previous);
       final at = _checkedNow();
       final sequence = _sequence();
       _removeSourceGroups(id, expectedSourceRev);
+      if (equivalentText) {
+        // Carry only the immediately preceding direct origin through an
+        // equivalent edit. A different intervening fact breaks this chain.
+        _db.execute('''
+          UPDATE memory_card_cleanup_sources SET direct_source_rev=?
+          WHERE message_id=? AND direct_source_rev=?
+        ''', [expectedSourceRev + 1, id, expectedSourceRev]);
+      }
       _db.execute("UPDATE memory_events SET state='superseded', reason='edited' WHERE message_id=? AND source_rev=?", [
         id,
         expectedSourceRev,
@@ -829,6 +914,8 @@ class CompanionMemoryStore {
         role: previous['role'] as String,
         scope: previous['scope'] as String,
         firstSeq: previous['first_seq'] as int,
+        pendingRevision: pendingRevision,
+        retiredRevision: retiredRevision,
         at: at,
       );
       if (previous['scope'] == 'real') _bumpControl();
@@ -839,6 +926,43 @@ class CompanionMemoryStore {
 
   List<MemoryRow> messages({String? sessionId, bool forModel = false, int? limit}) =>
       _readMemoryMessages(sessionId: sessionId, forModel: forModel, limit: limit);
+
+  /// The latest eight unbound screen lines before this first Host input, in
+  /// saved sequence order. An ordinary message still ends the segment.
+  /// [saidAtUtc] remains accepted for existing callers, without limiting age.
+  List<MemoryRow> unboundScreenMessagesBefore({
+    required String sessionId,
+    required String? characterId,
+    required int beforeSeq,
+    required int saidAtUtc,
+  }) {
+    _checkMemoryCharacter(characterId);
+    if (characterId == null) return const [];
+    final cutoff = archive['history_after_seq']! as int;
+    final boundary = _db.select(
+      '''
+      SELECT m.first_seq FROM memory_messages m JOIN memory_events e ON e.seq=m.event_seq
+      WHERE m.session_id=? AND m.character_id=? AND m.scope='real'
+        AND m.first_seq>? AND m.first_seq<?
+        AND (m.role!='assistant' OR substr(m.id,1,8)!='screen::')
+      ORDER BY m.first_seq DESC LIMIT 1
+    ''',
+      [sessionId, characterId, cutoff, beforeSeq],
+    );
+    final after = boundary.isEmpty ? cutoff : boundary.single['first_seq'] as int;
+    final rows = _db.select(
+      '''
+      SELECT m.*,e.state AS extraction_state,e.reason AS extraction_reason,e.format_failures
+      FROM memory_messages m JOIN memory_events e ON e.seq=m.event_seq
+      WHERE m.session_id=? AND m.character_id=? AND m.scope='real'
+        AND m.first_seq>? AND m.first_seq<?
+        AND m.role='assistant' AND substr(m.id,1,8)='screen::'
+      ORDER BY m.first_seq DESC LIMIT 8
+    ''',
+      [sessionId, characterId, after, beforeSeq],
+    );
+    return [for (final row in rows.reversed) Map<String, Object?>.from(row)];
+  }
 
   /// Saved screen speech for the room log, including old phone conversations
   /// bound to this host session. Only unbound speech uses the current phone and
@@ -949,14 +1073,21 @@ class CompanionMemoryStore {
     required String role,
     required String scope,
     required int firstSeq,
+    bool pendingRevision = false,
+    bool retiredRevision = false,
     required int at,
   }) {
     final screen = role == 'assistant' && id.startsWith('screen:');
+    // An unfinished original remains work after an unrelated history cutoff.
+    // Equivalent edits also keep an explicit local retirement, even before the
+    // global history boundary. A changed fact still uses the ordinary queue.
     final reason = (role != 'user' && !screen) || scope != 'real'
         ? 'not_real_user'
+        : retiredRevision
+        ? 'history_cutoff'
         : screen && !screenMemoryEnabled
         ? 'screen_memory_disabled'
-        : firstSeq <= (archive['history_after_seq'] as int)
+        : !pendingRevision && firstSeq <= (archive['history_after_seq'] as int)
         ? 'history_cutoff'
         : null;
     _db.execute(
@@ -994,9 +1125,11 @@ class CompanionMemoryStore {
     // proof role, even when this message's own revision remains unchanged.
     _db.execute(
       '''
-      INSERT INTO memory_card_cleanup_sources(card_id,message_id,proof_withdrawn)
-        SELECT card_id,message_id,1 FROM memory_card_sources WHERE card_id=? AND support_group=?
-        ON CONFLICT(card_id,message_id) DO UPDATE SET proof_withdrawn=1
+      INSERT INTO memory_card_cleanup_sources(card_id,message_id,proof_withdrawn,direct_source_rev)
+        SELECT card_id,message_id,1,source_rev FROM memory_card_sources WHERE card_id=? AND support_group=?
+        ON CONFLICT(card_id,message_id) DO UPDATE SET proof_withdrawn=1,
+          direct_source_rev=COALESCE(MAX(memory_card_cleanup_sources.direct_source_rev,excluded.direct_source_rev),
+            memory_card_cleanup_sources.direct_source_rev,excluded.direct_source_rev)
     ''',
       [cardId, groupId],
     );
@@ -1150,7 +1283,12 @@ class CompanionMemoryStore {
         if (targets == null) {
           _forgetTopics(topics, deleteChat: deleteChat);
         } else {
-          _removeFactRelations(targets.toSet(), deleteChat: deleteChat);
+          final roots = targets.toSet();
+          _removeFactRelations(
+            roots,
+            deleteChat: deleteChat,
+            beforeWrite: (removed) => _skipRemovedFactSources(roots, removed, includeUnlinkedPending: true),
+          );
         }
       } else if (kind == 'cancel' || kind == 'postpone') {
         final selected =
@@ -1171,6 +1309,11 @@ class CompanionMemoryStore {
         }
       } else {
         for (final topic in topics) {
+          if (kind == 'never') {
+            final ids = _db.select('SELECT id FROM memory_cards WHERE topic_id=?', [topic])
+                .map((row) => row['id'] as String).toSet();
+            _skipRemovedFactSources(ids, ids);
+          }
           if (kind == 'never' || kind == 'less' || kind == 'normal') {
             _db.execute(
               '''
@@ -1230,6 +1373,7 @@ class CompanionMemoryStore {
     _removeFactRelations(
       {id},
       retainTopics: {for (final topic in topicControls()) topic['topic_id'] as String},
+      beforeWrite: (removed) => _skipRemovedFactSources({id}, removed, includeUnlinkedPending: true),
       domainSnapshot: _memoryDomainCards(rows.single['character_id'] as String?)
           .where((card) => card['character_id'] == rows.single['character_id'])
           .toList(),
@@ -1343,7 +1487,11 @@ class CompanionMemoryStore {
           .toList();
       // Resolve dependence against the old value and old proof snapshot before
       // writing the correction. A shared expression topic is not dependence.
-      _removeFactRelations({cardId}, retainTargetId: cardId);
+      _removeFactRelations(
+        {cardId},
+        retainTargetId: cardId,
+        beforeWrite: (removed) => _skipRemovedFactSources({cardId}, removed, retainedSources: {messageId}),
+      );
       final changedText = previous['text'] != text;
       if (changedText) {
         _db.execute('DELETE FROM memory_card_sources WHERE card_id=?', [cardId]);
@@ -1375,9 +1523,15 @@ class CompanionMemoryStore {
         'INSERT INTO memory_card_sources(card_id,support_group,message_id,source_rev,quote) VALUES(?,?,?,?,?)',
         [cardId, _createId(), messageId, expectedSourceRev, message['text']],
       );
-      _db.execute('INSERT OR IGNORE INTO memory_card_cleanup_sources(card_id,message_id) VALUES(?,?)', [
+      _db.execute('''
+        INSERT INTO memory_card_cleanup_sources(card_id,message_id,direct_source_rev) VALUES(?,?,?)
+        ON CONFLICT(card_id,message_id) DO UPDATE SET
+          direct_source_rev=COALESCE(MAX(memory_card_cleanup_sources.direct_source_rev,excluded.direct_source_rev),
+            memory_card_cleanup_sources.direct_source_rev,excluded.direct_source_rev)
+      ''', [
         cardId,
         messageId,
+        expectedSourceRev,
       ]);
       _db.execute("UPDATE memory_migrations SET result='imported' WHERE local_card_id=? AND result='display_only'", [
         cardId,
@@ -1455,10 +1609,82 @@ class CompanionMemoryStore {
   }
 
   void _forgetTopics(List<String> topics, {required bool deleteChat}) {
-    _removeFactRelations({
+    final roots = {
       for (final row in _db.select('SELECT id,topic_id FROM memory_cards'))
         if (topics.contains(row['topic_id'])) row['id'] as String,
-    }, deleteChat: deleteChat);
+    };
+    _removeFactRelations(
+      roots,
+      deleteChat: deleteChat,
+      beforeWrite: (removed) => _skipRemovedFactSources(roots, removed, includeUnlinkedPending: true),
+    );
+  }
+
+  /// A local removal retires its own pending originals, not the whole archive.
+  /// A derived AND card does not authorize retiring an independent member;
+  /// use the same single-source/literal dependence as raw-source cleanup.
+  void _skipRemovedFactSources(
+    Set<String> roots,
+    Set<String> removed, {
+    Set<String> retainedSources = const {},
+    bool includeUnlinkedPending = false,
+  }) {
+    if (removed.isEmpty) return;
+    final selected = _db.select(
+      'SELECT * FROM memory_cards WHERE id IN (SELECT value FROM json_each(?))',
+      [jsonEncode(removed.toList())],
+    ).map(_card).toList();
+    final rootCards = selected.where((card) => roots.contains(card['id'])).toList();
+    final sources = <String>{};
+    if (includeUnlinkedPending) {
+      // Explicit forgetting also retires unserved literal copies. Ordinary
+      // proof refreshes keep those originals available for independent facts.
+      for (final source in _db.select('''
+        SELECT m.* FROM memory_messages m JOIN memory_events e
+          ON e.seq=m.event_seq AND e.message_id=m.id AND e.source_rev=m.source_rev
+        WHERE e.state='pending' AND m.scope='real'
+          AND (m.role='user' OR (m.role='assistant' AND substr(m.id,1,7)='screen:'))
+      ''')) {
+        if (rootCards.any((card) =>
+            card['collection'] != 'recent' &&
+            _agentSourceFitsCollection(source, card['collection'] as String, card['character_id'] as String?) &&
+            _containsCardText(source['text'] as String, card))) {
+          sources.add(source['id'] as String);
+        }
+      }
+    }
+    for (final card in selected) {
+      final root = roots.contains(card['id']);
+      // A reference remains a reference after its parent disappears. It cannot
+      // establish which part of a combined fact came from a direct source.
+      final hasReferences = _db.select(
+        'SELECT 1 FROM memory_card_references WHERE card_id=? LIMIT 1', [card['id']],
+      ).isNotEmpty;
+      for (final origin in _db.select('''
+        SELECT m.id,m.text,m.source_rev,s.direct_source_rev
+        FROM memory_card_cleanup_sources s JOIN memory_messages m ON m.id=s.message_id
+        WHERE s.card_id=?
+      ''', [card['id']])) {
+        if ((root && origin['direct_source_rev'] == origin['source_rev']) ||
+            rootCards.any((old) => _containsCardText(origin['text'] as String, old))) {
+          sources.add(origin['id'] as String);
+        }
+      }
+      for (final group in _supportGroups(card).values) {
+        final sameMessage = !hasReferences && group.every((proof) => proof['message_id'] == group.first['message_id']);
+        for (final proof in group) {
+          if (root || sameMessage || rootCards.any((old) => _containsCardText(proof['quote'] as String, old))) {
+            sources.add(proof['message_id'] as String);
+          }
+        }
+      }
+    }
+    sources.removeAll(retainedSources);
+    _db.execute('''
+      UPDATE memory_events SET state='skipped',reason='history_cutoff',batch_id=NULL
+      WHERE state='pending' AND seq IN (
+        SELECT event_seq FROM memory_messages WHERE id IN (SELECT value FROM json_each(?)))
+    ''', [jsonEncode(sources.toList())]);
   }
 
   Map<String, List<MemoryRow>> _supportGroups(MemoryRow card) {
@@ -1471,7 +1697,12 @@ class CompanionMemoryStore {
 
   bool _containsCardText(String text, MemoryRow card) {
     final original = normalizeMemoryText(card['text'] as String);
-    return _anchorWord(original) && _containsAnchor(normalizeMemoryText(text), original);
+    if (_anchorWord(original) && _containsAnchor(normalizeMemoryText(text), original)) return true;
+    final clause = normalizeMemoryText(original.replaceFirst(RegExp(r'[。.!！?？]+$'), ''));
+    return clause != original &&
+        clause.isNotEmpty &&
+        // A period before a digit is a decimal point (1.5), not a clause boundary.
+        text.split(RegExp(r'(?:[，,。;；\r\n]|\.(?!\d))+')).any((part) => normalizeMemoryText(part) == clause);
   }
 
   Set<String> _removeFactRelations(
@@ -1497,20 +1728,12 @@ class CompanionMemoryStore {
     // those source-removal effects, using the unchanged literal-only plan.
     final literalTargets = deleteChat ? _planFactRelations(roots, domainSnapshot: snapshot).cards : null;
     final groups = {for (final card in snapshot) card['id'] as String: _supportGroups(card)};
-    final ending = RegExp(r'[。.!！?？]+$');
-    final clauseBreak = RegExp(r'[，,。.;；\r\n]+');
     bool containsBody(MemoryRow card, MemoryRow old) {
       // Equal words do not join independent external events or a later fact
       // that the user supplied in their own chat. Notice references are not
       // allowed, so these roots have only their explicit source identity.
       if (card['collection'] == 'recent' || old['collection'] == 'recent') return false;
-      final text = card['text'] as String;
-      if (_containsCardText(text, old)) return true;
-      final original = normalizeMemoryText(old['text'] as String);
-      final clause = normalizeMemoryText(original.replaceFirst(ending, ''));
-      return clause != original &&
-          clause.isNotEmpty &&
-          text.split(clauseBreak).any((part) => normalizeMemoryText(part) == clause);
+      return _containsCardText(card['text'] as String, old);
     }
 
     final origins = <String, List<MemoryRow>>{};
@@ -1526,6 +1749,7 @@ class CompanionMemoryStore {
     final deleting = {...roots};
     final planned = <String>{};
     final rawSources = <String>{};
+    final unverifiedSources = <String>{};
     var expanded = true;
     while (expanded) {
       final before = deleting.length + rawSources.length;
@@ -1566,7 +1790,9 @@ class CompanionMemoryStore {
               if (rootCards.any((root) => _containsCardText(source['text'] as String, root))) {
                 rawSources.add(origin['message_id'] as String);
               } else if (origin['proof_withdrawn'] == 1 || !currentSources.contains(origin['message_id'])) {
-                throw _cleanupUnknown;
+                // A later card may independently authorize this original. This
+                // set grants nothing; check it after the removal closure settles.
+                unverifiedSources.add(origin['message_id'] as String);
               }
             }
           }
@@ -1610,6 +1836,7 @@ class CompanionMemoryStore {
       // non-manual card has a full group outside all planned removals.
       expanded = before != deleting.length + rawSources.length;
     }
+    if (!rawSources.containsAll(unverifiedSources)) throw _cleanupUnknown;
     return _MemoryRemovalPlan(deleting, rawSources);
   }
 
@@ -1640,15 +1867,6 @@ class CompanionMemoryStore {
       _dropBatch(claim['id'] as String);
     }
     _db.execute('DELETE FROM memory_merge_batches');
-    if (historyAfterSeq != null) {
-      _db.execute(
-        '''
-        UPDATE memory_events SET state='skipped',reason='history_cutoff',batch_id=NULL
-        WHERE state='pending' AND message_id IN (SELECT id FROM memory_messages WHERE first_seq<=?)
-      ''',
-        [archive['history_after_seq']],
-      );
-    }
     _advanceCursor();
     // Every old presentation cache is fenced immediately. Independent pending
     // invitations may later be rebuilt from current sources under the new
@@ -1689,13 +1907,6 @@ class CompanionMemoryStore {
       }
       _dropBatch(claim['id'] as String);
     }
-    _db.execute(
-      '''
-      UPDATE memory_events SET state='skipped',reason='history_cutoff',batch_id=NULL
-      WHERE state='pending' AND message_id IN (SELECT id FROM memory_messages WHERE first_seq<=?)
-    ''',
-      [archive['history_after_seq']],
-    );
     _advanceCursor();
     final pending = _db.select('''
       SELECT m.*,e.queued_at_ms,e.format_failures FROM memory_events e JOIN memory_messages m
@@ -1772,15 +1983,13 @@ class CompanionMemoryStore {
       [id],
     );
     if (rows.isEmpty) return null;
-    final cutoff = archive['history_after_seq'] as int;
     final sources = <MemoryRow>[];
     for (final row in rows) {
       if (row['claim_state'] != 'pending' ||
           row['claim_rev'] != row['source_rev'] ||
           row['claim_seq'] != row['event_seq'] ||
           (row['role'] != 'user' && !isCompanionScreenMemorySource(row)) ||
-          row['scope'] != 'real' ||
-          (row['first_seq'] as int) <= cutoff) {
+          row['scope'] != 'real') {
         return null;
       }
       sources.add(
@@ -1901,6 +2110,14 @@ class CompanionMemoryStore {
       final topic = target?['topic_id'] ?? (controlledTopics.isEmpty ? _createId() : controlledTopics.single);
       if (target == null && controlledTopics.isEmpty) _db.execute('INSERT INTO memory_topics(id) VALUES(?)', [topic]);
       final mode = _db.select('SELECT mode FROM memory_topics WHERE id=?', [topic]).single['mode'];
+      if (target != null && target['text'] != operation['text']) {
+        // Settle the old origins before replacing their card body and links.
+        // This operation's actual new evidence remains available to complete.
+        final targetId = target['id'] as String;
+        _skipRemovedFactSources({targetId}, {targetId}, retainedSources: {
+          for (final source in referenced) source['id'] as String,
+        });
+      }
       _db.execute(
         '''
         INSERT INTO memory_cards(id,row_rev,kind,text,keywords,pinned,scope,eligible,status,manual,
@@ -1952,9 +2169,15 @@ class CompanionMemoryStore {
         ''',
           [id, group, source['id'], source['source_rev'], reference['quote']],
         );
-        _db.execute('INSERT OR IGNORE INTO memory_card_cleanup_sources(card_id,message_id) VALUES(?,?)', [
+        _db.execute('''
+          INSERT INTO memory_card_cleanup_sources(card_id,message_id,direct_source_rev) VALUES(?,?,?)
+          ON CONFLICT(card_id,message_id) DO UPDATE SET
+            direct_source_rev=COALESCE(MAX(memory_card_cleanup_sources.direct_source_rev,excluded.direct_source_rev),
+              memory_card_cleanup_sources.direct_source_rev,excluded.direct_source_rev)
+        ''', [
           id,
           source['id'],
+          source['source_rev'],
         ]);
       }
       changed = true;
@@ -2465,10 +2688,12 @@ class CompanionMemoryStore {
     ]);
     _db.execute(
       '''
-      INSERT INTO memory_card_cleanup_sources(card_id,message_id,proof_withdrawn)
-        SELECT ?,message_id,proof_withdrawn FROM memory_card_cleanup_sources WHERE card_id=?
+      INSERT INTO memory_card_cleanup_sources(card_id,message_id,proof_withdrawn,direct_source_rev)
+        SELECT ?,message_id,proof_withdrawn,direct_source_rev FROM memory_card_cleanup_sources WHERE card_id=?
         ON CONFLICT(card_id,message_id) DO UPDATE SET
-          proof_withdrawn=MAX(memory_card_cleanup_sources.proof_withdrawn,excluded.proof_withdrawn)
+          proof_withdrawn=MAX(memory_card_cleanup_sources.proof_withdrawn,excluded.proof_withdrawn),
+          direct_source_rev=COALESCE(MAX(memory_card_cleanup_sources.direct_source_rev,excluded.direct_source_rev),
+            memory_card_cleanup_sources.direct_source_rev,excluded.direct_source_rev)
     ''',
       [targetId, fromId],
     );
@@ -2550,14 +2775,17 @@ class CompanionMemoryStore {
         }
         return true;
       }).length;
-      if ((category == 'extract' && sameKind >= 10) || (category == 'organize' && sameKind >= 1)) {
+      if ((category == 'extract' && sameKind >= requestBudget.dailyExtractRequests) ||
+          (category == 'organize' && sameKind >= 1)) {
         return null;
       }
       final input = daily.fold<int>(inputTokens, (sum, row) => sum + _heldInput(row));
       final output = daily.fold<int>(outputTokens, (sum, row) => sum + _heldOutput(row));
-      if (input > 24000 || output > 3000) return null;
+      if (input > requestBudget.dailyInputTokens || output > requestBudget.dailyOutputTokens) return null;
       if (reservedCost != null) {
+        final monthlyLimit = requestBudget.monthlyCny * 100000000;
         var monthly = reservedCost;
+        if (monthly > monthlyLimit) return null;
         for (final row in rows) {
           final time = row['sent_at_ms'] ?? row['uncertain_at_ms'] ?? row['reserved_at_ms'];
           if ((time as int) <= at - 30 * 86400000 ||
@@ -2568,9 +2796,8 @@ class CompanionMemoryStore {
           monthly += _heldCost(row);
           // Stop before another large but valid integer observation could
           // overflow the running 64-bit sum.
-          if (monthly > 300000000) return null;
+          if (monthly > monthlyLimit) return null;
         }
-        if (monthly > 300000000) return null;
       }
     }
     final id = _createId();
@@ -3121,7 +3348,7 @@ class CompanionMemoryStore {
   );
 
   // Peak rates verified for this route: CNY 2 uncached input / .04 cache read /
-  // 8 output per million. Integer 1e-8 CNY units avoid a floating boundary at 3.
+  // 8 output per million. Integer 1e-8 CNY units keep the budget boundary exact.
   int _costUnits(int input, int read, int output) => input * 200 + read * 4 + output * 800;
 
   int _heldCost(Row row) {
@@ -3349,6 +3576,18 @@ class CompanionMemoryStore {
     }
     return null;
   });
+
+  /// Only the selected card and source clocks for an already-current followup.
+  ({String text, List<MemoryRow> sources}) followupMaterial(MemoryRow captured) => (
+    text: _db.select('SELECT text FROM memory_cards WHERE id=?', [captured['card_id']]).single['text'] as String,
+    sources: [
+      for (final row in _db.select(
+        'SELECT id,source_rev,said_at_utc,offset_minutes FROM memory_messages WHERE id IN (?,?)',
+        [captured['message_id'], captured['support_message_id']],
+      ))
+        Map<String, Object?>.from(row),
+    ],
+  );
 
   /// Currentness protects an existing display as well as a pending ticket.
   /// Asked may remain visible for its original eight seconds; only pending
@@ -3583,7 +3822,16 @@ class CompanionMemoryStore {
     required bool currentValueChange,
     required bool realityKnown,
   }) {
-    memory.validateWrite();
+    // Local model keywords are carried unchanged by the text editor. The
+    // legacy DTO's keyword bounds do not describe these stored search terms.
+    CompanionMemory(
+      id: memory.id,
+      text: memory.text,
+      kind: memory.kind,
+      pinned: memory.pinned,
+      source: memory.source,
+      expiresAt: memory.expiresAt,
+    ).validateWrite();
     return _transaction(() {
       final id = memory.id.toLowerCase();
       final rows = _db.select('SELECT * FROM memory_cards WHERE id = ?', [id]);
@@ -3629,10 +3877,15 @@ class CompanionMemoryStore {
           {id},
           retainTargetId: id,
           retainTopics: controlled.toSet(),
+          beforeWrite: (removed) => _skipRemovedFactSources({id}, removed),
           domainSnapshot: _memoryDomainCards(previous['character_id'] as String?)
               .where((card) => card['character_id'] == previous['character_id'])
               .toList(),
         );
+      } else if (previous != null && changedText) {
+        // Even a formatting edit replaces proof with a manual basis below.
+        // Retire its pending original before those old relations disappear.
+        _skipRemovedFactSources({id}, {id});
       }
       if (previous == null && controlled.isEmpty) _db.execute('INSERT INTO memory_topics(id) VALUES(?)', [topic]);
       final revision = previous == null ? 1 : (previous['row_rev'] as int) + 1;

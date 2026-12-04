@@ -5,12 +5,16 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
+import java.nio.file.DirectoryIteratorException
 import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption.READ
 import java.nio.file.StandardOpenOption.WRITE
 import java.security.MessageDigest
 import java.util.UUID
@@ -28,6 +32,7 @@ internal class PhoneSkillStore(
     private val privateRoot = privateDir.toPath().toAbsolutePath().normalize()
     private val records get() = directory(directory(privateRoot).resolve("records"))
     private val pendingFile get() = directory(privateRoot).resolve("drafts.json")
+    private val knowledgeFile get() = privateRoot.resolve("knowledge.json")
     private val skills: Path get() {
         val home = root.resolve("root/.dsh")
         if (!Files.isDirectory(home, NOFOLLOW_LINKS) || home.toFile().canonicalFile.toPath() != home)
@@ -41,10 +46,60 @@ internal class PhoneSkillStore(
 
     private data class Record(val name: String, val body: String?, val status: PhoneSkillStatus, val updated: Long,
         val versions: List<Version>, val script: Map<String, Any?>? = null, val previous: String? = null,
-        val previousScript: String? = null, val statusOnly: Boolean = false) {
-        fun disk() = mapOf("body" to body, "status" to status.toMap(), "updated" to updated,
+        val previousScript: String? = null, val statusOnly: Boolean = false, val legacyScoring: Boolean = false) {
+        // Old misses have no stored source; keep mirror bytes until accounting or enablement writes a new status.
+        fun currentStatus() = if (legacyScoring) status.copy(scored = emptyList()) else status
+        fun disk() = mapOf("body" to body,
+            "status" to status.toMap().let { if (legacyScoring) it else it + ("scoringVersion" to 1L) }, "updated" to updated,
             "versions" to versions.map { it.disk() }, "script" to script, "previous" to previous,
             "previousScript" to previousScript, "statusOnly" to statusOnly)
+    }
+
+    fun knowledge(packageName: String): Map<String, Any?> = readKnowledge().let {
+        mapOf("version" to 2, "package" to packageName,
+            "groups" to it.apps[packageName].orEmpty().map(PhoneSkillPageKnowledge.Group::toMap),
+            "closedControls" to it.closedControls[packageName].orEmpty())
+    }
+
+    fun rememberKnowledge(observed: Map<String, List<PhoneSkillPageKnowledge.Group>>,
+        closedControls: Map<String, List<String>> = emptyMap()) {
+        if (observed.values.all { it.isEmpty() } && closedControls.values.all { it.isEmpty() }) return
+        val old = readKnowledge()
+        val apps = old.apps.toMutableMap()
+        for ((pkg, groups) in observed) if (groups.isNotEmpty())
+            apps[pkg] = PhoneSkillPageKnowledge.normalized(old.apps[pkg].orEmpty() + groups)
+        val controls = old.closedControls.toMutableMap()
+        for ((pkg, labels) in closedControls) if (labels.isNotEmpty())
+            controls[pkg] = PhoneSkillPageKnowledge.normalizedControls(old.closedControls[pkg].orEmpty() + labels)
+        val next = PhoneSkillPageKnowledge.Knowledge(apps, controls)
+        if (next == old) return
+        val encoded = Json.write(PhoneSkillPageKnowledge.document(next.apps, next.closedControls))
+        if (encoded.toByteArray(Charsets.UTF_8).size > PhoneSkillPageKnowledge.MAX_BYTES)
+            throw PhoneSkillProblem("limit", "Page knowledge is full.")
+        directory(privateRoot)
+        atomic(knowledgeFile, encoded)
+    }
+
+    private fun readKnowledge(): PhoneSkillPageKnowledge.Knowledge {
+        if (!Files.exists(privateRoot, NOFOLLOW_LINKS)) return PhoneSkillPageKnowledge.Knowledge()
+        if (!Files.isDirectory(privateRoot, NOFOLLOW_LINKS)) invalidSkill("Invalid page knowledge directory.")
+        val path = knowledgeFile
+        if (!Files.exists(path, NOFOLLOW_LINKS)) return PhoneSkillPageKnowledge.Knowledge()
+        if (!Files.isRegularFile(path, NOFOLLOW_LINKS)) invalidSkill("Invalid page knowledge file.")
+        val bytes = ByteBuffer.allocate(PhoneSkillPageKnowledge.MAX_BYTES + 1)
+        FileChannel.open(path, READ, NOFOLLOW_LINKS).use { channel ->
+            while (bytes.hasRemaining() && channel.read(bytes) >= 0) Unit
+        }
+        if (bytes.position() > PhoneSkillPageKnowledge.MAX_BYTES) invalidSkill("Page knowledge is too large.")
+        return try {
+            val text = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes.array(), 0, bytes.position())).toString()
+            PhoneSkillPageKnowledge.decode(Json.parseStrict(text))
+        } catch (_: Json.JsonException) { invalidSkill("Invalid page knowledge.")
+        } catch (_: CharacterCodingException) { invalidSkill("Invalid page knowledge.")
+        } catch (_: IllegalArgumentException) { invalidSkill("Invalid page knowledge.")
+        } catch (_: IllegalStateException) { invalidSkill("Invalid page knowledge.") }
     }
 
     fun list(): PhoneSkillListing {
@@ -116,7 +171,7 @@ internal class PhoneSkillStore(
         val script = draft.script.takeIf { document.sections == draft.document.sections }
         val status = (if (original == null) PhoneSkillStatus() else old.status).copy(lastAccepted = id, needsRelearn = false)
         val next = Record(document.name, document.render(status.state, draft.source, draft.from), status, now(),
-            archive(old), script)
+            archive(old), script, legacyScoring = original != null && old.legacyScoring)
         val result = saved(commit(next, hash, scriptHash(old?.script)))
         writeDrafts(pending.filter { it.id != id })
         return result
@@ -143,9 +198,44 @@ internal class PhoneSkillStore(
             status = old.status.copy(needsRelearn = script != null && old.status.needsRelearn)), hash, scriptHash(old.script)))
     }
 
+    fun removeScript(name: String): PhoneSkillSaved = changeScript(existing(name), null)
+
+    fun renameScriptParameter(name: String, parameter: String, newName: String): PhoneSkillSaved {
+        val old = existing(name)
+        val source = old.script ?: invalidSkill("This skill has no replay script.")
+        val renamed = try { PhoneSkillScript.parse(source).renameParameter(parameter, newName) }
+        catch (_: IllegalArgumentException) { invalidSkill("Invalid replay script or parameter name.") }
+        return changeScript(old, renamed.toMap())
+    }
+
+    private fun changeScript(old: Record, script: Map<String, Any?>?): PhoneSkillSaved {
+        val current = saved(old)
+        val bodyHash = guestHash(old.name)
+        val previousScript = scriptHash(old.script)
+        if (bodyHash != current.fingerprint || guestHash(old.name, "script.json") != previousScript) changedSkill()
+        if (script == old.script) return current
+        return saved(commit(old.copy(script = script, updated = now(), versions = archive(old),
+            status = old.status.copy(needsRelearn = script != null && old.status.needsRelearn)), bodyHash, previousScript))
+    }
+
     fun setEnabled(name: String, on: Boolean): PhoneSkillSaved {
         val old = existing(name)
-        return changeStatus(old, old.status.enable(on))
+        return changeStatus(old, old.currentStatus().enable(on))
+    }
+
+    /** Replace only a proven program, after its original use and any natural use were scored. */
+    fun repairScript(read: PhoneSkillReadStamp, script: PhoneSkillScript): PhoneSkillSaved {
+        val old = existing(read.name)
+        val current = saved(old)
+        if (current.readFingerprint != read.fingerprint) changedSkill()
+        val previous = old.script?.let { PhoneSkillScript.parse(it) } ?: changedSkill()
+        if (previous.revision == Int.MAX_VALUE || script.revision != previous.revision + 1) changedSkill()
+        val bodyHash = guestHash(read.name)
+        val previousScript = scriptHash(old.script)
+        if (bodyHash != current.fingerprint || guestHash(read.name, "script.json") != previousScript) changedSkill()
+        return saved(commit(old.copy(script = script.toMap(), status = old.status.copy(needsRelearn = false),
+            updated = now(), versions = archive(old)),
+            bodyHash, previousScript))
     }
 
     fun record(name: String, outcome: String, expectedDocument: PhoneSkillDocument? = null,
@@ -154,7 +244,7 @@ internal class PhoneSkillStore(
         val current = saved(old)
         if (expectedDocument != null && current.document != expectedDocument ||
             expectedReadFingerprint != null && current.readFingerprint != expectedReadFingerprint) changedSkill()
-        val status = old.status.record(outcome).copy(needsRelearn = old.status.needsRelearn || needsRelearn)
+        val status = current.status.record(outcome).copy(needsRelearn = current.status.needsRelearn || needsRelearn)
         val skill = changeStatus(old, status)
         val change = when {
             status.state == old.status.state -> null
@@ -166,9 +256,9 @@ internal class PhoneSkillStore(
 
     private fun changeStatus(old: Record, next: PhoneSkillStatus): PhoneSkillSaved {
         val current = saved(old)
-        if (old.status == next) return current
+        if (current.status == next) return current
         return saved(commit(old.copy(body = current.document.render(next.state, current.source, current.from),
-            status = next, updated = now()), current.fingerprint, statusOnly = true))
+            status = next, updated = now(), legacyScoring = false), current.fingerprint, statusOnly = true))
     }
 
     fun restore(name: String): PhoneSkillSaved {
@@ -179,7 +269,7 @@ internal class PhoneSkillStore(
         val rest = old.copy(versions = old.versions.drop(1))
         val hash = guestHash(name)
         if (hash != null && hash != old.body?.let(::skillFingerprint)) changedSkill()
-        return saved(commit(rest.copy(body = body, script = version.script, updated = now(), versions = archive(rest),
+        return saved(commit(rest.copy(body = body, script = version.script, updated = now(), versions = archive(rest, after = version.at),
             status = old.status.copy(needsRelearn = false)), hash, scriptHash(old.script), stateBeforeCommit = true))
     }
 
@@ -248,15 +338,15 @@ internal class PhoneSkillStore(
     private fun saved(record: Record): PhoneSkillSaved {
         val body = record.body ?: changedSkill()
         val (document, source, from) = unpack(body)
-        return PhoneSkillSaved(document, source, from, record.status, record.updated,
+        return PhoneSkillSaved(document, source, from, record.currentStatus(), record.updated,
             record.versions.map { it.at }, skillFingerprint(body), record.script)
     }
 
     private fun existing(name: String) = load(name)?.takeIf { it.body != null } ?: changedSkill()
 
-    private fun archive(old: Record?): List<Version> {
+    private fun archive(old: Record?, after: Long = old?.versions?.firstOrNull()?.at ?: -1): List<Version> {
         if (old?.body == null) return old?.versions.orEmpty()
-        val at = maxOf(now(), (old.versions.firstOrNull()?.at ?: -1) + 1)
+        val at = maxOf(now(), after + 1)
         return (listOf(Version(at, old.body, old.script)) + old.versions).take(5)
     }
 
@@ -294,7 +384,11 @@ internal class PhoneSkillStore(
         return current
     }
 
-    private fun writeDrafts(rows: List<PhoneSkillPending>) = atomic(pendingFile, Json.write(rows.map { it.disk() }))
+    private fun writeDrafts(rows: List<PhoneSkillPending>) {
+        // The stored rendering includes the actual source, origin and update state.
+        rows.forEach { unpack(it.body) }
+        atomic(pendingFile, Json.write(rows.map { it.disk() }))
+    }
 
     private fun load(name: String): Record? {
         if (!PhoneSkillDocument.validName(name)) invalidSkill("Invalid skill name.")
@@ -310,20 +404,24 @@ internal class PhoneSkillStore(
     private fun decode(name: String, path: Path): Record {
         val row = Json.parseStrict(read(path), maxDepth = RECORD_DEPTH) as Map<*, *>
         val s = row["status"] as Map<*, *>
+        val scored = (s["scored"] as List<*>).map { it as String }
         val status = PhoneSkillStatus(s["state"] as String, s["uses"] as Long,
             (s["recent"] as List<*>).map { it as String }, s["proven"] as Boolean,
-            (s["scored"] as List<*>).map { it as String }, s["lastAccepted"] as String?,
+            scored, s["lastAccepted"] as String?,
             s["suspensionReason"] as String?, s["needsRelearn"] == true)
         val versions = (row["versions"] as List<*>).map {
             val item = it as Map<*, *>
             Version(item["at"] as Long, item["body"] as String, script(item["script"]))
         }
         return Record(name, row["body"] as String?, status, row["updated"] as Long, versions,
-            script(row["script"]), row["previous"] as String?, row["previousScript"] as String?, row["statusOnly"] == true)
+            script(row["script"]), row["previous"] as String?, row["previousScript"] as String?, row["statusOnly"] == true,
+            legacyScoring = s["scoringVersion"] != 1L)
     }
 
     private fun commit(next: Record, previous: String?, previousScript: String? = null, statusOnly: Boolean = false,
         stateBeforeCommit: Boolean = false): Record {
+        // Validate before even a restore's derived sidecar or a staged record can change.
+        next.body?.let(::unpack)
         val staged = next.copy(previous = previous, previousScript = previousScript, statusOnly = statusOnly)
         // A restore retry must not choose another version after reporting a mirror failure.
         if (stateBeforeCommit) projectState(staged)
@@ -360,8 +458,9 @@ internal class PhoneSkillStore(
             return false
         }
         val archive = skills.resolve(".archive")
-        if (record.versions.isNotEmpty() || Files.exists(archive.resolve(record.name), NOFOLLOW_LINKS)) {
-            val versionsDir = directory(directory(archive).resolve(record.name))
+        val versionsDir = if (record.versions.isNotEmpty() || Files.exists(archive.resolve(record.name), NOFOLLOW_LINKS))
+            directory(directory(archive).resolve(record.name)) else null
+        if (versionsDir != null) {
             for (version in record.versions) {
                 val path = versionsDir.resolve(version.at.toString() + ".md")
                 if (!Files.isRegularFile(path, NOFOLLOW_LINKS) || fileHash(path) != skillFingerprint(version.body))
@@ -370,17 +469,6 @@ internal class PhoneSkillStore(
                 if (version.script == null) Files.deleteIfExists(scriptPath)
                 else if (!Files.isRegularFile(scriptPath, NOFOLLOW_LINKS) || fileHash(scriptPath) != scriptHash(version.script))
                     atomic(scriptPath, Json.write(version.script))
-            }
-            val retained = record.versions.map { it.at }
-            for (path in children(versionsDir)) {
-                val file = path.fileName.toString()
-                val at = when {
-                    file.endsWith(".md") -> file.removeSuffix(".md").toLongOrNull()
-                    file.endsWith(".script.json") -> file.removeSuffix(".script.json").toLongOrNull()
-                    else -> null
-                }
-                if (at != null && at !in retained)
-                    Files.delete(path)
             }
         }
         if (record.body == null) {
@@ -397,6 +485,27 @@ internal class PhoneSkillStore(
             }
         }
         finish(record, pending)
+        // Prune expired mirrors only after the new private record has committed.
+        if (versionsDir != null) {
+            try {
+                val retained = record.versions.map { it.at }
+                for (path in children(versionsDir)) {
+                    val file = path.fileName.toString()
+                    val at = when {
+                        file.endsWith(".md") -> file.removeSuffix(".md").toLongOrNull()
+                        file.endsWith(".script.json") -> file.removeSuffix(".script.json").toLongOrNull()
+                        else -> null
+                    }
+                    if (at != null && at !in retained)
+                        Files.delete(path)
+                }
+            } catch (_: IOException) {
+                // Cleanup must not report a committed restore as failed. Later ordinary
+                // publications can prune these extra mirrors after the obstacle is removed.
+            } catch (_: DirectoryIteratorException) {
+                // Directory iteration wraps its I/O failures; defer this cleanup too.
+            }
+        }
         return true
     }
 

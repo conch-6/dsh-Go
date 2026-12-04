@@ -25,6 +25,7 @@ object PhoneToolCatalog {
     const val TAP_XY = "tap_xy"
     const val HANDOFF = "handoff"
     const val ANDROID_SHELL = "android_shell"
+    const val TASK = "task"
     const val DIAGNOSTICS = DiagnosticsTool.NAME
 
     class Tool(val name: String, val description: String, val properties: Map<String, Any?>, val required: List<String>) {
@@ -301,13 +302,13 @@ object PhoneToolCatalog {
         Tool(
             RUN,
             // l10n:keep agent tool catalog
-            "能预见连续两步以上时用本机计划，最多30步，尽量带expect。停下后按最后屏修订剩余步骤，未知结果不重试。也可用skill名字和params执行已有脚本。",
+            "可预见的读屏和动作合用本机计划，最多30步，尽量带expect。开头读屏可作read第一步；只有一两个动作、下一步不依赖读屏判断时也打包run，需看屏判断才停下。停下后按最后屏修订剩余步骤，未知结果不重试。也可用skill名字和params执行已有脚本。",
             linkedMapOf(
                 // l10n:keep agent tool catalog
                 "screen" to enum(listOf("main", "background"), "普通计划的屏幕，默认main"),
                 // l10n:keep agent tool catalog
                 "steps" to linkedMapOf("type" to "array", "items" to linkedMapOf("type" to "object"),
-                    "description" to "每步do:open(app/url二选一)、tap(on,可long)、type(text,可on/submit，省略on整框设置当前焦点)、scroll(dir)、key(key)、wait(until)、collect(on,可max_pages)、read。on为{text/desc/view_id/role/in/index}合取选择器或{screen,id}；index从0起，in须唯一。条件：{exists:on}/{gone:on}/{app:包名}/{changed:true}/{text_equals:{on,text}}/{any:[条件]}/{all:[条件]}。每步可expect、optional(只跳缺失目标)、timeout_ms(等待1–60000ms)。"),
+                    "description" to "每步do:open(app/url二选一)、tap(on,可long)、type(text,可on/submit，省略on整框设置当前焦点)、scroll(dir)、key(key)、wait(until)、collect(on,可max_pages/until停止文字)、read。on为{text/desc/view_id/role/in/index}合取选择器或{screen,id}；index从0起，in须唯一。条件：{exists:on}/{gone:on}/{app:包名}/{changed:true}/{text_equals:{on,text}}/{any:[条件]}/{all:[条件]}。每步可expect、optional(只跳缺失目标)、timeout_ms(等待1–60000ms)。"),
                 // l10n:keep agent tool catalog
                 "skill" to str("技能名字；与steps二选一"),
                 "params" to linkedMapOf("type" to "object"),
@@ -318,7 +319,19 @@ object PhoneToolCatalog {
 
     val names: List<String> = tools.map { it.name }
 
-    fun listJson(): List<Map<String, Any?>> = tools.map { it.toJson() }
+    // The engine owns task attribution. The companion keeps its existing single-step catalog.
+    private val task = Tool(TASK,
+        "连续操作多个界面时交给 task，提供目标和可选提示；简单的一步直接用相应工具。", // l10n:keep agent tool catalog
+        linkedMapOf("goal" to str("任务目标"), "hint" to str("可选的操作提示")), listOf("goal")) // l10n:keep agent tool catalog
+
+    /** The Flutter preference stores only the explicitly selected provider/model identifiers. */
+    internal fun hasOperatorModel(stored: String?): Boolean {
+        if (stored == null) return false
+        val choice = try { Json.parse(stored) as? Map<*, *> } catch (_: Json.JsonException) { null }
+        return !(choice?.get("provider") as? String).isNullOrBlank() && !(choice?.get("model") as? String).isNullOrBlank()
+    }
+
+    fun listJson(): List<Map<String, Any?>> = tools.map { it.toJson() } + task.toJson()
 
     /** Tools that act on a screen through a [PhoneDriver] (need accessibility or the background display). */
     val SCREEN_TOOLS = setOf(SCREEN, COLLECT, TAP, TYPE, SCROLL, KEY, TAP_XY, HANDOFF, RUN)

@@ -24,21 +24,30 @@ internal object ScreenDigest {
     fun text(previousId: String?, previous: FormattedScreen?, currentId: String, current: FormattedScreen, canReuse: Boolean = true, observationChanged: Boolean = false): String {
         val full = current.text
         if (previous == null || previousId == null || !canReuse || previous.elements.isEmpty() || current.elements.isEmpty()) return full
+        // OCR can also contain unnumbered, read-only lines. Its ids and text are replaced together.
+        if (previous.elements.any { it.coordinate != null } || current.elements.any { it.coordinate != null }) return full
         if (previous.elements.size != current.elements.size) return appended(previousId, previous, current) ?: full
         if (previous.elements.map { it.packageName to it.windowId } != current.elements.map { it.packageName to it.windowId }) return full
+        // Changed ancestry needs the current parent/list context, even when node keys stay equal.
+        if (current.elements.indices.any { index ->
+            previous.elements[index].parentId != current.elements[index].parentId ||
+                previous.elements[index].listId != current.elements[index].listId
+        }) return full
         val before = previous.elements.map { it.observationKey }
         val now = current.elements.map { it.observationKey }
-        val changed = now.indices.filter { before[it] != now[it] }
+        val changed = now.indices.filter {
+            before[it] != now[it] || previous.elements[it].sensitiveWord != current.elements[it].sensitiveWord
+        }
         // The text budget may have hidden the only changed element.
         if (changed.isEmpty() && observationChanged) return full
         // l10n:keep agent screen format
         if (changed.isEmpty()) return "${headAndNotes(current)}\n（与 $previousId 相同，编号不变）"
         if (changed.size * 3 > now.size) return full
-        val keep = changed.map { it + 1 }.toSet()
+        val keep = keepWithAncestors(current, changed.map { it + 1 })
         val out = changedLines(current, keep)
         // l10n:keep agent screen format
-        out.append("（只列变化：其余 ${now.size - changed.size} 项与 $previousId 相同，编号不变）")
-        return out.toString()
+        out.append("（变化摘要：其余 ${now.size - changed.size} 项与 $previousId 相同，编号不变）")
+        return out.toString().takeIf { it.length < full.length } ?: full
     }
 
     private fun appended(previousId: String, previous: FormattedScreen, current: FormattedScreen): String? {
@@ -61,6 +70,14 @@ internal object ScreenDigest {
         }
         if (changed.size * 3 > current.elements.size) return null
 
+        val keep = keepWithAncestors(current, changed.map { it.id })
+        val out = changedLines(current, keep)
+        // l10n:keep agent screen format
+        out.append("（变化摘要：其余 ${current.elements.size - changed.size} 项与 $previousId 相同，编号不变）")
+        return out.toString().takeIf { it.length < current.text.length }
+    }
+
+    private fun keepWithAncestors(current: FormattedScreen, ids: List<Int>): Set<Int> {
         val keep = mutableSetOf<Int>()
         fun include(id: Int?) {
             if (id == null || !keep.add(id)) return
@@ -68,22 +85,26 @@ internal object ScreenDigest {
             include(element.listId)
             include(element.parentId)
         }
-        changed.forEach { include(it.id) }
-        val out = changedLines(current, keep)
-        // l10n:keep agent screen format
-        out.append("（只列变化：其余 ${current.elements.size - changed.size} 项与 $previousId 相同，编号不变）")
-        return out.toString().takeIf { it.length < current.text.length }
+        ids.forEach { include(it) }
+        return keep
     }
 
     private fun changedLines(current: FormattedScreen, keep: Set<Int>): StringBuilder {
         val out = StringBuilder()
+        var zone: String? = null
         for ((index, line) in current.text.split('\n').withIndex()) {
+            // l10n:keep a middle list is its own header, even when its row is unchanged
+            if (line.startsWith("列表 [")) zone = null
             val id = ELEMENT_LINE.find(line)?.groupValues?.get(1)?.toIntOrNull()
             when {
                 index == 0 || line.startsWith(NOTE) -> out.append(line).append('\n')
-                id != null -> if (ELEMENT_ID.findAll(line).any { it.groupValues[1].toIntOrNull() in keep }) out.append(line).append('\n')
+                id != null -> if (ELEMENT_ID.findAll(line).any { it.groupValues[1].toIntOrNull() in keep }) {
+                    zone?.let { out.append(it).append('\n') }
+                    zone = null
+                    out.append(line).append('\n')
+                }
                 // l10n:keep agent screen format
-                line.trim() in ZONES -> out.append(line).append('\n')
+                line.trim() in ZONES -> zone = line
             }
         }
         return out

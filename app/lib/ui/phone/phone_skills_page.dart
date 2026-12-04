@@ -8,6 +8,7 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../phone/phone_channel.dart';
 import '../../state/phone_skills_state.dart';
+import '../common/app_dialog.dart';
 import '../common/brief_notice.dart';
 import '../common/list_page_row.dart';
 import '../common/segmented_pill.dart';
@@ -36,6 +37,16 @@ enum _Tab { mine, drafts }
 
 class _PhoneSkillsPageState extends ConsumerState<PhoneSkillsPage> {
   late _Tab _tab = widget.drafts ? _Tab.drafts : _Tab.mine;
+
+  @override
+  void initState() {
+    super.initState();
+    // A first visit already reads native state; a later visit refreshes the cached listing.
+    if (!ref.exists(phoneSkillsProvider)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.invalidate(phoneSkillsProvider);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -225,7 +236,7 @@ String skillErrorText(BuildContext context, PhoneSkillException e) {
 
 Future<void> confirmDeleteSkill(BuildContext context, WidgetRef ref, String name, String display) async {
   final l10n = context.l10n;
-  final yes = await showDialog<bool>(
+  final yes = await showAppDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(l10n.phoneSkillDeleteTitle(display)),

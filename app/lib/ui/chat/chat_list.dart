@@ -32,6 +32,8 @@ import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
 import '../common/app_dialog.dart';
 import '../common/bleed.dart';
+import '../common/fluid_bits.dart';
+import '../common/smooth_size.dart';
 import '../common/ui_trace.dart';
 import '../pets/pet_perch.dart';
 import '../theme/app_icons.dart';
@@ -1526,15 +1528,16 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
   }
 
   Widget _rowWidget(ChatRow row) {
-    final (seq, messageKey) = switch (row) {
-      AssistantRow(:final item) => (item.seq, item.rowKey),
-      ToolCallRow(:final item) => (item.seq, null),
-      ToolGroupRow(:final tools) => (tools.first.seq, null),
-      _ => (null, null),
+    final (seq, messageKey, directTurn) = switch (row) {
+      AssistantRow(:final item) => (item.seq, item.rowKey, null),
+      ToolCallRow(:final item) => (item.seq, null, null),
+      ToolGroupRow(:final tools) => (tools.first.seq, null, null),
+      TurnProcessRow(:final trace) => (null, null, trace.turn),
+      _ => (null, null, null),
     };
     // The stable message key carries its turn even in a partial history page.
     final match = messageKey == null ? null : RegExp(r'^m([0-9]+)[.]').firstMatch(messageKey);
-    int? turn = match == null ? null : int.tryParse(match.group(1)!);
+    int? turn = directTurn ?? (match == null ? null : int.tryParse(match.group(1)!));
     if (turn == null && seq != null) {
       for (final trace in ref.read(chatProvider(widget.sessionId)).turns.reversed) {
         if (seq > trace.startSeq && (trace.endSeq == null || seq < trace.endSeq!)) {
@@ -1656,17 +1659,30 @@ class _HistoryHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!loading && !hasMore) return const SizedBox.shrink();
-    return SizedBox(
-      height: 48,
-      child: Center(
-        child: loading
-            ? SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(strokeWidth: 1.8, color: Theme.of(context).colorScheme.primary),
-              )
-            : const SizedBox.shrink(),
-      ),
+    final primary = Theme.of(context).colorScheme.primary;
+    final fluid = AppMotion.fluid(context);
+    return SmoothSize(
+      duration: AppMotion.of(context, AppMotion.quick),
+      curve: AppMotion.std,
+      child: !loading && !hasMore
+          ? const SizedBox.shrink()
+          : SizedBox(
+              height: 48,
+              child: Center(
+                child: AnimatedSwitcher(
+                  duration: AppMotion.of(context, AppMotion.quick),
+                  child: loading
+                      ? fluid
+                            ? QuietArc(key: const ValueKey('loading'), size: 16, color: primary)
+                            : SizedBox.square(
+                                key: const ValueKey('loading'),
+                                dimension: 16,
+                                child: CircularProgressIndicator(strokeWidth: 1.8, color: primary),
+                              )
+                      : const SizedBox.shrink(key: ValueKey('idle')),
+                ),
+              ),
+            ),
     );
   }
 }
@@ -1973,6 +1989,14 @@ class _TurnDividerPainter extends BoxPainter {
         for (final dx in const [-8.0, 0.0, 8.0]) {
           canvas.drawCircle(Offset(centre + dx, y), 1.5, paint);
         }
+      case ThemeTurnDivider.fade:
+        final rect = Rect.fromLTWH(left, y - 0.5, math.max(1, right - left), 1);
+        final fadePaint = Paint()
+          ..shader = LinearGradient(
+            colors: [_mark.color.withValues(alpha: 0), _mark.color, _mark.color, _mark.color.withValues(alpha: 0)],
+            stops: const [0.0, 0.22, 0.78, 1.0],
+          ).createShader(rect);
+        canvas.drawRect(rect, fadePaint);
     }
   }
 }

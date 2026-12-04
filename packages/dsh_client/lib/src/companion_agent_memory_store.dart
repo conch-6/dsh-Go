@@ -1035,6 +1035,20 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
         : null;
     final ordinary = _agentPlanControlGroup(turn, input, forgetting: forgetting, deleteChat: false);
     final pending = raw == null || raw.rawMessages.isEmpty ? null : _RawErasePlan(raw, ordinary);
+    if (ordinary.deleted.isNotEmpty) {
+      final roots = _agentForgottenRoots(turn, ordinary);
+      final current = _memoryDomainCards(turn['character_id'] as String?)
+          .where((card) => _memoryReferencesCurrent(card['id'] as String))
+          .toList();
+      final literal = _agentLiteralEffects(current, roots);
+      _skipRemovedFactSources(roots, {
+        ...ordinary.deleted,
+        // Read the old body/proof before a surviving clause is rewritten.
+        // An independent or reference-only rewrite keeps its own pending source.
+        for (final write in ordinary.writes)
+          if (literal.contains(write.id)) write.id,
+      }, includeUnlinkedPending: true);
+    }
     _deleteCards(
       ordinary.deleted,
       retainTopics: ordinary.writes.map((write) => write.controlledTopic).whereType<String>().toSet(),
@@ -1217,9 +1231,26 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     );
   }
 
-  Set<String> _agentEffectSet(Row turn, Set<String> roots) {
-    final domain = _memoryDomainCards(turn['character_id'] as String?);
-    final current = domain.where((card) => _memoryReferencesCurrent(card['id'] as String)).toList();
+  Set<String> _agentForgottenRoots(Row turn, _AgentControlPlan plan) {
+    final reach = {
+      for (final id in plan.affected) id: _agentEffectSet(turn, {id}).intersection(plan.affected),
+    };
+    // Paths may pass through a card that will be rewritten rather than deleted.
+    // Close the old group's paths before choosing its deleted source components.
+    for (final via in reach.keys) {
+      for (final from in reach.keys) {
+        if (from != via && reach[from]!.contains(via)) {
+          reach[from]!.addAll(reach[via]!);
+        }
+      }
+    }
+    return {
+      for (final id in plan.deleted)
+        if (!plan.deleted.any((other) => reach[other]!.contains(id) && !reach[id]!.contains(other))) id,
+    };
+  }
+
+  Set<String> _agentLiteralEffects(List<MemoryRow> current, Set<String> roots) {
     final affected = {...roots};
     for (final root in current.where((card) => roots.contains(card['id']))) {
       final ownRole = root['character_id'];
@@ -1228,6 +1259,13 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       final eligible = ownRole == null ? current : current.where((card) => card['character_id'] == ownRole).toList();
       affected.addAll(_planFactRelations({root['id'] as String}, domainSnapshot: eligible).cards);
     }
+    return affected;
+  }
+
+  Set<String> _agentEffectSet(Row turn, Set<String> roots) {
+    final domain = _memoryDomainCards(turn['character_id'] as String?);
+    final current = domain.where((card) => _memoryReferencesCurrent(card['id'] as String)).toList();
+    final affected = _agentLiteralEffects(current, roots);
     final ids = domain.map((card) => card['id'] as String).toSet();
     final edges = _db.select('SELECT card_id,parent_card_id FROM memory_card_references');
     var added = true;
@@ -1409,7 +1447,8 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
         ],
     ];
     final cleanupSources = <MemoryRow>[
-      for (final source in sources) {'message_id': source['id'], 'proof_withdrawn': 0},
+      for (final source in sources)
+        {'message_id': source['id'], 'proof_withdrawn': 0, 'direct_source_rev': source['source_rev']},
     ];
     if (retained != null) {
       // Only this already-read card's current proofs are retained. Keep each
@@ -1441,7 +1480,7 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       }
       cleanupSources.addAll([
         for (final row in _db.select(
-          'SELECT message_id,proof_withdrawn FROM memory_card_cleanup_sources WHERE card_id=?',
+          'SELECT message_id,proof_withdrawn,direct_source_rev FROM memory_card_cleanup_sources WHERE card_id=?',
           [id],
         ))
           if (!erasedSources.contains(row['message_id']))
@@ -1614,6 +1653,20 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
           ],
         );
       } else {
+        final retainedSources = <String>{
+          for (final group in ready.proofGroups)
+            for (final proof in group) proof['message_id'] as String,
+          for (final origin in ready.cleanupSources) origin['message_id'] as String,
+          if (ready.references.isNotEmpty)
+            for (final origin in _db.select(
+              'SELECT message_id FROM memory_card_cleanup_sources WHERE card_id IN (SELECT value FROM json_each(?))',
+              [jsonEncode(ready.references.keys.toList())],
+            ))
+              origin['message_id'] as String,
+        };
+        // Referenced writes have already applied their planned relations in
+        // this transaction. Keep those sources, but retire the links we replace.
+        _skipRemovedFactSources({ready.id}, {ready.id}, retainedSources: retainedSources);
         _db.execute(
           '''
           UPDATE memory_cards SET row_rev=row_rev+1,topic_id=?,kind=?,text=?,keywords=?,scope='real',eligible=1,status='current',
@@ -1649,8 +1702,13 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       }
       for (final origin in ready.cleanupSources) {
         _db.execute(
-          'INSERT OR IGNORE INTO memory_card_cleanup_sources(card_id,message_id,proof_withdrawn) VALUES(?,?,?)',
-          [ready.id, origin['message_id'], origin['proof_withdrawn']],
+          '''
+          INSERT INTO memory_card_cleanup_sources(card_id,message_id,proof_withdrawn,direct_source_rev) VALUES(?,?,?,?)
+          ON CONFLICT(card_id,message_id) DO UPDATE SET
+            direct_source_rev=COALESCE(MAX(memory_card_cleanup_sources.direct_source_rev,excluded.direct_source_rev),
+              memory_card_cleanup_sources.direct_source_rev,excluded.direct_source_rev)
+        ''',
+          [ready.id, origin['message_id'], origin['proof_withdrawn'], origin['direct_source_rev']],
         );
       }
       for (final reference in ready.references.entries) {
@@ -1659,6 +1717,8 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
           reference.key,
           reference.value,
         ]);
+        // A reference copies cleanup identity, never the parent's direct origin.
+        // The conflict update also leaves this card's own direct version intact.
         _db.execute(
           '''
           INSERT INTO memory_card_cleanup_sources(card_id,message_id,proof_withdrawn)
@@ -1836,10 +1896,12 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
       for (final fromId in fromIds) {
         _db.execute(
           '''
-          INSERT INTO memory_card_cleanup_sources(card_id,message_id,proof_withdrawn)
-          SELECT ?,message_id,proof_withdrawn FROM memory_card_cleanup_sources WHERE card_id=?
+          INSERT INTO memory_card_cleanup_sources(card_id,message_id,proof_withdrawn,direct_source_rev)
+          SELECT ?,message_id,proof_withdrawn,direct_source_rev FROM memory_card_cleanup_sources WHERE card_id=?
           ON CONFLICT(card_id,message_id) DO UPDATE SET
-            proof_withdrawn=MAX(memory_card_cleanup_sources.proof_withdrawn,excluded.proof_withdrawn)
+            proof_withdrawn=MAX(memory_card_cleanup_sources.proof_withdrawn,excluded.proof_withdrawn),
+            direct_source_rev=COALESCE(MAX(memory_card_cleanup_sources.direct_source_rev,excluded.direct_source_rev),
+              memory_card_cleanup_sources.direct_source_rev,excluded.direct_source_rev)
         ''',
           [targetId, fromId],
         );
@@ -1972,6 +2034,7 @@ extension CompanionAgentMemoryStore on CompanionMemoryStore {
     if (cards.isEmpty) throw const _AgentMemoryRejected('topic_not_in_turn');
     final ids = cards.map((row) => row['id']! as String).toSet();
     _agentBudget(turn, ids);
+    if (mode == 'never') _skipRemovedFactSources(ids, ids);
     if (mode == 'normal') {
       // Match the existing normal control without revising cards or
       // retiring live invitations.

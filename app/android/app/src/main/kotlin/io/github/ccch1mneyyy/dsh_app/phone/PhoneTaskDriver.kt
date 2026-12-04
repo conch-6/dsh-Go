@@ -80,6 +80,11 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
                 if (!taskAllowed()) throw InterruptedException()
                 accept(frame)
             } },
+            onLocalAction = wait.onLocalAction?.let { detect -> { frame: RuntimeFrame ->
+                current()
+                if (!taskAllowed()) throw InterruptedException()
+                detect(frame).also { current(); if (!taskAllowed()) throw InterruptedException() }
+            } },
         )
         override fun <T> withRuntimeWait(wait: RuntimeWait, block: () -> T): RuntimeDriverResult<T> {
             current()
@@ -130,11 +135,21 @@ class PhoneTaskObservations(private val tasks: PhoneTasks) {
             if (!owns(action.screenId)) return null
             val target = try { driver.coordinateTarget(action) } finally { syncCurrentScope() }
             current()
-            return target?.takeIf { owns(action.screenId) && driver.visualScope(action.screenId) == it.scope }
+            return target?.takeIf { owns(action.screenId) && (it.scope == null || driver.visualScope(action.screenId) == it.scope) }
         }
         override fun target(screenId: String, elementId: Int): TargetInfo? {
             current()
             return try { if (owns(screenId)) driver.target(screenId, elementId) else null } finally { syncCurrentScope() }
+        }
+        override fun resolveTarget(screenId: String, elementId: Int): Either<ActionResult, TargetInfo> {
+            current()
+            return try {
+                if (!owns(screenId)) Either.Left(ActionResult(false, "", staleSnapshot = true))
+                else when (val resolved = driver.resolveTarget(screenId, elementId)) {
+                    is Either.Left -> Either.Left(result(resolved.value))
+                    is Either.Right -> resolved.also { current() }
+                }
+            } finally { syncCurrentScope() }
         }
         override fun prepareFocusInput(screenId: String): Either<String, FocusInput> {
             current()

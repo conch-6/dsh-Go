@@ -17,7 +17,10 @@ class PhoneSkillsController extends AsyncNotifier<PhoneSkillListing> {
     // nothing subscribes to the event channel, which has no handler there either.
     final listing = await _channel.listSkills();
     if (!ref.mounted) return listing;
-    final sub = _channel.skillEvents.listen((_) => unawaited(reload()));
+    final sub = _channel.skillEvents.listen(
+      (_) => unawaited(reload()),
+      onError: (_) => unawaited(reload()),
+    );
     ref.onDispose(sub.cancel);
     return listing;
   }
@@ -50,6 +53,11 @@ class PhoneSkillsController extends AsyncNotifier<PhoneSkillListing> {
   Future<PhoneSkill> setEnabled(String name, bool on) => _then(_channel.setSkillEnabled(name, on));
 
   Future<PhoneSkill> restore(String name) => _then(_channel.restoreSkill(name));
+
+  Future<PhoneSkill> removeScript(String name) => _then(_channel.removeScript(name));
+
+  Future<PhoneSkill> renameScriptParameter(String name, String parameter, String newName) =>
+      _then(_channel.renameScriptParameter(name, parameter, newName));
 
   Future<void> delete(String name) => _then(_channel.deleteSkill(name));
 

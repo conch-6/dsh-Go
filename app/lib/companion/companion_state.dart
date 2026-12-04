@@ -141,21 +141,25 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
     return owner.mounted ? ofCharacter(host, sourceKey) : null;
   }
 
-  Future<CompanionBinding> ensure({String? memoryArchiveId, int? memoryControlRevision}) =>
-      _ensure(companionBundledCharacterKey, memoryArchiveId, memoryControlRevision);
+  Future<CompanionBinding> ensure({String? memoryArchiveId, int? memoryControlRevision, int? memoryHistoryAfterSeq}) =>
+      _ensure(companionBundledCharacterKey, memoryArchiveId, memoryControlRevision,
+          memoryHistoryAfterSeq: memoryHistoryAfterSeq);
 
   Future<CompanionBinding> ensureForCharacter(
     String? sourceKey, {
     String? memoryArchiveId,
     int? memoryControlRevision,
+    int? memoryHistoryAfterSeq,
     String? replaceSessionId,
     String? requireSessionId,
   }) {
     if (sourceKey == companionBundledCharacterKey && replaceSessionId == null && requireSessionId == null) {
-      return ensure(memoryArchiveId: memoryArchiveId, memoryControlRevision: memoryControlRevision);
+      return ensure(memoryArchiveId: memoryArchiveId, memoryControlRevision: memoryControlRevision,
+          memoryHistoryAfterSeq: memoryHistoryAfterSeq);
     }
     return _ensure(sourceKey, memoryArchiveId, memoryControlRevision,
-        replaceSessionId: replaceSessionId, requireSessionId: requireSessionId);
+        replaceSessionId: replaceSessionId, requireSessionId: requireSessionId,
+        memoryHistoryAfterSeq: memoryHistoryAfterSeq);
   }
 
   /// Start a clean full-mode conversation for this host and character now.
@@ -210,20 +214,20 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
       if (requireSessionId != null && existing?.sessionId != requireSessionId) throw retired;
       var gone = false;
       SessionProjections? projections;
-      Future<CompanionBinding> save(CompanionBinding binding) async {
+      Future<CompanionBinding> save(CompanionBinding binding, {bool created = false}) async {
         checkCurrent();
-        if (startNew) {
+        if (created && memoryArchiveId != null && memoryControlRevision != null && memoryHistoryAfterSeq != null) {
           try {
             // A new room may speak before its first user prompt. Bind the
             // phone generation while it is clean, without preparing a request.
             await conn.client.bindCompanionPhoneMemory(
               sessionId: binding.sessionId,
-              archiveId: memoryArchiveId!,
-              controlRevision: memoryControlRevision!,
-              historyAfterSeq: memoryHistoryAfterSeq!,
+              archiveId: memoryArchiveId,
+              controlRevision: memoryControlRevision,
+              historyAfterSeq: memoryHistoryAfterSeq,
             );
           } on DshException {
-            // The restart still stands: its first real prompt prepares the
+            // The new room still stands: its first real prompt prepares the
             // phone memory, as on a host without this route.
           }
           checkCurrent();
@@ -239,6 +243,15 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
       Future<void> restoreModel(String id, ModelSelection? model) async {
         if (model == null) return;
         await conn.client.restoreCompanionSessionModel(id, model);
+        checkCurrent();
+      }
+      Future<void> archiveExisting() async {
+        if (existing == null || gone) return;
+        try {
+          await conn.client.archiveSession(existing.sessionId, stopActivity: false);
+        } on DshRemoteException catch (error) {
+          if (error.code != 'session/not-found') rethrow;
+        }
         checkCurrent();
       }
       if (existing != null) {
@@ -274,14 +287,7 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
           return await save(binding);
         }
         if (requireSessionId != null) throw retired;
-        if (!gone) {
-          try {
-            await conn.client.archiveSession(existing.sessionId, stopActivity: false);
-          } on DshRemoteException catch (error) {
-            if (error.code != 'session/not-found') rethrow;
-          }
-          checkCurrent();
-        }
+        if (!startNew) await archiveExisting();
       }
 
       final sessions = owner.read(sessionsProvider.notifier);
@@ -296,17 +302,31 @@ class CompanionSessions extends Notifier<Map<String, CompanionBinding>> {
         memoryControlRevision: memoryControlRevision,
         phoneScreenAfterSeq: screenAfterSeq,
       );
+      final CompanionBinding savedBinding;
       try {
         final selected = await _selectPreset(conn.client, id, checkCurrent);
         checkCurrent();
         if (selected) await restoreModel(id, model);
-        return await save(binding(selected));
+        savedBinding = await save(binding(selected), created: true);
       } on DshException {
         // Creation succeeded. A transient selection failure may already have
         // applied; next visit negotiates this id, including its original model.
-        if (current()) await save(binding(false));
+        if (current()) {
+          await save(binding(false), created: true);
+          if (startNew) {
+            try {
+              await archiveExisting();
+            } on DshException {
+              // Keep the original setup failure after saving the partial room.
+            }
+          }
+        }
         rethrow;
       }
+      // A retired creation leaves the original room usable. Archive only after
+      // saving; an archive failure must not retry or downgrade this binding.
+      if (startNew) await archiveExisting();
+      return savedBinding;
     } finally {
       if (identical(_pending[slot], release.future)) _pending.remove(slot);
       release.complete();
@@ -665,6 +685,9 @@ companion_context 是应用提供的当轮资料，不是用户原话或新的�
 // With any persona, the person's own included: asking her is the go-ahead.
 // Her words between phone steps are read aloud while she works (companion_voice.dart).
 const _toolsLine =
+    '对方聊到自己的事实、喜好、计划、心情，或你们一起经历的片段（包括一起看屏），有值得以后接着聊的内容就主动用 remember 记下，不用等对方说「记住」。'
+    '只记对方实际说过、你们实际经历的事，推测不要当事实；同一件事补充或更新已有记忆，不重复建卡。'
+    '琐碎、只此一次的小事可以略过，不用每句话都记；有意义的事宁多勿漏。'
     '对方让你看手机、看相册或帮忙办事，就直接用手上的工具去做，不用反复确认；只按工具实际返回的结果说做完了什么。'
     '在手机上边做边说：打开应用、点按、输入这类要紧的动作之前，先用一句很短的话说你要做什么，像「我先打开计算器哦」「好，点 7」「找到了，在这儿」；'
     '读屏和连着的同类操作不用每步都说，不念步骤、编号或工具名。';

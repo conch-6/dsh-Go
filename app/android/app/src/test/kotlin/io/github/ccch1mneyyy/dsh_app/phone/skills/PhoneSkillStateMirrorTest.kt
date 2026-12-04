@@ -63,8 +63,10 @@ class PhoneSkillStateMirrorTest {
             assertEquals(current, store().list().skills.single())
         }
         ioFailure { store().record(document.name, "miss") }
+        assertEquals("trial", store().get(document.name).status.state)
+        ioFailure { store().record(document.name, "miss") }
         val suspended = store().get(document.name)
-        assertEquals(2L, suspended.status.uses)
+        assertEquals(3L, suspended.status.uses)
         assertEquals("suspended", suspended.status.state)
         assertEquals("misses", suspended.status.suspensionReason)
         assertFalse(pending().exists())
@@ -130,8 +132,8 @@ class PhoneSkillStateMirrorTest {
     @Test fun interruptedRestoreRecoversItsPublicationWithoutRewritingTheMirror() {
         val original = install()
         val updated = store().save(document.name, display = "Updated")
-        val version = File(root, "root/.dsh/skills/.archive/${document.name}/${updated.history.single()}.md")
-        Files.delete(version.toPath())
+        val version = File(root, "root/.dsh/skills/.archive/${document.name}/${updated.history.single() + 1}.md")
+        assertFalse(version.exists())
         Files.createDirectory(version.toPath())
         File(version, "keep.txt").writeText("archive obstacle bytes")
         ioFailure { store().restore(document.name) }

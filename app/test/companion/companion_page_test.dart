@@ -14,12 +14,14 @@ import 'package:dsh_app/companion/companion_moves.dart';
 import 'package:dsh_app/companion/companion_pack.dart';
 import 'package:dsh_app/companion/companion_public_lookup.dart';
 import 'package:dsh_app/companion/companion_state.dart';
+import 'package:dsh_app/companion/companion_voice.dart';
 import 'package:dsh_app/companion/companion_voice_source.dart';
 import 'package:dsh_app/companion/companion_widget.dart';
 import 'package:dsh_app/links/launcher_entries.dart';
 import 'package:dsh_app/pets/pet_mood.dart';
 import 'package:dsh_app/pets/pet_signals.dart';
 import 'package:dsh_app/notify/chat_alerts.dart' show companionHostKey;
+import 'package:dsh_app/speech/deepseek_speech.dart';
 import 'package:dsh_app/speech/speech_settings.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
@@ -75,6 +77,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'phone_keeper_fake.dart';
 import 'companion_test_settle.dart';
+import '../../../tooling/companion/offline_http.dart';
 import '../support/companion_notes_peer.dart';
 import '../support/companion_session_peer.dart';
 import '../support/companion_compare_peer.dart';
@@ -137,6 +140,13 @@ class _MapsFullMode extends CompanionModeSetting {
   CompanionMode? build() => CompanionMode.full;
 }
 
+class _ChosenMode extends CompanionModeSetting {
+  _ChosenMode(this.mode);
+  final CompanionMode mode;
+  @override
+  CompanionMode? build() => mode;
+}
+
 /// Only the Host's allocation decision is staged. Binding, restart, preference
 /// persistence and the Page's full-mode log still use their real owners.
 class _RestartLogSessions extends SessionsController {
@@ -195,13 +205,14 @@ class _BoundSessions extends CompanionSessions {
   CompanionBinding? ofCharacter(HostRef host, String? sourceKey) => of(host);
   @override
   Future<CompanionBinding> ensureForCharacter(String? sourceKey, {
-    String? memoryArchiveId, int? memoryControlRevision, String? replaceSessionId, String? requireSessionId,
-  }) => ensure(memoryArchiveId: memoryArchiveId, memoryControlRevision: memoryControlRevision);
+    String? memoryArchiveId, int? memoryControlRevision, int? memoryHistoryAfterSeq, String? replaceSessionId, String? requireSessionId,
+  }) => ensure(memoryArchiveId: memoryArchiveId, memoryControlRevision: memoryControlRevision,
+      memoryHistoryAfterSeq: memoryHistoryAfterSeq);
   @override
   Future<void> forgetCharacter(String? sourceKey) => forget();
 
   @override
-  Future<CompanionBinding> ensure({String? memoryArchiveId, int? memoryControlRevision}) async =>
+  Future<CompanionBinding> ensure({String? memoryArchiveId, int? memoryControlRevision, int? memoryHistoryAfterSeq}) async =>
       CompanionBinding(id, memoryArchiveId: memoryArchiveId, memoryControlRevision: memoryControlRevision);
 }
 
@@ -981,8 +992,11 @@ void main() {
       await _settle(tester);
       expect(find.text(error), findsNothing, reason: 'A was retired; its old clear must not report an engine error in B');
       expect(archiveRequests, hasLength(1));
-      expect(allocation.created, 1, reason: 'the retired clear must not allocate a replacement room');
-      expect(sessions.ofCharacter(HostRef.local, aKey)?.sessionId, first.sessionId);
+      expect(allocation.created, 2, reason: 'A saved its replacement before the held archive');
+      final keptA = sessions.ofCharacter(HostRef.local, aKey);
+      expect(keptA, isNotNull);
+      expect(keptA!.sessionId, isNot(first.sessionId),
+          reason: 'A keeps its own published room; the late archive does not change B');
       expect(sessions.ofCharacter(HostRef.local, bKey), isNull);
       expect(memory.store.lightSessionId, phone);
       expect(memory.store.messages().any((row) => row['id'] == sourceId), isTrue);
@@ -1086,6 +1100,72 @@ void main() {
       await _settle(tester);
     });
 
+    testWidgets('cold voice readiness survives the first character binding', (tester) async {
+      const channel = MethodChannel('dsh/companion_voice');
+      final readyEntered = Completer<void>();
+      final releaseReady = Completer<bool>();
+      final readyReturned = Completer<void>();
+      final spoken = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'ready' && !readyEntered.isCompleted) {
+          readyEntered.complete();
+          final answer = await releaseReady.future;
+          readyReturned.complete();
+          return answer;
+        }
+        if (call.method == 'speak') spoken.add((call.arguments as Map)['text'] as String);
+        return switch (call.method) {
+          'ready' || 'speak' => true,
+          _ => null,
+        };
+      });
+      try {
+        await tester.pumpWidget(_app(const Scaffold(body: Text('首页'))));
+        final home = tester.element(find.text('首页'));
+        final container = ProviderScope.containerOf(home);
+        final voice = container.read(companionVoiceSettingsProvider.notifier);
+        final saved = await settleMixed(tester, voice.ready());
+        await settleMixed(
+          tester,
+          voice.update(saved.copyWith(on: true, source: CompanionVoiceSource.system, follow: false)),
+        );
+        final pack = installedStore();
+        expect(await settleMixed(tester, pack.characterKey()), isNotNull);
+        CompanionStageEvents? stageEvents;
+        unawaited(
+          Navigator.of(home).push(
+            MaterialPageRoute<void>(
+              builder: (_) => CompanionPage(
+                storeOverride: pack,
+                stageBuilder: (_, events) {
+                  stageEvents = events;
+                  return const SizedBox.expand();
+                },
+              ),
+            ),
+          ),
+        );
+        final stage = await _stageUp(tester, () => stageEvents);
+        await settleMixed(tester, readyEntered.future);
+        // The stage is built after the Page has published its actual pack role.
+        stage.onReady();
+        await _until2(tester, () => find.text('你好呀，我是鲸鱼娘。以后就住在这里了，请多指教。').evaluate().length == 1);
+        releaseReady.complete(true);
+        await settleMixed(tester, readyReturned.future);
+        await tester.pump(); // Deliver the native reply through the Page's await.
+
+        stage.onTouch('tail', 'tap');
+        await tester.pump(const Duration(milliseconds: 400));
+        final line = tester.widget<CompanionSpeech>(find.byType(CompanionSpeech)).text!;
+        expect(spoken, contains(line));
+      } finally {
+        if (!releaseReady.isCompleted) releaseReady.complete(true);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 16));
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+      }
+    });
+
     testWidgets('once the stage is ready: greeting, name, input; touches get a line', (tester) async {
       final commands = <(String, Map<String, Object?>)>[];
       CompanionStageEvents? stageEvents;
@@ -1123,6 +1203,363 @@ void main() {
       // Leave cleanly: timers cancelled with the page.
       await tester.pumpWidget(_app(const SizedBox()));
       await tester.pump(const Duration(seconds: 10));
+    });
+
+    for (final mode in [CompanionMode.full, CompanionMode.light]) {
+      testWidgets('a ${mode.name} room uses host speech when its connection arrives', (tester) async {
+        final oldHttp = HttpOverrides.current;
+        HttpOverrides.global = CompanionOfflineHttpOverrides();
+        invalidateDeepSeekSpeech();
+        const voiceChannel = MethodChannel('dsh/companion_voice');
+        NotesPeer? peer;
+        try {
+          final host = (await tester.runAsync(NotesPeer.open))!;
+          peer = host;
+          final otherwise = host.respond;
+          host.respond = (request, body) async {
+            if (request.method == 'GET' && request.uri.path == '/dsh-go/v1/speech') {
+              return NotesPeer.json(request, {'v': 1, 'credential': 'api-key'});
+            }
+            if (request.method == 'POST' && request.uri.path == '/dsh-go/v1/speech/tts') {
+              // The target is dispatch of her visible line, not audio playback.
+              return NotesPeer.json(request, {
+                'error': {'code': 'speech/upstream-unreachable'},
+              }, status: 503);
+            }
+            return otherwise(request, body);
+          };
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+            voiceChannel,
+            (call) async => switch (call.method) {
+              'ready' || 'speak' => true,
+              _ => null,
+            },
+          );
+          final resolutions = <Future<DeepSeekSpeech?>>[];
+          await tester.pumpWidget(
+            _app(
+              const Scaffold(body: Text('首页')),
+              connectionOverride: activeConnectionProvider.overrideWith(
+                (ref) => AsyncData(ref.watch(_findConnectionProvider)),
+              ),
+              extra: [
+                companionModeProvider.overrideWith(() => _ChosenMode(mode)),
+                settingsProvider.overrideWith(() => _Settings('')),
+                companionSpeakerProvider.overrideWith((ref) {
+                  final resolve = ref.watch(deepSeekSpeechProvider);
+                  final speaker = CompanionSpeaker(
+                    ref.watch(companionVoiceProvider),
+                    ref.watch(companionVoiceClientProvider),
+                    ref.watch(companionVoiceFolderProvider),
+                    () {
+                      final work = resolve();
+                      resolutions.add(work);
+                      return work;
+                    },
+                  );
+                  ref.onDispose(speaker.dispose);
+                  return speaker;
+                }),
+              ],
+            ),
+          );
+          final home = tester.element(find.text('首页'));
+          final container = ProviderScope.containerOf(home);
+          final voice = container.read(companionVoiceSettingsProvider.notifier);
+          final saved = await settleMixed(tester, voice.ready());
+          await settleMixed(
+            tester,
+            voice.update(saved.copyWith(on: true, source: CompanionVoiceSource.deepseek, follow: false)),
+          );
+          expect(container.read(activeHostProvider), HostRef.local);
+
+          CompanionStageEvents? stageEvents;
+          unawaited(
+            Navigator.of(home).push(
+              MaterialPageRoute<void>(
+                builder: (_) => CompanionPage(
+                  storeOverride: installedStore(),
+                  stageBuilder: (_, events) {
+                    stageEvents = events;
+                    return const SizedBox.expand();
+                  },
+                ),
+              ),
+            ),
+          );
+          final stage = await _stageUp(tester, () => stageEvents);
+          // Real resolutions before the Host: no Host and no phone key, with
+          // settings already settled before this room was attached.
+          expect(await settleMixed(tester, Future.wait(resolutions.toList())), everyElement(isNull));
+          await tester.pump();
+          stage.onReady();
+          await _until2(tester, () => find.text('你好呀，我是鲸鱼娘。以后就住在这里了，请多指教。').evaluate().length == 1);
+
+          container.read(_findConnectionProvider.notifier).connect(HostConnection(client: host.client, isLocal: true));
+          await tester.pump();
+          // Wait only for actual started work. The old Page starts no new
+          // resolution here, so it still reaches the final dispatch assertion.
+          await settleMixed(tester, Future.wait(resolutions.toList()));
+          await tester.pump();
+          stage.onTouch('tail', 'tap');
+          await tester.pump();
+          final line = tester.widget<CompanionSpeech>(find.byType(CompanionSpeech)).text!;
+          final synthesized = host.calls
+              .where((call) => call.method == 'POST' && call.uri.path == '/dsh-go/v1/speech/tts')
+              .map((call) => call.body?['text']);
+          for (var i = 0; i < 400 && !synthesized.contains(line); i++) {
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          expect(synthesized, contains(line));
+        } finally {
+          try {
+            await tester.pumpWidget(const SizedBox());
+            await tester.pump(const Duration(seconds: 16));
+            if (peer case final opened?) await tester.runAsync(opened.close);
+          } finally {
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+              voiceChannel,
+              null,
+            );
+            invalidateDeepSeekSpeech();
+            HttpOverrides.global = oldHttp;
+          }
+        }
+      });
+    }
+
+    testWidgets('a voice check that returns after she is first bound still counts', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'companion_touch_hint_done': true,
+        'companion_home_hint_done': true,
+        'companion_mode': 'light',
+        'companion_voice_enabled': true,
+        'companion_voice_v1': '{"source":"deepseek"}',
+      });
+      invalidateDeepSeekSpeech();
+      final previousHttp = HttpOverrides.current;
+      HttpOverrides.global = CompanionOfflineHttpOverrides();
+      final peer = (await tester.runAsync(NotesPeer.open))!;
+      final firstCheck = Completer<void>();
+      final releaseFirst = Completer<void>();
+      final otherwise = peer.respond;
+      peer.respond = (request, body) async {
+        if (request.method == 'GET' && request.uri.path == '/dsh-go/v1/speech') {
+          // The check started with the room is held until she is bound.
+          if (!firstCheck.isCompleted) {
+            firstCheck.complete();
+            await releaseFirst.future;
+          }
+          return NotesPeer.json(request, {'v': 1, 'credential': 'api-key'});
+        }
+        if (request.method == 'POST' && request.uri.path == '/dsh-go/v1/speech/tts') {
+          return NotesPeer.json(request, {
+            'error': {'code': 'speech/upstream-unreachable'},
+          }, status: 503);
+        }
+        return otherwise(request, body);
+      };
+      const channel = MethodChannel('dsh/companion_voice');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async => switch (call.method) {
+          'ready' || 'speak' => true,
+          _ => null,
+        },
+      );
+      try {
+        final started = <Future<DeepSeekSpeech?>>[];
+        CompanionStageEvents? stageEvents;
+        await tester.pumpWidget(
+          _app(
+            CompanionPage(
+              storeOverride: installedStore(),
+              // She is bound only after the room's first Host check has started.
+              bundledPack: () async {
+                await firstCheck.future;
+                return null;
+              },
+              stageBuilder: (_, events) {
+                stageEvents = events;
+                return const SizedBox.expand();
+              },
+            ),
+            connection: HostConnection(client: peer.client, isLocal: true),
+            extra: [
+              settingsProvider.overrideWith(() => _Settings('')),
+              companionSpeakerProvider.overrideWith((ref) {
+                final resolve = ref.watch(deepSeekSpeechProvider);
+                final speaker = CompanionSpeaker(
+                  ref.watch(companionVoiceProvider),
+                  ref.watch(companionVoiceClientProvider),
+                  ref.watch(companionVoiceFolderProvider),
+                  () {
+                    final work = resolve();
+                    started.add(work);
+                    return work;
+                  },
+                );
+                ref.onDispose(speaker.dispose);
+                return speaker;
+              }),
+            ],
+          ),
+        );
+        final stage = await _stageUp(tester, () => stageEvents);
+        await settleMixed(tester, firstCheck.future);
+        releaseFirst.complete();
+        await settleMixed(tester, Future.wait(started.toList()));
+        await tester.pump();
+        stage.onReady();
+        await _until2(tester, () => find.text('你好呀，我是鲸鱼娘。以后就住在这里了，请多指教。').evaluate().length == 1);
+        stage.onTouch('tail', 'tap');
+        await tester.pump();
+        final line = tester.widget<CompanionSpeech>(find.byType(CompanionSpeech)).text!;
+        final synthesized = peer.calls
+            .where((call) => call.method == 'POST' && call.uri.path == '/dsh-go/v1/speech/tts')
+            .map((call) => call.body?['text']);
+        for (var i = 0; i < 400 && !synthesized.contains(line); i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(synthesized, contains(line));
+      } finally {
+        if (!releaseFirst.isCompleted) releaseFirst.complete();
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 16));
+        await tester.runAsync(peer.close);
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+        invalidateDeepSeekSpeech();
+        HttpOverrides.global = previousHttp;
+      }
+    });
+
+    testWidgets('a late unavailable DeepSeek voice cannot mute the newly ready system voice', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'companion_touch_hint_done': true,
+        'companion_home_hint_done': true,
+        'companion_mode': 'light',
+        'companion_voice_enabled': true,
+        'companion_voice_v1': '{"source":"system"}',
+      });
+      invalidateDeepSeekSpeech();
+      // The Host speech probe opens its own HttpClient, which the widget
+      // binding would answer with 400; let it reach the loopback peer.
+      final previousHttp = HttpOverrides.current;
+      HttpOverrides.global = CompanionOfflineHttpOverrides();
+      final peer = (await tester.runAsync(NotesPeer.open))!;
+      final probeEntered = Completer<void>();
+      final releaseProbe = Completer<void>();
+      final resolverSettled = Completer<void>();
+      final otherwise = peer.respond;
+      peer.respond = (request, body) async {
+        if (request.uri.path != '/dsh-go/v1/speech') return otherwise(request, body);
+        if (!probeEntered.isCompleted) probeEntered.complete();
+        await releaseProbe.future;
+        await NotesPeer.json(request, {'v': 1, 'credential': null});
+      };
+      const channel = MethodChannel('dsh/companion_voice');
+      final spoken = <Map<String, Object?>>[];
+      final greeting = Completer<Map<String, Object?>>();
+      final systemReady = Completer<void>();
+      var readyCalls = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'ready') {
+          // Initial system, DeepSeek's warmPhone, then the newly selected system.
+          if (++readyCalls == 3) systemReady.complete();
+          return true;
+        }
+        if (call.method == 'speak') {
+          final args = Map<String, Object?>.from(call.arguments as Map);
+          spoken.add(args);
+          if (!greeting.isCompleted) greeting.complete(args);
+          return true;
+        }
+        return null;
+      });
+      addTearDown(() async {
+        if (!releaseProbe.isCompleted) releaseProbe.complete();
+        if (probeEntered.isCompleted) await settleMixed(tester, resolverSettled.future);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 16));
+        await tester.runAsync(peer.close);
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+        invalidateDeepSeekSpeech();
+        HttpOverrides.global = previousHttp;
+      });
+      CompanionStageEvents? stageEvents;
+      await tester.pumpWidget(
+        _app(
+          CompanionPage(
+            storeOverride: installedStore(),
+            stageBuilder: (_, events) {
+              stageEvents = events;
+              return const SizedBox.expand();
+            },
+          ),
+          connection: HostConnection(client: peer.client, isLocal: true),
+          extra: [
+            settingsProvider.overrideWith(() => _Settings('')),
+            companionSpeakerProvider.overrideWith((ref) {
+              final resolve = ref.watch(deepSeekSpeechProvider);
+              final speaker = CompanionSpeaker(
+                ref.watch(companionVoiceProvider),
+                ref.watch(companionVoiceClientProvider),
+                ref.watch(companionVoiceFolderProvider),
+                () async {
+                  try {
+                    // Observe the real HTTP resolver without changing its
+                    // result, exceptions or Speaker.ready implementation.
+                    return await resolve();
+                  } finally {
+                    if (!resolverSettled.isCompleted) resolverSettled.complete();
+                  }
+                },
+              );
+              ref.onDispose(speaker.dispose);
+              return speaker;
+            }),
+          ],
+        ),
+      );
+      final stage = await _stageUp(tester, () => stageEvents);
+      stage.onReady();
+      final first = await settleMixed(tester, greeting.future);
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        channel.name,
+        const StandardMethodCodec().encodeMethodCall(MethodCall('event', {'type': 'done', 'id': first['id']})),
+        (_) {},
+      );
+      await tester.pump();
+      spoken.clear();
+
+      await tester.tap(find.byIcon(AppIcons.more));
+      await _settle(tester);
+      await tester.ensureVisible(find.text('她的声音'));
+      await tester.tap(find.text('她的声音'));
+      await _settle(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('voice-source-deepseek')));
+      await tester.tap(find.byKey(const ValueKey('voice-source-deepseek')));
+      await settleMixed(tester, probeEntered.future);
+      await tester.ensureVisible(find.byKey(const ValueKey('voice-source-system')));
+      await tester.tap(find.byKey(const ValueKey('voice-source-system')));
+      await settleMixed(tester, systemReady.future);
+      await tester.pump();
+      expect(resolverSettled.isCompleted, isFalse, reason: 'the old Host check must finish after the new system ready');
+      releaseProbe.complete();
+      await settleMixed(tester, resolverSettled.future);
+      // The resolver's finally precedes Page's await continuation.
+      await tester.pump();
+      await tester.tap(find.byTooltip('返回'));
+      await _settle(tester);
+
+      // This is the actual local touch response, not an Agent/model reply.
+      stage.onTouch('tail', 'tap');
+      await tester.pump();
+      final line = tester.widget<CompanionSpeech>(find.byType(CompanionSpeech)).text!;
+      await _settle(tester);
+      expect(spoken.map((args) => args['text']), contains(line));
     });
 
     testWidgets('the section: her room, what she remembers and her own page share one bar', (tester) async {
@@ -1243,6 +1680,117 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('an open room uses DeepSeek speech after the phone API key is saved', (tester) async {
+      invalidateDeepSeekSpeech();
+      const secureChannel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+      const channel = MethodChannel('dsh/companion_voice');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(secureChannel, (_) async => null);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async => switch (call.method) {
+          'ready' || 'speak' => true,
+          _ => null,
+        },
+      );
+      try {
+        final requests = <http.Request>[];
+        final resolutions = <Future<DeepSeekSpeech?>>[];
+        await tester.pumpWidget(
+          _app(
+            const Scaffold(body: Text('首页')),
+            extra: [
+              settingsProvider.overrideWith(() => _Settings('')),
+              deepSeekSpeechHttpProvider.overrideWithValue(
+                () => MockClient((request) async {
+                  requests.add(request);
+                  return http.Response('controlled speech failure', 503);
+                }),
+              ),
+              companionSpeakerProvider.overrideWith((ref) {
+                final resolve = ref.watch(deepSeekSpeechProvider);
+                final speaker = CompanionSpeaker(
+                  ref.watch(companionVoiceProvider),
+                  ref.watch(companionVoiceClientProvider),
+                  ref.watch(companionVoiceFolderProvider),
+                  () {
+                    final work = resolve();
+                    resolutions.add(work);
+                    return work;
+                  },
+                );
+                ref.onDispose(speaker.dispose);
+                return speaker;
+              }),
+            ],
+          ),
+        );
+        final home = tester.element(find.text('首页'));
+        final container = ProviderScope.containerOf(home);
+        final voice = container.read(companionVoiceSettingsProvider.notifier);
+        final saved = await settleMixed(tester, voice.ready());
+        await settleMixed(
+          tester,
+          voice.update(saved.copyWith(on: true, source: CompanionVoiceSource.deepseek, follow: false)),
+        );
+        CompanionStageEvents? stageEvents;
+        unawaited(
+          Navigator.of(home).push(
+            MaterialPageRoute<void>(
+              builder: (_) => CompanionPage(
+                storeOverride: installedStore(),
+                stageBuilder: (_, events) {
+                  stageEvents = events;
+                  return const SizedBox.expand();
+                },
+              ),
+            ),
+          ),
+        );
+        final stage = await _stageUp(tester, () => stageEvents);
+        // No Host and no phone key: the real initial preparation has ended,
+        // so it cannot pick up the new key from an older, still-pending probe.
+        expect(await settleMixed(tester, resolutions.single), isNull);
+        await tester.pump();
+        stage.onReady();
+        await _until2(tester, () => find.text('你好呀，我是鲸鱼娘。以后就住在这里了，请多指教。').evaluate().length == 1);
+
+        // Exercise the actual setter on this container; this component test
+        // does not replay the resident/model-picker navigation to the form.
+        await settleMixed(tester, container.read(settingsProvider.notifier).setApiKey('sk-test-voice-api-key'));
+        await tester.pump();
+        // The old Page starts no new resolution. Waiting only for started
+        // work lets it reach the same final synthesis assertion.
+        await settleMixed(tester, Future.wait(resolutions.toList()));
+        await tester.pump();
+        stage.onTouch('tail', 'tap');
+        await tester.pump();
+        final line = tester.widget<CompanionSpeech>(find.byType(CompanionSpeech)).text!;
+        final synthesized = requests
+            .where((request) => request.method == 'POST')
+            .map((request) => (jsonDecode(request.body) as Map)['text']);
+        for (var i = 0; i < 400 && !synthesized.contains(line); i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        // Actual DirectDeepSeekSpeech dispatch; the 503 does not claim playback.
+        expect(synthesized, contains(line));
+      } finally {
+        try {
+          // Let the controlled speech failures land before the room goes.
+          for (var i = 0; i < 10; i++) {
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+            await tester.pump();
+          }
+          await tester.pumpWidget(const SizedBox());
+          await tester.pump(const Duration(seconds: 16));
+        } finally {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(secureChannel, null);
+          invalidateDeepSeekSpeech();
+        }
+      }
     });
 
     testWidgets('a key builds the composer, not her stage; the gate still hears the room is busy', (tester) async {
@@ -2803,7 +3351,7 @@ void main() {
               await _notesVisible(tester, find.byType(CompanionTasksPage));
               expect(find.text(address), findsOneWidget);
               expect(
-                find.text(scenario == 'query-empty' ? '刚才打开的是选择页面，还不能确定地址交给了哪个地图。' : '地址已交给地图打开。'),
+                find.text(scenario == 'query-empty' ? '刚才弹了选择页，还不确定交给哪个地图了。' : '地址已交给地图打开。'),
                 findsOneWidget,
               );
               expect(peer.calls.where((call) => call.method == 'handoff'), hasLength(1));
@@ -4948,7 +5496,7 @@ void main() {
               await tester.pump(const Duration(milliseconds: 500));
               expect(find.byType(CompanionTasksPage), findsOneWidget);
               expect(find.text(findDraft ? '查找目录：/实际笔记' : '笔记在：/实际笔记'), findsOneWidget);
-              expect(find.textContaining('没法确定你离没离开'), findDraft ? findsNothing : findsOneWidget);
+              expect(find.textContaining('判断不了你离没离开'), findDraft ? findsNothing : findsOneWidget);
               expect(find.text('让电脑接着做'), findsNothing);
             } else if (scenario == 'cancel-after-acceptance') {
               await tester.enterText(find.byType(TextField), '别找了');
@@ -7823,14 +8371,14 @@ void main() {
           await _settle(tester);
         }
         expect(adapting, isEmpty);
-        expect(find.textContaining('这个模型要适配一下'), findsOneWidget);
+        expect(find.textContaining('新模型需要用你的模型适配一次'), findsOneWidget);
         await tester.tap(find.text('适配'));
         final file = File('${root.path}/pack/character/adapter.json');
         for (var i = 0; i < 40 && !commands.any((c) => c.$1 == 'adapter'); i++) {
           await _settle(tester);
         }
         expect(adapting, hasLength(1));
-        expect(find.textContaining('这个模型要适配一下'), findsNothing);
+        expect(find.textContaining('新模型需要用你的模型适配一次'), findsNothing);
         final asked = ((adapting.single['messages']! as List).single as Map)['content'] as String;
         final requestProbe = (jsonDecode(asked) as Map)['probe'] as Map;
         expect((requestProbe['params'] as List).first, {
@@ -7874,12 +8422,12 @@ void main() {
         for (var i = 0; i < 4; i++) {
           await _settle(tester);
         }
-        expect(find.textContaining('这个模型要适配一下'), findsNothing);
+        expect(find.textContaining('新模型需要用你的模型适配一次'), findsNothing);
         events.onProbe!(bareProbe);
         for (var i = 0; i < 4; i++) {
           await _settle(tester);
         }
-        expect(find.textContaining('这个模型要适配一下'), findsNothing);
+        expect(find.textContaining('新模型需要用你的模型适配一次'), findsNothing);
         expect(adapting, isEmpty);
 
         await tester.pumpWidget(const SizedBox());

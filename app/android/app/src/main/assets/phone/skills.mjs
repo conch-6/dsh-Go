@@ -113,7 +113,8 @@ function bodyOf(document) {
 }
 
 // l10n:keep 模型使用说明；脚本使用现有 run 入口。
-const SCRIPT_GUIDANCE = '有脚本的技能用 run 的 skill 形式直接回放，params 按所列参数名传值。';
+const SCRIPT_GUIDANCE = '有脚本的技能用 run 的 skill 形式直接回放，params 按所列参数名传值。' +
+  '名称不同时，可按目录中的应用包名和参数名做字面与结构对照，寻找可能适用的技能。';
 
 function parameterNames(skill) {
   return (skill.scriptParameters ?? []).map(parameter => parameter.name);
@@ -160,7 +161,8 @@ export function indexText(state) {
 }
 
 // The renderer is supplied by the installed dsh-skill package, not a second implementation.
-export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = guestPhoneNames) {
+export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = guestPhoneNames,
+  isAgentLoopRequest = () => false) {
   const states = new Map(), sessions = new Map(), runs = new Map(), jobs = new Set();
   let disposed = false, adapterRevision = 0;
   const warn = code => ctx.logger.warn('phone skills: ' + code);
@@ -177,7 +179,7 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
   }
   function turn(state, number) {
     if (!state.turn || state.turn.number !== number) {
-      state.turn = { number, route: undefined, mixed: false, ready: [], pending: undefined,
+      state.turn = { number, route: undefined, mixed: false, signalMismatch: false, ready: [], pending: undefined,
         controller: new AbortController(), ending: false, observationComplete: true,
         goalCandidates: new Map(), goals: new Map(), readReceipts: new Set() };
       state.loaded.clear();
@@ -268,6 +270,7 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
           select(state, userHint(context.agent.session.deriveMessages()));
         } catch {
           warn('CATALOG_UNAVAILABLE');
+          warn('DRAFT_SKIPPED: catalogUnavailable phase=engine');
           state.enabled = false;
           state.selected.clear();
           // Names are only denial entries. Never substitute guest bytes for private approval.
@@ -294,6 +297,8 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
   });
   ctx.on('llm/stream', (options, next) => {
     const state = sessions.get(options.sessionId), run = state?.turn;
+    if (state?.enabled && run && options.signal !== run.signal && isAgentLoopRequest(options))
+      run.signalMismatch = true;
     if (state?.enabled && run && options.signal === run.signal) {
       const route = { provider: options.provider, model: options.model };
       run.adapterRevision ??= adapterRevision;
@@ -328,6 +333,10 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
   });
   ctx.on('tools/pre-execute', async (exec, next) => {
     const state = lookup(exec.agent), run = state?.turn;
+    if (state && run && exec.name.startsWith('mcp__phone__')) {
+      if (!state.enabled) warn('DRAFT_SKIPPED: disabled phase=engine');
+      else if (!exec.phoneCaller) warn('DRAFT_SKIPPED: caller phase=engine');
+    }
     if (state?.enabled && run && exec.phoneCaller && exec.name.startsWith('mcp__phone__')) {
       run.caller = { ...exec.phoneCaller, runLifecycle: 1 };
       runs.set(key(run.caller), { state, run });
@@ -351,11 +360,22 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
     let prepared, proposal;
     const signal = run.controller.signal;
     try {
-      const canDraft = completion === 'completed' && run.route !== undefined && !run.mixed &&
-        run.observationComplete && run.adapterRevision === adapterRevision &&
-        run.goals.size > 0 && typeof run.finalAnswer === 'string' && run.finalAnswer.length > 0;
+      const skipped = completion !== 'completed' ? 'completion'
+        : run.route === undefined ? 'route'
+        : run.mixed ? 'mixed'
+        : !run.observationComplete ? 'observationIncomplete'
+        : run.adapterRevision !== adapterRevision ? 'adapterChanged'
+        : run.goals.size === 0 ? 'noGoal'
+        : typeof run.finalAnswer !== 'string' || run.finalAnswer.length === 0 ? 'noFinalAnswer'
+        : undefined;
+      const canDraft = skipped === undefined;
+      if (skipped !== undefined) {
+        warn('DRAFT_SKIPPED: ' + skipped + ' phase=engine');
+        if (run.signalMismatch) warn('DRAFT_OBSERVATION: signalMismatch phase=engine');
+      }
       proposal = await bridge.call({ op: 'finish', ...run.caller, completion, draft: canDraft,
         observationComplete: run.observationComplete });
+      if (proposal.draftSkipped) warn('DRAFT_SKIPPED: ' + proposal.draftSkipped + ' phase=finish');
       if (proposal.error) { warn('FINISH_REFUSED'); return; }
       if (!proposal.ticket) return;
       if (!canDraft || typeof proposal.prompt !== 'string') throw new Error('PHONE_SKILLS_INVALID_PROPOSAL');
@@ -391,12 +411,16 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
       proposal = undefined;
       const response = [...textBlocks].sort(([a], [b]) => a - b).map(([, text]) => text).join('');
       const accepted = await bridge.call({ op: 'offer', ticket, response });
+      if (accepted.draftSkipped) warn('DRAFT_SKIPPED: ' + accepted.draftSkipped + ' phase=offer');
       if (accepted.error) warn('DRAFT_REFUSED');
     } catch {
       warn('DRAFT_FAILED');
     } finally {
       if (proposal?.ticket) {
-        try { await bridge.call({ op: 'offer', ticket: proposal.ticket, response: null }); }
+        try {
+          const released = await bridge.call({ op: 'offer', ticket: proposal.ticket, response: null });
+          if (released.draftSkipped) warn('DRAFT_CLEANUP: ' + released.draftSkipped);
+        }
         catch { warn('DRAFT_RELEASE_FAILED'); }
       }
       runs.delete(key(run.caller));
@@ -419,6 +443,7 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
 export async function apply(ctx) {
   const require = createRequire(realpathSync(hostPath(process.argv[1])));
   const { renderSkillContent } = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-skill')));
+  const { isAgentLoopRequest } = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-llm')));
   const bridge = nativeBridge();
-  await attachPhoneSkills(ctx, bridge, renderSkillContent);
+  await attachPhoneSkills(ctx, bridge, renderSkillContent, guestPhoneNames, isAgentLoopRequest);
 }

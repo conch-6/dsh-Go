@@ -1,18 +1,19 @@
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
+import io.github.ccch1mneyyy.dsh_app.phone.Json
 import io.github.ccch1mneyyy.dsh_app.phone.SensitiveWords
 
 // The compact screen text the model reads:
 //
-//   屏幕 s7·高德地图·竖屏·键盘收起·共 12 项
+//   屏幕 s7·高德地图·竖屏·键盘收起·共 12 项（歧义原文加引号）
 //   顶部
-//     [1] 按钮 返回
-//     [2] 输入框 "瑞幸咖啡" 已聚焦
-//   列表 [4] 可下滑
-//     [5] 瑞幸咖啡(科技园店) · 4.6分 · 320m · 营业中
-//         [6] 按钮 路线   [7] 按钮 电话
+//    [1] 按钮 返回
+//    [2] 输入框 "" = "瑞幸咖啡" · 已聚焦
+//   列表 [4] "" · 可下滑
+//    [5] 瑞幸咖啡(科技园店) · 4.6分 · 320m · 营业中
+//      [6] 按钮 路线   [7] 按钮 电话
 //   底部
-//     [11] 标签 综合排序 · 已选   [12] 标签 距离优先
+//    [11] 标签 综合排序 · 已选   [12] 标签 距离优先
 //
 // Rules: one element per "interactive or has text" node, layout nodes folded, a
 // clickable row takes the text of its non-interactive descendants (TalkBack's
@@ -38,6 +39,8 @@ class ScreenInput(
     /** The front window gave us no content at all (probably filtered): not the same as a poor tree. */
     val unreadable: Boolean = false,
     val charBudget: Int = 3000,
+    /** All native content windows and nodes were read; independent of the text budget. */
+    internal val captureComplete: Boolean = false,
 )
 
 enum class ElementKind { ITEM, INPUT, LIST }
@@ -51,7 +54,7 @@ class ScreenElement(
     val ref: Int,
     val kind: ElementKind,
     val role: String,
-    /** As rendered: masked, ≤ 60 chars. For an input, its name (never its content). */
+    /** As rendered: masked, capped for this formatter. For an input, its name (never its content). */
     val label: String,
     /** Masked, uncapped (≤ 300): the row with its texts, for collect and the action log. */
     val fullText: String,
@@ -82,6 +85,26 @@ class ScreenElement(
     /** Readable, masked INPUT content; null for secrets or unknown content, not an empty-value claim. */
     val value: String? = null,
     val focused: Boolean = false,
+    /** OCR regions have no native node; only tap may map this point to a coordinate gesture. */
+    internal val coordinate: Pair<Int, Int>? = null,
+    /** Masked OCR line before display clipping, retained for the original sensitive-word check. */
+    internal val ocrText: String? = null,
+    /** Existing peer sensitivity evidence when the matching word itself is not transmitted. */
+    internal val nativeSensitive: Boolean = false,
+    internal val enabled: Boolean = true,
+    /** Positive native description check for automatic dismissal, independent of ordinary confirmation. */
+    internal val nativeDismissAllowed: Boolean = true,
+    /** Already masked formatter sources; consumed only for learning from an actual dispatch target. */
+    internal val unclippedLabel: String? = null,
+    internal val unclippedDescription: String? = null,
+    internal val clippedSources: List<io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillClippedSources.Fact> = emptyList(),
+    /** Original masked background name; other screens do not give fullText selector semantics. */
+    internal val selectorName: String? = null,
+    /** Native action identity, independent of clipped labels and entered input contents. */
+    internal val dispatchIdentity: DispatchTargetMatch.Identity? = null,
+    /** Same-capture multiplicity before the page budget hides any native elements. */
+    internal val dispatchIdentityCount: Int = 0,
+    internal val dispatchCaptureComplete: Boolean = false,
 )
 
 class FormattedScreen(
@@ -93,6 +116,8 @@ class FormattedScreen(
     val keys: Set<String>,
     /** Elements left out by the page budget. */
     val hidden: Int,
+    /** Same-capture masked V lines; presence only, without target ids, ancestry or OCR coverage. */
+    internal val readOnlyOcrTexts: List<String> = emptyList(),
 ) {
     fun element(id: Int): ScreenElement? = elements.getOrNull(id - 1)?.takeIf { it.id == id } ?: elements.firstOrNull { it.id == id }
 }
@@ -108,6 +133,8 @@ class IndexedElement(
     val fullText: String,
     /** For a list: its items' texts in on-screen order. */
     val itemTexts: List<String>,
+    /** Same masked native facts before the display budget, without a published target id. */
+    internal val element: ScreenElement,
 )
 
 object ScreenFormat {
@@ -117,11 +144,23 @@ object ScreenFormat {
     private const val ROW_CAP = 64
     private const val MERGE_LABEL = 16
     private const val NEW_RATIO_LIMIT = 0.6
+    // A terminal header marker distinguishes this grammar from old literal quote characters.
+    // l10n:keep model screen format
+    private const val QUOTED_LABELS = "（歧义原文加引号）"
+    // Raw labels can otherwise imitate a role, including a parenthesized input description.
+    // l10n:keep model screen format
+    private val rolePrefix = Regex("^(?:输入框\\(|(?:输入框|列表|按钮|开关|勾选框|单选|滑块|下拉框|链接|标签|文本|标题|图片)(?: |（|$))")
+    private val coordinateSuffix = Regex(" @-?\\d+,-?\\d+$")
 
     // l10n:keep model screen format
     const val POOR_TREE_NOTE = "提示：本页文字很少（游戏、自绘界面常见）。能看图的模型可以 screen 加 image；否则请用户协助。"
 
-    fun format(input: ScreenInput): FormattedScreen {
+    fun format(input: ScreenInput): FormattedScreen = format(input, LABEL_CAP, toolHints = true)
+
+    /** Read-only companion sampling keeps longer utterances without phone-tool advice. */
+    fun formatCompanion(input: ScreenInput): FormattedScreen = format(input, 200, toolHints = false)
+
+    private fun format(input: ScreenInput, labelCap: Int, toolHints: Boolean): FormattedScreen {
         val textNodes = input.windows.sumOf { w -> w.root?.let(::countText) ?: 0 }
         val lines = mutableListOf<Line>()
         val windows = input.windows.filter { it.root != null }
@@ -142,11 +181,11 @@ object ScreenFormat {
         val poor = textNodes < POOR_TREE && windows.isNotEmpty()
         // 读不到内容(大概率被敏感视图策略挡了)不能说成"游戏、自绘界面",那会把模型带到
         // 另一个方向;这时 publish() 已经给了一条更准确的说明。
-        if (poor && !input.unreadable) notes += POOR_TREE_NOTE
+        if (poor && !input.unreadable && toolHints) notes += POOR_TREE_NOTE
 
         // Page budget: keep the 底部 zone (navigation) and cut the middle with a hint.
-        val headerLen = 40 + (input.appLabel?.length ?: 0) + notes.sumOf { it.length + 1 }
-        val lengths = lines.map { it.estimate(input.detail) }
+        val headerLen = 40 + QUOTED_LABELS.length + (input.appLabel?.length ?: 0) + notes.sumOf { it.length + 1 }
+        val lengths = lines.map { it.estimate(input.detail, labelCap) }
         val total = headerLen + lengths.sum()
         var kept: List<Line> = lines
         var hidden = 0
@@ -159,7 +198,7 @@ object ScreenFormat {
             for ((i, line) in lines.withIndex()) {
                 if (keepReserved && line.reserved) { out += line; continue }
                 if (!cut && lengths[i] <= available) { out += line; available -= lengths[i]; continue }
-                if (!cut) { cut = true; out += Line.More(line.indent) }
+                if (!cut) { cut = true; out += Line.More(line.indent, toolHints) }
                 hidden += line.elementCount()
             }
             if (hidden > 0) out.filterIsInstance<Line.More>().forEach { it.count = hidden }
@@ -174,7 +213,7 @@ object ScreenFormat {
 
         val prev = input.previousKeys
         val keyOf = HashMap<Item, String>()
-        for (item in ids.keys) keyOf[item] = item.key()
+        for (item in ids.keys) keyOf[item] = item.key(labelCap)
         val markNew = prev != null && count > 0 &&
             ids.keys.count { it.kind != ElementKind.LIST && keyOf[it] !in prev }.toDouble() / count <= NEW_RATIO_LIMIT
 
@@ -190,19 +229,21 @@ object ScreenFormat {
         // l10n:keep model screen format
         val app = clean(input.appLabel) ?: input.packageName ?: "未知应用"
         // l10n:keep model screen format
-        header.append("屏幕 ${input.screenId}·$app·$orientation·$keyboard·共 $count 项")
+        header.append("屏幕 ${input.screenId}·$app·$orientation·$keyboard·共 $count 项$QUOTED_LABELS")
         for (note in notes) header.append('\n').append(note)
         // l10n:keep model screen format
         if (count == 0) header.append('\n').append("（没有可读的元素）")
         for (line in kept) {
             header.append('\n')
-            header.append(line.render(ids, input.detail) { item -> markNew && item.kind != ElementKind.LIST && keyOf[item] !in prev })
+            header.append(line.render(ids, input.detail, labelCap) { item -> markNew && item.kind != ElementKind.LIST && keyOf[item] !in prev })
         }
 
+        val identityCounts = lines.flatMap { it.items() }.groupingBy { it.dispatchIdentity() }.eachCount()
         val elements = ids.entries.sortedBy { it.value }.map { (item, id) ->
             val listItem = item.list
             val parentItem = item.parent
-            item.toElement(id, listItem?.let { ids[it] }, parentItem?.let { ids[it] }, keyOf[item]!!)
+            item.toElement(id, listItem?.let { ids[it] }, parentItem?.let { ids[it] }, keyOf[item]!!,
+                identityCounts.getValue(item.dispatchIdentity()), input.captureComplete, labelCap)
         }
         return FormattedScreen(header.toString(), elements, textNodes, poor, keyOf.values.toSet(), hidden)
     }
@@ -216,6 +257,7 @@ object ScreenFormat {
                     item.fingerprint(), item.node.ref, item.window.id, item.kind, item.role, item.node.bounds,
                     item.fullText(),
                     if (item.kind == ElementKind.LIST) item.subs.map { it.fullText() }.filter { it.isNotBlank() } else emptyList(),
+                    item.toElement(0, null, null, item.key()),
                 )
                 walk(item.subs)
             }
@@ -276,17 +318,22 @@ object ScreenFormat {
             SensitiveWords.confirmHit(label, node.viewId) else null
 
         fun fingerprint(): String {
+            // Variable fields are length-prefixed; a missing id is distinct from the literal "null".
+            fun field(value: String?) = value?.let { "${it.length}:$it" } ?: "-1:"
             val identity = when (kind) {
-                ElementKind.LIST -> "${node.className}|${node.viewId}|$label"
-                ElementKind.INPUT -> "$label|${node.viewId}|${node.password}"
-                ElementKind.ITEM -> "$label|${node.viewId}"
+                ElementKind.LIST -> "${field(node.className)}|${field(node.viewId)}|${field(label)}"
+                ElementKind.INPUT -> "${field(label)}|${field(node.viewId)}|${node.password}"
+                ElementKind.ITEM -> "${field(label)}|${field(node.viewId)}"
             }
             return "w${window.id}|${node.bounds}|$role|$identity" + (checkedState?.let { "|c=$it" } ?: "")
         }
 
-        fun observationKey() = "${fingerprint()}|${content.orEmpty().length}:${content.orEmpty()}|${states.joinToString("|")}"
+        fun observationKey(): String {
+            val description = clean(node.desc).orEmpty()
+            return "${fingerprint()}|${content.orEmpty().length}:${content.orEmpty()}|${description.length}:$description|${states.joinToString("|") { "${it.length}:$it" }}"
+        }
 
-        fun key() = "$role|${clip(label, LABEL_CAP)}"
+        fun key(labelCap: Int = LABEL_CAP) = "$role|${clip(label, labelCap)}"
 
         fun fullText(): String {
             val parts = mutableListOf<String>()
@@ -300,22 +347,36 @@ object ScreenFormat {
             return clip(parts.distinct().joinToString(" · "), FULL_CAP)
         }
 
-        fun toElement(id: Int, listId: Int?, parentId: Int?, key: String) = ScreenElement(
-            id = id, windowId = window.id, packageName = window.packageName, ref = node.ref, kind = kind, role = role,
-            label = clip(label, LABEL_CAP), fullText = fullText(), bounds = node.bounds,
-            clickable = node.clickable, longClickable = node.longClickable, editable = kind == ElementKind.INPUT,
-            password = node.password, secret = secret, checkable = node.checkable, scroll = node.scroll,
-            horizontal = horizontal, viewId = node.viewId, sensitiveWord = sensitive, listId = listId, parentId = parentId,
-            fingerprint = fingerprint(), key = key,
-            observationKey = observationKey(),
-            description = clean(node.desc)?.let { clip(it, FULL_CAP) },
-            value = when {
-                kind != ElementKind.INPUT || node.password || secret -> null
-                node.showingHint -> ""
-                else -> content
-            },
-            focused = kind == ElementKind.INPUT && node.focused,
-        )
+        fun dispatchIdentity() = DispatchTargetMatch.Identity(window.id, kind, role, node.viewId, label, checkedState)
+
+        fun toElement(id: Int, listId: Int?, parentId: Int?, key: String, identityCount: Int = 0,
+                      captureComplete: Boolean = false, labelCap: Int = LABEL_CAP): ScreenElement {
+            val description = clean(node.desc)
+            return ScreenElement(
+                id = id, windowId = window.id, packageName = window.packageName, ref = node.ref, kind = kind, role = role,
+                label = clip(label, labelCap), fullText = fullText(), bounds = node.bounds,
+                clickable = node.clickable, longClickable = node.longClickable, editable = kind == ElementKind.INPUT,
+                password = node.password, secret = secret, checkable = node.checkable, scroll = node.scroll,
+                horizontal = horizontal, viewId = node.viewId, sensitiveWord = sensitive, listId = listId, parentId = parentId,
+                fingerprint = fingerprint(), key = key,
+                observationKey = observationKey(),
+                unclippedLabel = label.takeIf { it.length > labelCap },
+                unclippedDescription = description?.takeIf { it.length > FULL_CAP },
+                description = description?.let { clip(it, FULL_CAP) },
+                value = when {
+                    kind != ElementKind.INPUT || node.password || secret -> null
+                    node.showingHint -> ""
+                    else -> content
+                },
+                focused = kind == ElementKind.INPUT && node.focused,
+                nativeDismissAllowed = !SensitiveWords.autoTapBlocked(node.desc, null) &&
+                    SensitiveWords.secretHit(null, node.desc, null) == null,
+                enabled = node.enabled,
+                dispatchIdentity = dispatchIdentity(),
+                dispatchIdentityCount = identityCount,
+                dispatchCaptureComplete = captureComplete,
+            )
+        }
     }
 
     private fun actionable(n: UiNode) = n.clickable || n.longClickable || n.checkable
@@ -501,39 +562,40 @@ object ScreenFormat {
 
     // ---- lines --------------------------------------------------------------------------------
 
+    // Keep existing layout budgets, but render each two-space indentation unit as one space.
     private sealed class Line(val indent: Int, val reserved: Boolean) {
         abstract fun items(): List<Item>
         open fun elementCount() = items().size
-        abstract fun estimate(detail: Boolean): Int
-        abstract fun render(ids: Map<Item, Int>, detail: Boolean, isNew: (Item) -> Boolean): String
+        abstract fun estimate(detail: Boolean, labelCap: Int): Int
+        abstract fun render(ids: Map<Item, Int>, detail: Boolean, labelCap: Int, isNew: (Item) -> Boolean): String
 
         class Header(val text: String, reserved: Boolean = false) : Line(0, reserved) {
             override fun items() = emptyList<Item>()
-            override fun estimate(detail: Boolean) = text.length + 1
-            override fun render(ids: Map<Item, Int>, detail: Boolean, isNew: (Item) -> Boolean) = text
+            override fun estimate(detail: Boolean, labelCap: Int) = text.length + 1
+            override fun render(ids: Map<Item, Int>, detail: Boolean, labelCap: Int, isNew: (Item) -> Boolean) = text
         }
 
-        class More(indent: Int) : Line(indent, false) {
+        class More(indent: Int, val toolHints: Boolean) : Line(indent, false) {
             var count = 0
             override fun items() = emptyList<Item>()
-            override fun estimate(detail: Boolean) = 30
-            override fun render(ids: Map<Item, Int>, detail: Boolean, isNew: (Item) -> Boolean) =
+            override fun estimate(detail: Boolean, labelCap: Int) = 30
+            override fun render(ids: Map<Item, Int>, detail: Boolean, labelCap: Int, isNew: (Item) -> Boolean) =
                 // l10n:keep model screen format
-                " ".repeat(indent) + "…另有 $count 项，用 collect 或 scroll"
+                " ".repeat(indent / 2) + if (toolHints) "…另有 $count 项，用 collect 或 scroll" else "…另有 $count 项"
         }
 
         class Row(indent: Int, reserved: Boolean, val row: List<Item>) : Line(indent, reserved) {
             override fun items() = row
-            override fun estimate(detail: Boolean) = indent + row.sumOf { body(it, 99, detail, false).length + 3 }
-            override fun render(ids: Map<Item, Int>, detail: Boolean, isNew: (Item) -> Boolean) =
-                " ".repeat(indent) + row.joinToString("   ") { body(it, ids[it]!!, detail, isNew(it)) }
+            override fun estimate(detail: Boolean, labelCap: Int) = indent + row.sumOf { body(it, 99, detail, false, labelCap).length + 3 }
+            override fun render(ids: Map<Item, Int>, detail: Boolean, labelCap: Int, isNew: (Item) -> Boolean) =
+                " ".repeat(indent / 2) + row.joinToString("   ") { body(it, ids[it]!!, detail, isNew(it), labelCap) }
         }
 
         class ListHead(indent: Int, reserved: Boolean, val list: Item) : Line(indent, reserved) {
             override fun items() = listOf(list)
-            override fun estimate(detail: Boolean) = indent + body(list, 99, detail, false).length + 1
-            override fun render(ids: Map<Item, Int>, detail: Boolean, isNew: (Item) -> Boolean) =
-                " ".repeat(indent) + body(list, ids[list]!!, detail, false)
+            override fun estimate(detail: Boolean, labelCap: Int) = indent + body(list, 99, detail, false, labelCap).length + 1
+            override fun render(ids: Map<Item, Int>, detail: Boolean, labelCap: Int, isNew: (Item) -> Boolean) =
+                " ".repeat(indent / 2) + body(list, ids[list]!!, detail, false, labelCap)
         }
     }
 
@@ -602,31 +664,37 @@ object ScreenFormat {
             a.label.length <= MERGE_LABEL && b.label.length <= MERGE_LABEL &&
             a.node.bounds.rowOverlap(b.node.bounds) >= 0.5 && b.node.bounds.left >= a.node.bounds.left
 
-    private fun body(item: Item, id: Int, detail: Boolean, isNew: Boolean): String {
+    private fun body(item: Item, id: Int, detail: Boolean, isNew: Boolean, labelCap: Int = LABEL_CAP): String {
         val sb = StringBuilder()
         if (item.kind == ElementKind.LIST) {
             // l10n:keep model screen format
             sb.append("列表 [").append(id).append(']')
-            if (item.label.isNotEmpty()) sb.append(' ').append(clip(item.label, LABEL_CAP))
-            if (item.states.isNotEmpty()) sb.append(if (item.label.isNotEmpty()) " · " else " ").append(item.states.joinToString(" · "))
         } else {
             if (isNew) sb.append('+')
             if (item.sensitive != null) sb.append('⚠')
             sb.append('[').append(id).append(']')
             if (item.role.isNotEmpty()) sb.append(' ').append(item.role)
-            val label = clip(item.label, LABEL_CAP)
-            if (label.isNotEmpty()) sb.append(' ').append(label)
-            if (item.kind == ElementKind.INPUT && item.content != null) {
-                sb.append(" \"").append(clip(item.content, LABEL_CAP)).append('"')
-                if (item.states.isNotEmpty()) sb.append(' ').append(item.states.joinToString(" · "))
-            } else if (item.states.isNotEmpty()) {
-                sb.append(if (label.isNotEmpty() || item.role.isNotEmpty()) " · " else " ").append(item.states.joinToString(" · "))
-            }
-            // l10n:keep model screen format
-            if (label.isEmpty() && item.role.isNotEmpty() && item.kind == ElementKind.ITEM && item.states.isEmpty()) sb.append(" (无文字)")
         }
+        // Encode only ambiguous raw labels; keep native label/value and selector identity unchanged.
+        sb.append(' ').append(displayLabel(clip(item.label, labelCap)))
+        if (item.kind == ElementKind.INPUT && item.content != null) {
+            sb.append(" = ").append(Json.write(clip(item.content, labelCap)))
+        }
+        if (item.states.isNotEmpty()) sb.append(" · ").append(item.states.joinToString(" · "))
         if (detail) sb.append(" @").append(item.node.bounds.centerX).append(',').append(item.node.bounds.centerY)
         return sb.toString()
+    }
+
+    private fun displayLabel(label: String): String {
+        // l10n:keep model screen format
+        val quote = label.isEmpty() || label == "(无文字)" || rolePrefix.containsMatchIn(label) ||
+            label != label.trim() || label.contains("  ") ||
+            label.contains(" · ") || label.endsWith(" ·") || label.contains(" = ") || label.endsWith(" =") ||
+            coordinateSuffix.containsMatchIn(label) || label.any {
+                it == '"' || it == '\\' || it < ' ' || (it != ' ' && it.isWhitespace())
+            }
+        // Preserve exact idTail fallback spaces without creating a joined-control separator.
+        return if (quote) Json.write(label).replace("  ", " \\u0020") else label
     }
 
     // ---- text helpers -------------------------------------------------------------------------
@@ -635,13 +703,22 @@ object ScreenFormat {
     private val invisible = Regex("[\\u200B-\\u200F\\u2060\\uFEFF]")
 
     /** Single-line, masked, null when blank. */
-    fun clean(value: String?): String? {
+    fun clean(value: String?): String? = normalizeText(value)?.let(ScreenMask::mask)
+
+    /** Display normalization before context-sensitive masking. */
+    internal fun normalizeText(value: String?): String? {
         if (value.isNullOrBlank()) return null
         val flat = space.replace(invisible.replace(value, ""), " ").trim()
-        return if (flat.isEmpty()) null else ScreenMask.mask(flat)
+        return flat.takeIf(String::isNotEmpty)
     }
 
-    fun clip(value: String, cap: Int) = if (value.length <= cap) value else value.take(cap - 1) + "…"
+    fun clip(value: String, cap: Int): String {
+        if (value.length <= cap) return value
+        var end = cap - 1
+        if (end > 0 &&
+            value[end - 1].isHighSurrogate() && value[end].isLowSurrogate()) end--
+        return value.take(end) + "…"
+    }
 
     fun idTail(viewId: String?): String? = viewId?.substringAfterLast(":id/")?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
 

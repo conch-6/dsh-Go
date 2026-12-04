@@ -42,10 +42,16 @@ internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
             private val fingerprint: String,
             private val script: PhoneSkillScript,
             private val appsChanged: Boolean,
+            private val documentApps: List<String>,
         ) : Preparation {
             val readStamp = PhoneSkillReadStamp(name, fingerprint)
             private var settled = false
             private var finished: Reply.Finished? = null
+            private var terminalMiss = false
+
+            fun prepareRepair(runs: PhoneSkillRuns, use: PhoneSkillRuns.ScriptUse?, result: PhonePlanResult) {
+                terminalMiss = runs.prepareRepair(use, script, documentApps, plan, result)
+            }
 
             fun settle(result: PhonePlanResult): Reply.Finished {
                 finished?.let { return it }
@@ -66,14 +72,14 @@ internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
                     PlanOutcome.EXPECT_FAILED, PlanOutcome.NOT_FOUND, PlanOutcome.AMBIGUOUS -> "miss"
                     PlanOutcome.DENIED, PlanOutcome.SENSITIVE, PlanOutcome.STOPPED, PlanOutcome.TIMEOUT -> "void"
                 }
-                val needsRelearn = appsChanged && outcome == "miss"
+                val needsRelearn = (appsChanged || terminalMiss) && outcome == "miss"
                 val reply = Reply.Finished(result, script.steps.take(completed),
                     if (stopped == null) null else script.steps[completed],
                     if (done) emptyList() else script.steps.drop(completed + if (stopped == null) 0 else 1), needsRelearn)
                 settled = true
                 return try {
-                    record(outcome, needsRelearn)
-                    reply
+                    val recorded = record(outcome, needsRelearn)
+                    reply.copy(stateChange = recorded.takeIf { it.change != null })
                 } catch (_: Exception) {
                     // An IO failure may follow a committed count. Never repeat either actions or accounting.
                     reply.copy(accountingUncertain = true)
@@ -93,9 +99,8 @@ internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
                 throw failure
             }
 
-            private fun record(outcome: String, needsRelearn: Boolean) {
+            private fun record(outcome: String, needsRelearn: Boolean): PhoneSkillResult =
                 store.record(name, outcome, expectedReadFingerprint = fingerprint, needsRelearn = needsRelearn)
-            }
         }
     }
 
@@ -103,7 +108,8 @@ internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
         /** Internal evidence only. Model rendering must not serialize these templates or per-step results. */
         data class Finished(val result: PhonePlanResult, val completed: List<Map<String, Any?>>,
             val failed: Map<String, Any?>?, val remaining: List<Map<String, Any?>>,
-            val needsRelearn: Boolean, val accountingUncertain: Boolean = false) : Reply
+            val needsRelearn: Boolean, val accountingUncertain: Boolean = false,
+            val stateChange: PhoneSkillResult? = null) : Reply
     }
 
     fun prepare(name: String, params: Map<*, *>, currentApps: List<PhoneSkillScript.App> = emptyList()): Preparation =
@@ -137,7 +143,7 @@ internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
             current != null && (compiled.version != null && current.version != null && compiled.version != current.version ||
                 compiled.signature != null && current.signature != null && compiled.signature != current.signature)
         }
-        return Preparation.Ready(plan, store, name, saved.readFingerprint, script, changed)
+        return Preparation.Ready(plan, store, name, saved.readFingerprint, script, changed, saved.document.apps)
     }
 
     /** Synchronous fixture adapter; the native resolvePlanSkill ABI leaves execution to core. */
