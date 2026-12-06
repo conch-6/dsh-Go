@@ -306,28 +306,7 @@ class SshHostLink implements HostLink {
       _installTransport(transport);
 
       at(HostLinkStep.login);
-      final DshClient client;
-      try {
-        client = await _ensureClient(endpoint, previous);
-      } on HostLinkError catch (e) {
-        _checkOpen();
-        // Only a rejected token (401, see [_ensureClient]); any other sign-in
-        // failure keeps its own report.
-        if (_config.dshMode != SshDshMode.attachOnly || e.message != appL10n.remoteErrDshTokenRejected) rethrow;
-        // The server restarted and printed a new token: read it back from its
-        // tmux, keep it, and log in once more. Not a loop: a second rejection
-        // propagates and is final (not retryable).
-        at(HostLinkStep.login, detail: appL10n.remoteTokenRefresh);
-        final fresh = await _tmuxToken(transport, endpoint.port);
-        if (fresh == null || fresh == endpoint.token) {
-          throw HostLinkError(e.kind, e.message, detail: appL10n.remoteErrTokenNotFound, retryable: false);
-        }
-        await saveAttachToken?.call(fresh);
-        _checkOpen();
-        endpoint = RemoteDshEndpoint(port: endpoint.port, token: fresh, reused: true);
-        _endpoint = endpoint;
-        client = await _ensureClient(endpoint, previous);
-      }
+      final client = await _login(transport, endpoint, previous, at);
       _checkOpen();
       _emit(
         HostLinkStatus(
@@ -346,6 +325,36 @@ class SshHostLink implements HostLink {
       rethrow;
     } finally {
       if (identical(_connectingTransport, transport)) _connectingTransport = null;
+    }
+  }
+
+  /// Logs in to the DSH behind the tunnel. 「只连接」 with a rejected token:
+  /// the server restarted and printed a new one — read it back from its tmux,
+  /// keep it, and log in once more. Not a loop: a second rejection propagates
+  /// and is final (not retryable).
+  Future<DshClient> _login(
+    SshTransport transport,
+    RemoteDshEndpoint endpoint,
+    RemoteDshEndpoint? previous,
+    void Function(HostLinkStep step, {String? detail}) at,
+  ) async {
+    try {
+      return await _ensureClient(endpoint, previous);
+    } on HostLinkError catch (e) {
+      // Only a rejected token (401, see [_ensureClient]); any other sign-in
+      // failure keeps its own report.
+      if (_config.dshMode != SshDshMode.attachOnly || e.message != appL10n.remoteErrDshTokenRejected) rethrow;
+      _checkOpen();
+      at(HostLinkStep.login, detail: appL10n.remoteTokenRefresh);
+      final fresh = await _tmuxToken(transport, endpoint.port);
+      if (fresh == null || fresh == endpoint.token) {
+        throw HostLinkError(e.kind, e.message, detail: appL10n.remoteErrTokenNotFound, retryable: false);
+      }
+      await saveAttachToken?.call(fresh);
+      _checkOpen();
+      final updated = RemoteDshEndpoint(port: endpoint.port, token: fresh, reused: true);
+      _endpoint = updated;
+      return await _ensureClient(updated, previous);
     }
   }
 
