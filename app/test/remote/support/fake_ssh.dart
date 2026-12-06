@@ -16,6 +16,9 @@ class FakeRemote {
   bool sameCommand = true;
   bool hasLaunchLine = true;
 
+  /// `…?token=` lines in the tmux panes (what the attach-only token scan reads).
+  List<String> tmuxLines = [];
+
   /// What `dsh` does when started.
   bool dshInstalled = true;
   final List<Object> tunnelErrors = [];
@@ -24,6 +27,9 @@ class FakeRemote {
   void killServer() => pid = null;
 
   RemoteExecResult run(String script) {
+    if (script.contains('capture-pane')) {
+      return RemoteExecResult(0, tmuxLines.isEmpty ? '' : '${tmuxLines.join('\n')}\n', '');
+    }
     if (script.contains('DSHAPP started')) {
       if (!dshInstalled) return const RemoteExecResult(127, 'DSHAPP home /home/me\nDSHAPP nodsh\n', '');
       launches++;

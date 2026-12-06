@@ -190,6 +190,7 @@ final sshLinkFactoryProvider = Provider<SshLinkFactory>(
       config: config,
       loadSecrets: () => hosts.loadSecrets(config.id),
       pinHostKey: (key) => hosts.pinHostKey(config.id, key),
+      saveAttachToken: (token) => hosts.saveAttachToken(config.id, token),
       transportFactory: ref.read(sshTransportFactoryProvider),
       // No prompt here: a host becomes active only after its key was
       // confirmed in the UI (test connection / host sheet), so an unknown key

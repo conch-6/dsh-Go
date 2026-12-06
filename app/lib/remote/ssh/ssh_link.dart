@@ -8,6 +8,7 @@ import 'local_forward.dart';
 import 'remote_bootstrap.dart';
 import 'ssh_host_config.dart';
 import 'ssh_transport.dart';
+import 'tmux_token.dart';
 
 /// What the person is asked on first contact with a host.
 class HostKeyPrompt {
@@ -23,6 +24,9 @@ typedef HostKeyPrompter = Future<bool> Function(HostKeyPrompt prompt);
 
 /// Persists a newly trusted key for the host.
 typedef HostKeyPinner = Future<void> Function(PresentedHostKey key);
+
+/// Keeps a launch token read back from the server ([SshHostLink.saveAttachToken]).
+typedef AttachTokenSaver = Future<void> Function(String token);
 
 /// Logs in to the `dsh web` behind the tunnel.
 typedef DshClientConnector = Future<DshClient> Function({
@@ -61,6 +65,7 @@ class SshHostLink implements HostLink {
     required this._loadSecrets,
     this.promptHostKey,
     this.pinHostKey,
+    this.saveAttachToken,
     SshTransportFactory? transportFactory,
     DshClientConnector? connectClient,
     Stream<void>? kicks,
@@ -80,6 +85,10 @@ class SshHostLink implements HostLink {
   final Future<SshSecrets> Function() _loadSecrets;
   final HostKeyPrompter? promptHostKey;
   final HostKeyPinner? pinHostKey;
+
+  /// 「只连接」: a token read back from the server's tmux after the saved one
+  /// was rejected, so the next connect (and the editor) start from it.
+  final AttachTokenSaver? saveAttachToken;
   final SshTransportFactory _transportFactory;
   final DshClientConnector _connectClient;
   final Backoff _backoff;
@@ -248,25 +257,17 @@ class SshHostLink implements HostLink {
     _connectingTransport = transport;
     at(HostLinkStep.startDsh, detail: appL10n.remoteCheckingDsh);
     try {
-      final RemoteDshEndpoint endpoint;
-      if (_config.dshMode == SshDshMode.attachOnly) {
-        final token = secrets.attachToken?.trim();
-        if (_config.remotePort < 1 || _config.remotePort > 65535 || token == null || token.isEmpty) {
-          throw HostLinkError(HostLinkErrorKind.loginFailed, appL10n.remoteErrAttachSettings);
-        }
-        // Attach-only never executes a remote command or touches managed state.
-        endpoint = RemoteDshEndpoint(port: _config.remotePort, token: token, reused: true);
-      } else {
-        endpoint = await RemoteDshBootstrap(
-          transport,
-          launchCommand: _config.launchCommand,
-          workingDirectory: _config.workingDirectory,
-          environment: remoteEnvironment,
-        ).ensureRunning(
-          forceRestart: restart,
-          onDetail: (d) => at(HostLinkStep.startDsh, detail: d),
-        );
-      }
+      var endpoint = _config.dshMode == SshDshMode.attachOnly
+          ? _attachEndpoint(secrets)
+          : await RemoteDshBootstrap(
+              transport,
+              launchCommand: _config.launchCommand,
+              workingDirectory: _config.workingDirectory,
+              environment: remoteEnvironment,
+            ).ensureRunning(
+              forceRestart: restart,
+              onDetail: (d) => at(HostLinkStep.startDsh, detail: d),
+            );
       _checkOpen();
 
       at(HostLinkStep.tunnel, detail: '127.0.0.1:${endpoint.port}');
@@ -305,7 +306,28 @@ class SshHostLink implements HostLink {
       _installTransport(transport);
 
       at(HostLinkStep.login);
-      final client = await _ensureClient(endpoint, previous);
+      final DshClient client;
+      try {
+        client = await _ensureClient(endpoint, previous);
+      } on HostLinkError catch (e) {
+        _checkOpen();
+        // Only a rejected token (401, see [_ensureClient]); any other sign-in
+        // failure keeps its own report.
+        if (_config.dshMode != SshDshMode.attachOnly || e.message != appL10n.remoteErrDshTokenRejected) rethrow;
+        // The server restarted and printed a new token: read it back from its
+        // tmux, keep it, and log in once more. Not a loop: a second rejection
+        // propagates and is final (not retryable).
+        at(HostLinkStep.login, detail: appL10n.remoteTokenRefresh);
+        final fresh = await _tmuxToken(transport, endpoint.port);
+        if (fresh == null || fresh == endpoint.token) {
+          throw HostLinkError(e.kind, e.message, detail: appL10n.remoteErrTokenNotFound, retryable: false);
+        }
+        await saveAttachToken?.call(fresh);
+        _checkOpen();
+        endpoint = RemoteDshEndpoint(port: endpoint.port, token: fresh, reused: true);
+        _endpoint = endpoint;
+        client = await _ensureClient(endpoint, previous);
+      }
       _checkOpen();
       _emit(
         HostLinkStatus(
@@ -324,6 +346,28 @@ class SshHostLink implements HostLink {
       rethrow;
     } finally {
       if (identical(_connectingTransport, transport)) _connectingTransport = null;
+    }
+  }
+
+  /// 「只连接」: the fixed port and the saved token; nothing is started or
+  /// probed on the server for this (only a rejected token is refreshed, see
+  /// [_tmuxToken]).
+  RemoteDshEndpoint _attachEndpoint(SshSecrets secrets) {
+    final token = secrets.attachToken?.trim();
+    if (_config.remotePort < 1 || _config.remotePort > 65535 || token == null || token.isEmpty) {
+      throw HostLinkError(HostLinkErrorKind.loginFailed, appL10n.remoteErrAttachSettings);
+    }
+    return RemoteDshEndpoint(port: _config.remotePort, token: token, reused: true);
+  }
+
+  /// The launch token the DSH on [port] printed in a tmux pane on the server;
+  /// `null` when it cannot be read (the login failure is reported instead).
+  Future<String?> _tmuxToken(SshTransport transport, int port) async {
+    try {
+      final result = await transport.run(tmuxTokenScanScript(), timeout: tunnelProbeTimeout);
+      return tmuxTokenForPort(result.stdout, port);
+    } catch (_) {
+      return null;
     }
   }
 

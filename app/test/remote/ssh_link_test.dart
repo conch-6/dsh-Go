@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/remote/link_status.dart';
 import 'package:dsh_app/remote/ssh/local_forward.dart';
 import 'package:dsh_app/remote/ssh/ssh_host_config.dart';
@@ -45,12 +46,14 @@ void main() {
     bool retryFirstOpen = true,
     SshSecrets secrets = const SshSecrets(password: 'pw'),
     StreamController<void>? kicks,
+    AttachTokenSaver? saveToken,
   }) {
     final l = SshHostLink(
       config: config,
       loadSecrets: () async => secrets,
       promptHostKey: prompt,
       pinHostKey: pin,
+      saveAttachToken: saveToken,
       transportFactory: server.connect,
       connectClient: connector.call,
       backoff: backoff ?? quick(),
@@ -220,11 +223,103 @@ void main() {
       );
       await expectLater(l.open(), throwsA(isA<HostLinkError>()));
       expect(server.transports, hasLength(1));
-      expect(server.last.scripts, isEmpty);
+      // A rejected token may only run the read-only tmux token scan.
+      final scripts = server.transports.expand((t) => t.scripts).where((s) => !s.contains('capture-pane'));
+      expect(scripts, isEmpty);
       expect(server.remote.launches, 0);
       expect(server.remote.pid, 500);
     });
   }
+
+  SshHostConfig attachConfig() => sampleSsh.copyWith(dshMode: SshDshMode.attachOnly, remotePort: server.remote.port);
+
+  test('attach-only: a rejected token is read back from tmux, saved and tried once more', () async {
+    server.remote.pid = 500;
+    server.remote.tmuxLines = [
+      'dsh web: http://127.0.0.1:4000/?token=other-instance',
+      'dsh web: http://127.0.0.1:${server.remote.port}/?token=tok-fresh',
+    ];
+    connector.failNext.add(const DshHttpException(401, 'rejected'));
+    final saved = <String>[];
+    final details = <String?>[];
+    final l = link(
+      config: attachConfig(),
+      secrets: const SshSecrets(password: 'pw', attachToken: 'stale-token'),
+      saveToken: (token) async => saved.add(token),
+    );
+    l.statuses.listen((s) => details.add(s.detail));
+    await l.open();
+
+    expect(l.status.isConnected, isTrue);
+    expect(connector.calls.map((c) => c.token), ['stale-token', 'tok-fresh']);
+    expect(saved, ['tok-fresh']);
+    expect(l.endpoint?.token, 'tok-fresh');
+    expect(server.transports.expand((t) => t.scripts).where((s) => s.contains('capture-pane')), hasLength(1));
+    expect(details, contains(appL10n.remoteTokenRefresh));
+    expect(server.remote.launches, 0);
+    expect(server.remote.pid, 500);
+  });
+
+  test('attach-only: a token rejected twice is final — no loop, one scan', () async {
+    server.remote.pid = 500;
+    server.remote.tmuxLines = ['dsh web: http://127.0.0.1:${server.remote.port}/?token=tok-fresh'];
+    connector.failNext.addAll(const [DshHttpException(401, 'rejected'), DshHttpException(401, 'rejected again')]);
+    final saved = <String>[];
+    final l = link(
+      config: attachConfig(),
+      secrets: const SshSecrets(password: 'pw', attachToken: 'stale-token'),
+      saveToken: (token) async => saved.add(token),
+    );
+    await expectLater(
+      l.open(),
+      throwsA(isA<HostLinkError>().having((e) => e.retryable, 'retryable', isFalse)),
+    );
+    expect(l.status.phase, HostLinkPhase.failed);
+    expect(connector.calls, hasLength(2));
+    expect(server.transports, hasLength(1));
+    expect(server.transports.expand((t) => t.scripts).where((s) => s.contains('capture-pane')), hasLength(1));
+    expect(saved, ['tok-fresh']);
+  });
+
+  test('attach-only: no newer token in tmux (or only the stale one) fails with a hint', () async {
+    server.remote.pid = 500;
+    connector.failNext.add(const DshHttpException(401, 'rejected'));
+    final l = link(
+      config: attachConfig(),
+      secrets: const SshSecrets(password: 'pw', attachToken: 'stale-token'),
+    );
+    // Nothing in tmux at all.
+    await expectLater(
+      l.open(),
+      throwsA(
+        isA<HostLinkError>()
+            .having((e) => e.kind, 'kind', HostLinkErrorKind.loginFailed)
+            .having((e) => e.detail, 'detail', appL10n.remoteErrTokenNotFound),
+      ),
+    );
+    expect(connector.calls, hasLength(1));
+
+    // tmux still shows the very token that was just rejected.
+    server.remote.tmuxLines = ['dsh web: http://127.0.0.1:${server.remote.port}/?token=stale-token'];
+    final again = link(config: attachConfig(), secrets: const SshSecrets(password: 'pw', attachToken: 'stale-token'));
+    await expectLater(
+      again.open(),
+      throwsA(isA<HostLinkError>().having((e) => e.detail, 'detail', appL10n.remoteErrTokenNotFound)),
+    );
+    expect(connector.calls, hasLength(2), reason: 'no second login with the same token');
+  });
+
+  test('attach-only: a login failure other than the token never scans tmux', () async {
+    server.remote.pid = 500;
+    connector.failNext.add(const DshHttpException(503, 'overloaded'));
+    final l = link(
+      config: attachConfig(),
+      secrets: const SshSecrets(password: 'pw', attachToken: 'existing-token'),
+    );
+    await expectLater(l.open(), throwsA(isA<HostLinkError>()));
+    expect(server.last.scripts, isEmpty);
+    expect(connector.calls, hasLength(1));
+  });
 
   test('first connect walks every step and logs in through the tunnel', () async {
     final l = link();

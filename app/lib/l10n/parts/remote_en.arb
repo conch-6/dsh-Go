@@ -15,6 +15,8 @@
   "remoteErrSharedInstance": "Managed DSH is running on the host, but its start command differs or its launch log is missing.\n\nIt wasn’t auto-restarted to protect shared use. Check settings, switch to “Attach only”, or choose “Restart managed DSH” in Edit host.",
   "remoteErrAttachSettings": "Enter a valid remote DSH port and launch token",
   "remoteDshAttached": "Connected to existing DSH",
+  "remoteTokenRefresh": "Token rejected; reading the new one from the server’s tmux…",
+  "remoteErrTokenNotFound": "No newer launch token in the server’s tmux panes; update it and reconnect",
   "remoteConnectionSettings": "Connection settings",
   "remoteAutoConnectOnStartup": "Connect to the last host",
   "remoteAutoConnectOnStartupHint": "When off, start on this phone",

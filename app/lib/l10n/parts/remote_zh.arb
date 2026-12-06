@@ -15,6 +15,8 @@
   "remoteErrSharedInstance": "远端托管 DSH 仍在运行，但启动命令不一致或缺少启动日志。\n\n为保护共享实例未自动重启。请核对配置、改用「只连接」，或在「编辑主机」中手动选择「重启托管 DSH」。",
   "remoteErrAttachSettings": "请填写有效的远端 DSH 端口和登录令牌",
   "remoteDshAttached": "已连接既有 DSH",
+  "remoteTokenRefresh": "令牌被拒绝，正在从服务器的 tmux 读取新令牌…",
+  "remoteErrTokenNotFound": "服务器 tmux 窗口里没有更新的登录令牌，请手动更新后再连",
   "remoteConnectionSettings": "连接设置",
   "remoteAutoConnectOnStartup": "连接上次使用的主机",
   "remoteAutoConnectOnStartupHint": "关闭后从本机开始",

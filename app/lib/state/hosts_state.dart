@@ -236,6 +236,15 @@ class HostsController extends Notifier<HostsState> {
     );
   }
 
+  /// 「只连接」: the server printed a new launch token (it restarted) and the
+  /// link read it back; keep it so the editor and the next connect use it.
+  /// Best effort: this connect already has the token in hand.
+  Future<void> saveAttachToken(String id, String token) async {
+    try {
+      await _secrets.write(SshSecrets.attachTokenKey(id), token);
+    } catch (_) {}
+  }
+
   /// Removes the host and its secrets; switches back to 本机 if it was active.
   /// Returns whether the host list was saved; credential cleanup remains best effort.
   Future<bool> removeSsh(String id) async {

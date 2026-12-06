@@ -54,6 +54,12 @@ jobs:
           cd app
           python3 tool/l10n_merge.py
 
+      # remote-only fork: the SSH link and attach-only token refresh
+      - name: Test SSH remote link
+        run: |
+          cd app
+          flutter test test/remote/ssh_link_test.dart test/remote/tmux_token_test.dart test/remote/ssh_attach_form_test.dart test/remote/hosts_state_test.dart
+
       - name: Build APK (arm64, release)
         # remote-only fork: no bundled runtime, skip the manifest preflight;
         # no licensed companion pack either

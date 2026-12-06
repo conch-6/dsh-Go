@@ -285,6 +285,11 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
       config: config,
       loadSecrets: () async => secrets,
       promptHostKey: (prompt) async => mounted && await confirmHostKey(context, prompt),
+      // 「只连接」test: a token read back from the server replaces the stale
+      // one in the field, so saving keeps it.
+      saveAttachToken: (token) async {
+        if (mounted) _attachToken.text = token;
+      },
       pinHostKey: (key) async {
         if (mounted) {
           setState(() {
