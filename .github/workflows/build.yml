@@ -60,6 +60,9 @@ jobs:
           sudo apt-get install -y -qq fonts-noto-cjk
           cd app
           flutter test test/remote/ssh_link_test.dart test/remote/tmux_token_test.dart test/remote/ssh_attach_form_test.dart test/remote/hosts_state_test.dart
+        env:
+          # ubuntu-latest's fonts-noto-cjk lives here, not under noto-cjk/
+          DSH_TEST_FONT_DIR: /usr/share/fonts/opentype/noto
 
       - name: Build APK (arm64, release)
         # remote-only fork: no bundled runtime, skip the manifest preflight;
