@@ -301,6 +301,7 @@ void main() {
 
     // tmux still shows the very token that was just rejected.
     server.remote.tmuxLines = ['dsh web: http://127.0.0.1:${server.remote.port}/?token=stale-token'];
+    connector.failNext.add(const DshHttpException(401, 'rejected'));
     final again = link(config: attachConfig(), secrets: const SshSecrets(password: 'pw', attachToken: 'stale-token'));
     await expectLater(
       again.open(),
