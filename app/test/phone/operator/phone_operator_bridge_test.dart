@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dsh_client/dsh_client.dart' show MuxGeneration, ProviderApi;
 import 'package:dsh_app/phone/operator/phone_operator_bridge.dart';
@@ -22,7 +23,11 @@ final model = PhoneOperatorModel(
   apiKey: '',
 );
 
-String page(String id, String label) => '屏幕 $id · Example · 竖屏 · 键盘收起 · 共 1 项\n中部\n  [1] 文本 $label';
+String page(String id, String label) {
+  final background = id.startsWith('b');
+  return '屏幕 $id${background ? ' · 后台屏' : ''} · Example · 竖屏 · 键盘收起 · 共 1 项\n中部\n  [1] 文本 $label'
+      '${background ? '\n（树扫描完整；已读元素全列出）' : ''}';
+}
 
 Map<String, Object?> start(String id, {int budget = 10000}) => {
   'invocation': id,
@@ -77,6 +82,7 @@ class _ClosingClient extends MockClient {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late PhoneOperatorBridge bridge;
   late PhoneOperatorRequestLog log;
@@ -208,8 +214,121 @@ void main() {
     }
   });
 
-  test('an unsupported public effect keeps the native action in continuation history', () async {
+  for (final route in ['s', 'b']) {
+    test('$route private verification package stays out of model requests and handoff', () async {
+      var rounds = 0;
+      final requests = <String>[];
+      final tools = <String>[];
+      Object? checkedPackage;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method != 'operatorStep') return true;
+        final name = call.arguments['name'] as String;
+        tools.add(name);
+        if (name == 'screen') return {'text': page('${route}2', 'Ready'), 'isError': false};
+        final step = (call.arguments['arguments']['steps'] as List).single as Map;
+        final failed = step['do'] == 'tap';
+        return {
+          'text': 'native result',
+          'isError': failed,
+          'postScreenConfirmed': !failed,
+          if (failed) 'expectMetAtDispatch': false,
+          'verificationPackage': failed ? 'private.store' : checkedPackage,
+          'planResult': {
+            'outcome': failed ? 'timeout' : 'done',
+            'stopped_at': failed ? 1 : null,
+            'screen': failed ? null : page('${route}3', 'Ready'),
+            'steps': [{'step': 1, 'do': step['do'], 'skipped': false, 'resolved': null, 'completed': !failed}],
+            'candidates': [],
+          },
+        };
+      });
+      bridge = PhoneOperatorBridge(requestLog: log, loadModel: (_) async => model,
+        clientFactory: () => MockClient((request) async {
+          requests.add(request.body);
+          return response(switch (++rounds) {
+            1 => '{"do":"tap","on":{"text":"列表"},"expect":{"exists":{"text":"Ready"}}}\n',
+            2 => '{"do":"read","expect":{"exists":{"text":"Ready"}}}\n',
+            _ => '{"do":"key","key":"home"}\n{"handoff":"checked"}\n',
+          });
+        }))..attach();
+      for (final identity in ['private.store', 'private.clock', '', null, 123]) {
+        rounds = 0;
+        tools.clear();
+        checkedPackage = identity;
+        final out = await push('operatorStart', {
+          ...start('identity-$route'), 'background': route == 'b',
+          'initialOutput': {'text': page('${route}1', '列表'), 'isError': false},
+          'supportsRun': true, 'runResultVersion': 1, 'supportsVerificationWait': true,
+        }) as Map;
+        expect(tools, ['run', 'screen', 'observeForVerification', if (identity == 'private.store') 'run']);
+        expect(rounds, 3);
+        expect(jsonEncode(out), isNot(contains('private.')));
+      }
+      expect(requests.join(), isNot(contains('private.')));
+    });
+  }
+
+  for (final supportsVerification in [true, false]) {
+    for (final action in ['read', 'wait']) {
+      test('unverified write uses only observational $action, advertised=$supportsVerification', () async {
+        final names = <String>[];
+        var requests = 0;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method != 'operatorStep') return true;
+          final name = call.arguments['name'] as String;
+          names.add(name);
+          if (name == 'screen') return {'text': page('s2', 'Not now'), 'isError': false};
+          final command = (call.arguments['arguments']['steps'] as List).single as Map;
+          final write = command['do'] == 'key';
+          return {
+            'text': 'native result',
+            'isError': true,
+            'planResult': {
+              'outcome': write ? 'timeout' : 'expect_failed',
+              'stopped_at': 1,
+              'screen': page('s2', 'Not now'),
+              'candidates': [],
+              'steps': [
+                {'step': 1, 'do': command['do'], 'skipped': false, 'resolved': null, 'completed': false},
+              ],
+            },
+          };
+        });
+        bridge = PhoneOperatorBridge(
+          requestLog: log,
+          loadModel: (_) async => model,
+          clientFactory: () => MockClient((_) async {
+            requests++;
+            if (requests == 1) return response('{"do":"key","key":"back"}\n');
+            if (requests == 2) {
+              final field = action == 'wait' ? 'until' : 'expect';
+              return response('{"do":"$action","$field":{"exists":{"text":"Ready"}},"timeout_ms":1}\n');
+            }
+            return response('{"handoff":"still waiting"}\n');
+          }),
+        )..attach();
+        final out = await push('operatorStart', {
+          ...start('verification'),
+          'supportsRun': true,
+          'runResultVersion': 1,
+          if (supportsVerification) 'supportsVerificationWait': true,
+        }) as Map;
+        expect(requests, 3);
+        expect(out['text'], contains('still waiting'));
+        expect(names.take(2), ['run', 'screen']);
+        if (supportsVerification) {
+          expect(names.skip(2), ['observeForVerification']);
+        } else {
+          expect(names.skip(2), isNotEmpty);
+          expect(names.skip(2), everyElement('screen'));
+        }
+      });
+    }
+  }
+
+  test('a later passive read cannot attest a tap whose public effect is unsupported', () async {
     final actions = <String>[];
+    var passiveReads = 0;
     final command = {
       'do': 'tap',
       'on': {'text': 'Send'},
@@ -219,12 +338,16 @@ void main() {
     };
     messenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method != 'operatorStep') return true;
+      if (call.arguments['name'] == 'screen') {
+        passiveReads++;
+        return {'text': page('s3', 'Completed'), 'isError': false};
+      }
       final step = (call.arguments['arguments']['steps'] as List).single as Map;
       actions.add(step['do'] as String);
       return {
         'text': '完成 1 步',
         'isError': false,
-        'postScreenConfirmed': true,
+        'postScreenConfirmed': false,
         'targetSensitive': true,
         'planResult': {
           'outcome': 'done',
@@ -256,6 +379,7 @@ void main() {
       'supportsContinuation': true,
     }) as Map;
     expect(actions, ['tap']);
+    expect(passiveReads, 1);
     expect(output['isError'], isFalse);
     expect(output['continuationSteps'], ['tap']);
     expect(output['text'], contains('acknowledged'));
@@ -449,6 +573,43 @@ void main() {
     expect(events, isEmpty);
   });
 
+  test('the method channel exposes only the partial input stage without confirming submit', () async {
+    var route = 'main';
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'operatorStep') return true;
+      final row = (call.arguments['arguments']['steps'] as List).single as Map;
+      calls.add(row['do'] as String);
+      return {
+        'text': 'opaque envelope', 'isError': true, 'partialInputAcknowledgedOn': route,
+        'postScreenConfirmed': false,
+        'planResult': {
+          'outcome': 'stopped', 'stopped_at': 1, 'candidates': [], 'screen': page('s2', 'Search'),
+          'steps': [{'step': 1, 'do': 'type', 'skipped': false, 'resolved': null}],
+          'message': 'private target and entered text',
+        },
+      };
+    });
+    bridge = PhoneOperatorBridge(
+      requestLog: log,
+      loadModel: (_) async => model,
+      clientFactory: () => MockClient((_) async => response(
+        '{"do":"type","on":{"role":"input"},"text":"entered","submit":true}\n{"do":"key","key":"back"}\n')),
+    )..attach();
+    for (final value in ['main', 'background', 'invalid']) {
+      route = value;
+      calls.clear();
+      final out = await push('operatorStart', {
+        ...start('partial-input'), 'supportsRun': true, 'runResultVersion': 1, 'supportsContinuation': true,
+      }) as Map;
+      expect(calls, ['type']);
+      expect(out['continuationSteps'], isEmpty);
+      expect(out['text'], isNot(contains('private target')));
+      expect((out['text'] as String).contains('输入操作已获系统确认'), route == 'main');
+    }
+  });
+
+
   test('only the native acknowledgement retains a sensitive write and never runs the buffered suffix', () async {
     const protected = '提示：这是系统权限 / 安全相关页面，DSH 只看不操作；需要的话用 handoff 交给用户。';
     var action = 'key';
@@ -522,18 +683,24 @@ void main() {
     }
   });
 
-  test('only the current native ordinary tap can release the next buffered action without an expectation', () async {
+  test('a native post-screen verifies a tap while its absence preserves ordinary-target checks', () async {
     final actions = <String>[], rules = <String>[];
     var action = 'tap';
     Object? classification;
+    var confirmedPost = false;
+    var reads = 0;
     messenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method != 'operatorStep') return true;
+      if (call.arguments['name'] == 'screen') {
+        reads++;
+        return {'text': page('s9', '详情'), 'isError': false};
+      }
       final step = (call.arguments['arguments']['steps'] as List).single as Map;
       actions.add(step['do'] as String);
       return {
         'text': '完成 1 步',
         'isError': false,
-        'postScreenConfirmed': true,
+        'postScreenConfirmed': step['do'] == 'key' || confirmedPost,
         'targetSensitive': ?classification,
         'planResult': {
           'outcome': 'done',
@@ -565,16 +732,20 @@ void main() {
         return response('${jsonEncode(first)}\n{"do":"key","key":"back"}\n{"handoff":"后续步骤已收到"}\n');
       }),
     )..attach();
-    for (final (kind, risk, capability, allowed) in [
-      ('tap', false, true, true),
-      ('tap', true, true, false),
-      ('tap', null, true, false),
-      ('tap', 'false', true, false),
-      ('tap', false, 'true', false),
-      ('type', false, true, false),
+    for (final (kind, risk, capability, post, allowed) in [
+      ('tap', false, true, false, true),
+      ('tap', true, true, false, false),
+      ('tap', null, true, false, false),
+      ('tap', 'false', true, false, false),
+      ('tap', false, 'true', false, false),
+      ('tap', true, true, true, true),
+      ('tap', null, true, true, true),
+      ('type', false, true, true, false),
     ]) {
       action = kind;
       classification = risk;
+      confirmedPost = post;
+      reads = 0;
       actions.clear();
       final result = await push('operatorStart', {
         ...start('classification'),
@@ -583,13 +754,17 @@ void main() {
         'supportsTargetSensitivity': capability,
         'supportsContinuation': true,
       }) as Map;
-      expect(actions, allowed ? [kind, 'key'] : [kind], reason: '$kind/$risk/$capability');
+      expect(reads, post ? 0 : 1);
+      expect(actions, allowed ? [kind, 'key'] : [kind], reason: '$kind/$risk/$capability/$post');
       expect(result['text'], contains(allowed ? '后续步骤已收到' : 'acknowledged'));
       expect((result['text'] as String).contains('效果未核实，勿重试'), !allowed);
       expect(result['continuationSteps'], allowed ? ['tap', 'key'] : [kind]);
-      expect(rules.last.contains('每次 tap 都要带 expect'), capability != true);
+      expect(rules.last, contains('原生 DONE 并确认本次同路线后屏'));
+      expect(rules.last, contains('包括 changed 或点击前已满足的 expect'));
+      expect(rules.last, contains(capability == true ? '缺少该核验的敏感或风险不明的 tap' : '缺少该核验的所有 tap'));
+      expect(rules.last, contains('提交输入也须满足这项变化'));
     }
-    expect(rules, hasLength(6));
+    expect(rules, hasLength(8));
   });
 
   test('prelaunch publishes one step and carries only a confirmed open across handoff', () async {
@@ -811,6 +986,7 @@ void main() {
               'text': '已完成',
               'isError': false,
               'postScreenConfirmed': true,
+              'expectMetAtDispatch': false,
               'planResult': {
                 'outcome': 'done',
                 'candidates': [],
@@ -1224,7 +1400,9 @@ void main() {
         clientFactory: () => MockClient((request) async {
           final system = (jsonDecode(request.body)['messages'] as List).first['content'] as String;
           rules.add(system);
-          expect(system.contains('每次 tap 都要带 expect'), typed);
+          expect(system.contains('原生 DONE 并确认本次同路线后屏'), typed);
+          expect(system.contains('缺少该核验的所有 tap'), typed);
+          expect(system.contains('提交输入也须满足这项变化'), typed);
           return response(
             rules.length == 1 ? '{"do":"key","key":"back"}\n' : '{"done":true,"evidence":["[1] 文本 详情"]}\n',
           );

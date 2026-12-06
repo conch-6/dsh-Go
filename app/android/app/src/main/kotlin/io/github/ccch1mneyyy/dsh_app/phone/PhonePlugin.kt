@@ -262,7 +262,11 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (companion.handle(call, result)) return
         when (call.method) {
-            "companionScreenState" -> result.success(companionScreen.state(call.arguments as? Map<*, *>))
+            "companionScreenState" -> {
+                val args = call.arguments as? Map<*, *>
+                if (args?.get("op") == "finish") async(result) { companionScreen.state(args) }
+                else result.success(companionScreen.state(args))
+            }
             "companionScreenSample" -> async(result) { companionScreen.sample(call.arguments as? Map<*, *>) }
             "status" -> control.status { complete(result, it) }
             "setCompanionSessions" -> result.success(control.setCompanionSessions((call.arguments as? Map<*, *>)?.get("ids")))
@@ -310,7 +314,7 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
                 control.background.setBackgroundViewport(if (args != null && args.keys == setOf("preset")) args["preset"] else null)
             }
             "skills.list", "skills.get", "skills.setLearn", "skills.accept", "skills.discard", "skills.save",
-            "skills.removeScript", "skills.renameScriptParameter",
+            "skills.previewImport", "skills.importMarkdown", "skills.removeScript", "skills.renameScriptParameter",
             "skills.setEnabled", "skills.restore", "skills.delete" -> control.skillsCall(call.method, call.arguments) { value ->
                 main.post { result.success(value) }
             }
@@ -400,6 +404,26 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             // l10n:keep agent stop reason
             "stopTask" -> result.success(if (call.hasArgument("taskId") && taskId(call) == null) false
                 else control.stopTask("用户在 App 里停止", taskId(call)))
+            "parkedBackgroundDisplay" -> result.success(taskId(call)?.let(control::parkedDisplay))
+            "localSessionRemoved", "localTurnStarted" -> {
+                val launch = when (val value = call.argument<Any>("launch")) {
+                    is Int -> value.toLong()
+                    is Long -> value
+                    else -> -1L
+                }
+                val session = PhoneCaller.identifier(call.argument<Any>("sessionId"))
+                val original = promptOwner
+                async(result) { attached && original === promptOwner && launch >= 0 && session != null &&
+                    if (call.method == "localSessionRemoved") control.localSessionRemoved(launch, session) else control.localTurnStarted(launch, session) }
+            }
+            "takeOverBackgroundTask" -> {
+                val id = taskId(call)
+                if (id == null || id <= 0L) result.success(mapOf("state" to "notMoved", "reason" to "invalidTaskId"))
+                else controlIo.execute {
+                    try { control.takeOverBackgroundTask(id) { value -> complete(result, Result.success(value)) } }
+                    catch (e: Exception) { complete(result, Result.failure(e)) }
+                }
+            }
             "retryTaskCleanup" -> async(result) { taskId(call)?.let(control::retryTaskCleanup) == true }
             "resumeTask" -> result.success(taskId(call)?.let(control::resumeTask) == true)
             "pauseTask" -> result.success(taskId(call)?.let { control.pauseTask(it, call.argument<Boolean>("paused") == true) } == true)

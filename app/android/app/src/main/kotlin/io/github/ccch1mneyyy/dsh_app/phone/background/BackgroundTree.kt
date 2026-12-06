@@ -59,6 +59,8 @@ data class Element(
     val nativeIdentityCount: Int? = null,
     /** Native capture completeness, before the wire prefix is capped. */
     val nativeCaptureComplete: Boolean = false,
+    /** Raw native class; only list matching uses it. Empty retains an unknown native class. */
+    val nativeClassName: String? = null,
     /** Same-dispatch literal projection only; never part of ordinary screen arrays or identity. */
     internal val selectorRecordable: Boolean? = null,
     /** Public canonical target from this same selection, separate from the requested predicate. */
@@ -67,6 +69,7 @@ data class Element(
 )
 
 object BackgroundTree {
+    internal const val COMPACT_ELEMENT_LIMIT = 120
     const val LINE_CAP = 60
     const val SCREEN_CAP = 3000
     const val DETAIL_TEXT_BYTES = 32 * 1024

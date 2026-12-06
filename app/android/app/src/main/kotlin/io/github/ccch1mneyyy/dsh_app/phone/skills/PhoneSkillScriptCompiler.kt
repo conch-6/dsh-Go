@@ -49,8 +49,8 @@ internal object PhoneSkillScriptCompiler {
     }
     private class CannotCompile(val reason: Reason) : RuntimeException()
     private data class Entry(val run: Int, val step: PlanStep, val result: PlanStepResult, val observation: Observation)
-    private data class Source(val index: Int, val value: String, val label: String, val field: String,
-        val selector: Boolean = false, val name: Pair<Int, String>? = null)
+    private data class Source(val index: Int, val value: String, val label: String?, val field: String,
+        val selector: Boolean = false, val name: Pair<Int, String>? = null, val nameHint: String? = null)
     private data class Binding(val source: Source, val parameter: PhoneSkillScript.Parameter)
 
     /** A verified native close, sanitized against all task inputs before retention.
@@ -192,11 +192,25 @@ internal object PhoneSkillScriptCompiler {
             val labelFacts = result.steps.flatMap { it.inputLabelSources }
             val scan = PrivacyScan(inputs, clippedSources, chargeWitness = true,
                 afterSources = result.steps.flatMap { it.postconditionClippedSources }, labelFacts = labelFacts)
+            val pageLimits = mutableMapOf<Int, Int>()
             val projected = sanitize(document, inputs, scan, observations = observations,
+                onAdded = { number, candidate ->
+                    val actual = results.getValue(number)
+                    if (actual.pageCandidateOwners?.getOrNull(candidate) == false) {
+                        // E may survive alone or with Changed after a privacy or plan-budget rollback.
+                        pageLimits[number] = PhoneSkillPageKnowledge.requiredPositiveLeaves(actual.satisfiedExpect)
+                    }
+                },
                 postconditions = results.mapValues { it.value.observedPostconditions },
                 conflicts = results.mapValues { it.value.projectionConflicts })
             val receipts = safeResult.copy(steps = immutable(safeResult.steps.map { step ->
-                step.copy(textParameter = references[step.step to "text"])
+                val actual = results.getValue(step.step)
+                val owners = actual.pageCandidateOwners
+                val limit = when {
+                    owners == null || owners.isNotEmpty() && owners.size != actual.observedPostconditions.size -> 0
+                    else -> pageLimits[step.step] ?: Int.MAX_VALUE
+                }
+                step.copy(textParameter = references[step.step to "text"], witnessedPageLeaves = limit)
             }))
             val prepared = PreparedRun(RunRecord(plan.screen, receipts, projected.script, null), immutable(inputs),
                 projected.changeFallbacks, projected.baseExpectations, clippedSources + scan.finishSources(), labelFacts)
@@ -262,7 +276,7 @@ internal object PhoneSkillScriptCompiler {
             val inputs = prepared.flatMap { it.inputs }
             val scan = PrivacyScan(inputs, prepared.flatMap { it.clippedSources }, labelFacts = prepared.flatMap { it.labelFacts })
             val labels = prepared.flatMap { checkNotNull(it.record.script).parameters }.groupBy { it.name }
-                .mapValues { (name, values) -> values.firstOrNull { it.label != name }?.label ?: name }
+                .mapValues { (_, values) -> values.firstOrNull { it.label.isNotEmpty() }?.label.orEmpty() }
             val cleaned = prepared.map { value ->
                 val projected = sanitize(checkNotNull(value.record.script).toMap(), inputs, scan, labels,
                     changeFallbacks = value.changeFallbacks, baseExpectations = value.baseExpectations,
@@ -450,7 +464,7 @@ internal object PhoneSkillScriptCompiler {
         val prefix = plan.copy(steps = plan.steps.dropLast(1))
         // Repair preserves the accepted prefix exactly; new facts apply to the recovery suffix.
         val prepared = prepareRun(prefix, result.copy(outcome = PlanOutcome.DONE, stoppedAt = null,
-            steps = result.steps.dropLast(1).map { it.copy(observedPostconditions = emptyList(), postconditionClippedSources = emptyList()) }))
+            steps = result.steps.dropLast(1).map { it.copy(observedPostconditions = emptyList(), repairRegionFacts = emptySet(), postconditionClippedSources = emptyList()) }))
         if (prepared.record.rejection != null || prepared.inputs.isNotEmpty() ||
             prepared.record.script?.bind(emptyMap()) != prefix) return null
         return appendPrepared(emptyList(), prepared).takeIf { it.all { row -> row.record.rejection == null } }
@@ -484,14 +498,14 @@ internal object PhoneSkillScriptCompiler {
     }
 
     private fun receiptOnly(plan: PhonePlan, result: PhonePlanResult) = result.copy(
-        candidates = emptyList(), screen = null, message = null,
+        candidates = emptyList(), screen = null, message = null, warnings = emptyList(),
         steps = immutable(result.steps.take(PhoneTaskTrace.MAX_STEPS).map { step -> step.copy(
             action = step.action.takeIf { it in ACTIONS } ?: "unknown", resolved = null, resolvedReadPackages = null,
             textParameter = if (plan.steps.getOrNull(step.step - 1)?.action is PlanAction.Type) "input_${step.step}" else null,
             output = null, packageAfter = PhoneTaskTrace.safePackage(step.packageAfter), satisfiedExpect = null, inputLabel = null,
-            satisfiedUntil = null, localActions = emptyList(), observedPostconditions = emptyList(), postconditionClippedSources = emptyList(),
+            satisfiedUntil = null, localActions = emptyList(), observedPostconditions = emptyList(), repairRegionFacts = emptySet(), postconditionClippedSources = emptyList(),
             projectionConflicts = immutable(step.projectionConflicts), clippedSources = emptyList(), inputLabelSources = emptyList(),
-            repairRegionAtDispatch = null,
+            repairRegionAtDispatch = null, pageCandidateOwners = null, witnessedPageLeaves = 0,
         ) }))
 
     private fun literal(selector: PlanSelector): Map<String, Any?> {
@@ -517,13 +531,14 @@ internal object PhoneSkillScriptCompiler {
     private fun scriptDocument(screen: PhoneScreen, steps: List<Map<String, Any?>>, names: List<String>,
                                labels: Map<String, String> = emptyMap()): Map<String, Any?> =
         mapOf("version" to 1, "revision" to 1, "screen" to screen.name.lowercase(), "steps" to steps,
-            "parameters" to names.distinct().map { mapOf("name" to it, "label" to (labels[it] ?: it)) }, "apps" to emptyList<Any>())
+            "parameters" to names.distinct().map { mapOf("name" to it, "label" to labels[it].orEmpty()) }, "apps" to emptyList<Any>())
 
     private fun sanitize(document: Map<String, Any?>, inputs: List<InputFingerprint>, scan: PrivacyScan,
                          labels: Map<String, String> = (document["parameters"] as List<*>).associate {
                              objectMap(it).let { parameter -> parameter["name"] as String to parameter["label"] as String }
                          }, observations: Map<Int, Observation>? = null,
                          postconditions: Map<Int, List<PlanCondition>> = emptyMap(),
+                         onAdded: ((Int, Int) -> Unit)? = null,
                          changeFallbacks: Map<Int, Map<String, Any?>> = emptyMap(),
                          baseExpectations: Map<Int, Map<String, Any?>> = emptyMap(),
                          conflicts: Map<Int, List<Int>> = emptyMap()): Projection {
@@ -622,7 +637,10 @@ internal object PhoneSkillScriptCompiler {
             } else {
                 val facts = observations[number] ?: Observation()
                 val candidates = postconditions[number].orEmpty()
-                val primary = observedCondition(facts, candidates, { retainedBases[number] = it }) { condition(conditionMap(it)) }
+                val primary = observedCondition(facts, candidates, { base, candidate ->
+                    retainedBases[number] = base
+                    onAdded?.invoke(number, candidate)
+                }) { condition(conditionMap(it)) }
                 if (PlanCondition.Changed in candidates) {
                     val fallback = observedCondition(facts, listOf(PlanCondition.Changed)) { condition(conditionMap(it)) }
                     if (fallback != primary) retainedFallbacks[number] = fallback
@@ -638,7 +656,7 @@ internal object PhoneSkillScriptCompiler {
         val script = PhoneSkillScript.parse(document + mapOf("steps" to steps,
             "parameters" to inputs.map { it.name }.distinct().filter { it in used }.map { name ->
                 val label = labels[name]?.takeIf { it.length <= 300 && it.isNotBlank() && it.none(Char::isISOControl) }
-                    ?.takeUnless { it != name && scan.containsPrivateLabel(it) } ?: name
+                    ?.takeUnless(scan::containsPrivateLabel).orEmpty()
                 mapOf("name" to name, "label" to label)
             }))
         return Projection(script, retainedFallbacks, retainedBases)
@@ -671,7 +689,7 @@ internal object PhoneSkillScriptCompiler {
             val parameter = objectMap(raw)
             val old = parameter["name"] as String
             val name = names.getValue(old)
-            mapOf("name" to name, "label" to parameter["label"].let { if (it == old) name else it })
+            mapOf("name" to name, "label" to parameter["label"])
         }
         return objectMap(renameReferences(value, names)) + ("parameters" to parameters)
     }
@@ -852,11 +870,10 @@ internal object PhoneSkillScriptCompiler {
         val sources = buildList {
             for ((index, row) in rows.withIndex()) {
                 when (val action = row.step.action) {
-                    is PlanAction.Type -> add(Source(index, action.text, row.observation.inputLabel ?: row.result.inputLabel
-                        ?: row.result.textParameter ?: "input_${index + 1}",
-                        "text", name = row.result.textParameter?.let { row.run to it }))
+                    is PlanAction.Type -> add(Source(index, action.text, row.observation.inputLabel ?: row.result.inputLabel,
+                        "text", name = row.result.textParameter?.let { row.run to it }, nameHint = row.result.textParameter))
                     is PlanAction.Open -> if (action.target is OpenTarget.Url) {
-                        add(Source(index, action.target.url, "url", "url"))
+                        add(Source(index, action.target.url, null, "url", nameHint = "url"))
                     }
                     else -> Unit
                 }
@@ -906,13 +923,13 @@ internal object PhoneSkillScriptCompiler {
                 require(previous.source.value == source.value)
                 Binding(source, previous.parameter)
             } else {
-                val label = source.label.takeUnless(::containsPrivateLabel)
-                    ?.takeIf(String::isNotBlank) ?: "input_${source.index + 1}"
-                val base = label.filter { it.isLetterOrDigit() || it == '_' }.ifEmpty { "input_${source.index + 1}" }
+                val label = (source.label ?: source.nameHint)?.takeUnless(::containsPrivateLabel)?.takeIf(String::isNotBlank)
+                val base = (label ?: "input_${source.index + 1}").filter { it.isLetterOrDigit() || it == '_' }
+                    .ifEmpty { "input_${source.index + 1}" }
                 var name = base
                 var suffix = 2
                 while (!names.add(name)) name = "${base}_${suffix++}"
-                Binding(source, PhoneSkillScript.Parameter(name, label)).also { binding ->
+                Binding(source, PhoneSkillScript.Parameter(name, if (source.label == null) "" else label.orEmpty())).also { binding ->
                     source.name?.let { named[it] = binding }
                 }
             }
@@ -1014,7 +1031,7 @@ internal object PhoneSkillScriptCompiler {
                 PlanAction.Read -> Unit
             }
             step["expect"] = observedCondition(row.observation, row.result.observedPostconditions,
-                { bases[index + 1] = it }, ::condition)
+                { base, _ -> bases[index + 1] = base }, ::condition)
             if (row.observation.localPopup) step["optional"] = true
             row.step.timeoutMs?.let { step["timeout_ms"] = it }
             step
@@ -1025,25 +1042,31 @@ internal object PhoneSkillScriptCompiler {
                 .map { mapOf("name" to it.name, "label" to it.label) }, "apps" to apps.map { it.toMap() }))
     }
 
+    /** An in-region witness for the requested condition adds no list text to the saved plan. */
+    fun repairPostconditions(step: PlanStepResult): List<PlanCondition> =
+        step.observedPostconditions.filterIndexed { index, fact ->
+            index !in step.repairRegionFacts || alreadyRequired(step.satisfiedExpect, fact)
+        }
+
+    private fun alreadyRequired(condition: PlanCondition?, candidate: PlanCondition): Boolean {
+        if (condition == candidate) return true
+        if (condition is PlanCondition.AllOf) return condition.conditions.any { alreadyRequired(it, candidate) }
+        val wanted = (condition as? PlanCondition.Exists)?.selector as? PlanSelector.Literal ?: return false
+        val observed = (candidate as? PlanCondition.Exists)?.selector as? PlanSelector.Literal ?: return false
+        return wanted.viewId != null && wanted.viewId == observed.viewId &&
+            wanted.index == null && observed.index == null && wanted.within == observed.within &&
+            (wanted.text == null || wanted.text == observed.text) &&
+            (wanted.desc == null || wanted.desc == observed.desc) &&
+            (wanted.role == null || wanted.role == observed.role)
+    }
+
     private fun observedCondition(facts: Observation, alternatives: List<PlanCondition>,
-                                  retainBase: ((Map<String, Any?>) -> Unit)? = null,
+                                  retainBase: ((Map<String, Any?>, Int) -> Unit)? = null,
                                   project: (PlanCondition) -> Map<String, Any?>): Map<String, Any?> {
         // A requested condition is never weakened, even if a derived alternative is private.
         val required = facts.observedExpect?.let(project)
-        fun sameStableTarget(required: PlanCondition, candidate: PlanCondition): Boolean {
-            val wanted = (required as? PlanCondition.Exists)?.selector as? PlanSelector.Literal ?: return false
-            val observed = (candidate as? PlanCondition.Exists)?.selector as? PlanSelector.Literal ?: return false
-            return wanted.viewId != null && wanted.viewId == observed.viewId &&
-                wanted.index == null && observed.index == null && wanted.within == observed.within &&
-                (wanted.text == null || wanted.text == observed.text) &&
-                (wanted.desc == null || wanted.desc == observed.desc) &&
-                (wanted.role == null || wanted.role == observed.role)
-        }
-        fun alreadyRequired(condition: PlanCondition?, candidate: PlanCondition): Boolean = condition == candidate ||
-            condition != null && sameStableTarget(condition, candidate) ||
-            condition is PlanCondition.AllOf && condition.conditions.any { alreadyRequired(it, candidate) }
         var unsafe: CannotCompile? = null
-        for (candidate in alternatives) {
+        for ((index, candidate) in alternatives.withIndex()) {
             // A verified stable required locator does not acquire incidental result labels.
             if (required != null && alreadyRequired(facts.observedExpect, candidate)) return required
             val projected = try { project(candidate) } catch (failure: CannotCompile) {
@@ -1053,7 +1076,7 @@ internal object PhoneSkillScriptCompiler {
                 continue
             }
             if (required == null) return projected
-            return conjoinObserved(required, projected).also { if (it != required) retainBase?.invoke(required) }
+            return conjoinObserved(required, projected).also { if (it != required) retainBase?.invoke(required, index) }
         }
         // An unusable observed fact is not evidence that an app-only wait is sufficient.
         unsafe?.let { throw it }

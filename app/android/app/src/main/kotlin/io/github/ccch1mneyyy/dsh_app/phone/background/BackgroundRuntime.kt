@@ -6,6 +6,7 @@ import io.github.ccch1mneyyy.dsh_app.phone.a11y.Box
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.ElementKind
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.FormattedScreen
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.ScreenElement
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.NativeReadObservation
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.ConditionCheck
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.PlanCandidate
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeFrame
@@ -18,6 +19,11 @@ import io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillClippedSources
 
 /** Adapts the existing flat wire elements; missing description/value/window metadata stays unknown. */
 internal object BackgroundRuntime {
+    /** Older peers omit the attempt bit on an expired target or rejected scroll geometry. */
+    fun stoppedBeforeWrite(code: String?, attempted: Any?, accepted: Any?): Boolean =
+        accepted != true && (attempted == false || attempted == null &&
+            (code == "inputNotDispatched" || code == "staleSnapshot"))
+
     data class Fact(val element: Element, val clickable: Boolean, val longClickable: Boolean, val focused: Boolean,
                     val dismissDescriptionSafe: Boolean = false,
                     val clippedSources: List<PhoneSkillClippedSources.Fact> = emptyList())
@@ -57,10 +63,12 @@ internal object BackgroundRuntime {
     }
 
     fun frame(snapshot: ScreenSnapshot, facts: List<Fact>, complete: Boolean, hidden: Int,
-              portrait: Boolean?, keyboardUp: Boolean?, singleWindow: Boolean = false): RuntimeFrame {
+              portrait: Boolean?, keyboardUp: Boolean?, singleWindow: Boolean = false,
+              nativeRead: NativeReadObservation? = null): RuntimeFrame {
         val lists = mutableListOf<Element>()
         val elements = facts.map { fact ->
             val e = fact.element
+            val native = BackgroundTargetMatch.reference(e)
             while (lists.lastOrNull()?.let { it.indent >= e.indent } == true) lists.removeAt(lists.lastIndex)
             val parent = lists.lastOrNull()?.id
             if (e.isScrollable) lists += e
@@ -82,11 +90,20 @@ internal object BackgroundRuntime {
                 description = null, value = null, focused = e.isEditable && fact.focused,
                 nativeSensitive = e.sensitive, enabled = "不可用" !in e.states, // l10n:keep native state matcher
                 nativeDismissAllowed = singleWindow && fact.dismissDescriptionSafe,
-                clippedSources = fact.clippedSources, selectorName = e.label)
+                clippedSources = fact.clippedSources, selectorName = e.label,
+                dispatchIdentity = native?.identity, dispatchIdentityCount = e.nativeIdentityCount ?: 0,
+                dispatchCaptureComplete = e.nativeCaptureComplete)
         }
         // The wire selects one application window. Zero groups that window locally; it is not a native window id.
+        val observed = nativeRead?.takeIf { !snapshot.hidden && it.elements.keys == facts.map { fact -> fact.element.id }.toSet() }
+            ?.withValues(facts.associate { fact ->
+                val e = fact.element
+                e.id to NativeReadObservation.Value("background-own-v1", NativeReadObservation.digestFields(
+                    listOf(e.role, e.label, e.isPassword, e.isSecretField, e.isEditable, e.isScrollable,
+                        fact.clickable, fact.longClickable, fact.focused, e.states.size) + e.states))
+            })
         val formatted = FormattedScreen(snapshot.text, elements, elements.count { it.label.isNotEmpty() },
-            snapshot.poorTree, elements.map { it.key }.toSet(), hidden)
+            snapshot.poorTree, elements.map { it.key }.toSet(), hidden, nativeRead = observed)
         val keys = listOf(snapshot.packageName.orEmpty(), portrait.toString(), keyboardUp.toString()) +
             elements.map { it.observationKey }
         return RuntimeFrame(snapshot, formatted, keys,
@@ -173,10 +190,10 @@ internal object BackgroundRuntime {
             } }, fixedFallback = true,
             yieldForLocalAction = yieldForLocalAction?.let { detect -> { current: T? ->
                 current != null && detect(current)
-            } }, refreshIncomplete = refreshIncomplete)
+            } }, refreshIncomplete = refreshIncomplete, start = started)
         // A missing sample cannot prove a condition or stability. Retain the last actual
         // observation only for the result, never as a replacement sample in the waiter.
         return Poll(lastValue, result.waitMs, result.waitedFor,
-            (checked as? ConditionCheck.Ambiguous)?.candidates.orEmpty(), result.yieldedForLocalAction)
+            result.candidates(checked), result.yieldedForLocalAction)
     }
 }

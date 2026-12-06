@@ -6,11 +6,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart' as clocks;
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:sqlite3/sqlite3.dart' show SqlError, SqliteException;
 
 import '../l10n/l10n.dart';
 import '../notify/chat_alerts.dart' show companionHostKey;
@@ -131,6 +133,7 @@ class CompanionAgent extends ChangeNotifier {
 
   DateTime? get lastUserInteractionAt => _visit?.lastUserInteractionAt;
   int? get lastUserInteractionElapsedMs => _visit?.lastUserInteractionElapsedMs;
+  int? get lastUserReplyElapsedMs => _visit?.lastUserReplyElapsedMs;
   /// Time for the screen's pace, untouched by the person changing the clock.
   /// A phone without a readable elapsed clock uses the wall clock, so her
   /// screen lines never stop for good.
@@ -141,6 +144,7 @@ class CompanionAgent extends ChangeNotifier {
 
   void Function(String)? onScreenUserText;
   void Function(String requestId, int atMs, double? estimatedCny)? onScreenCost;
+  void Function(bool succeeded)? onScreenVisionResult;
   void Function()? onScreenRouteChanged;
   void Function()? onScreenCancelled;
 
@@ -158,6 +162,10 @@ class CompanionAgent extends ChangeNotifier {
   bool _disposed = false;
 
   bool get running => (_run?.running ?? false) || _asideRequest != null;
+
+  /// Her reply itself is still going. A screen aside she asks for meanwhile
+  /// keeps her [running] but leaves her finished reply as it was.
+  bool get replyRunning => _run?.running ?? false;
   String get text => _run?.text ?? '';
   CompanionLightError? get error => _run?.error;
   bool get hasSessionReply => _run?.hasSessionReply ?? false;
@@ -224,10 +232,10 @@ class CompanionAgent extends ChangeNotifier {
     void Function(MemorySelection)? onSelected,
     void Function()? onStop,
     bool useSession = false,
+    bool phoneOnly = false,
   }) async {
     if (_disposed) throw const DshClosedException('Companion agent closed');
     stop();
-    if (source['role'] == 'user') onScreenUserText?.call(source['text']! as String);
     final run = _CompanionAgentRun(
       replyId: 'companion-${++_replies}',
       memory: memory,
@@ -240,7 +248,9 @@ class CompanionAgent extends ChangeNotifier {
       onSelected: onSelected,
       onStop: onStop,
       controlRevision: memory.store.archive['control_revision'] as int,
-    )..externalWebContent = assistantPage != null;
+    )
+      ..externalWebContent = assistantPage != null
+      ..phoneRoute = phoneOnly;
     if (context?.data['noticeReply'] != null) _markNoticeContent(run);
     _run = run;
     memory.retainReceipt(run.settled.future);
@@ -261,7 +271,7 @@ class CompanionAgent extends ChangeNotifier {
           }.contains(failure.hostFailure);
           if (run.phoneRoute || !_current(run) || retry?.sourceId == id || !eligible || !phone.agentConfigured) rethrow;
           run.phoneRoute = true;
-          visit.phoneAttempt = (sourceId: id, page: run.assistantPage);
+          visit.phoneAttempt = (sourceId: id, page: run.assistantPage, phoneOnly: false);
           if (visit.runOrigin case final CompanionFallbackUi ui) ui.continuedOnPhone(id);
           await _loop(run);
         } finally {
@@ -551,10 +561,13 @@ class CompanionAgent extends ChangeNotifier {
       // asides must not evict an unanswered instruction or its conversation.
       screenLimit: 8,
     );
-    final oldLines = [
+    final priorRows = [
       for (final row in history)
-        if ((row['first_seq'] as int) < (run.source['first_seq'] as int))
-          row['role'] == 'user' ? CompanionLine.user(row['text'] as String) : CompanionLine.her(row['text'] as String),
+        if ((row['first_seq'] as int) < (run.source['first_seq'] as int)) row,
+    ];
+    final oldLines = [
+      for (final row in priorRows)
+        row['role'] == 'user' ? CompanionLine.user(row['text'] as String) : CompanionLine.her(row['text'] as String),
     ];
     List<Map<String, Object?>> messagesFrom(int skip) {
       final lines = companionLightContext(
@@ -563,9 +576,47 @@ class CompanionAgent extends ChangeNotifier {
         // would let the screen lines displace the conversation again.
         window: oldLines.length + 1,
       );
+      // Only the selected screen rows contribute this request-only detail.
+      // It follows history trimming and survives a process restart, without
+      // changing any stored/displayed line or inventing a fresh event.
+      final screenDetails = [
+        for (final row in priorRows.skip(skip))
+          if (row['role'] == 'assistant' && (row['id']! as String).startsWith(companionScreenLinePrefix))
+            if (row['screen_saw'] case final String saw when saw.isNotEmpty)
+              {
+                'id': row['id'], 'text': row['text'], 'saw': saw,
+                if (row['screen_app_label'] != null) 'app_label': row['screen_app_label'],
+                'said_at_utc': row['said_at_utc'],
+              }
+            // An aside in other words keeps only the app it was about.
+            else if (row['screen_app_label'] case final String app when app.isNotEmpty)
+              {'id': row['id'], 'text': row['text'], 'app_label': app, 'said_at_utc': row['said_at_utc']},
+      ];
+      final data = {...?run.context?.data, if (screenDetails.isNotEmpty) 'screenLines': screenDetails};
+      // A live screen note and the stored line are the same observation.
+      // After forgetting, restart, or budget trimming, neither may outlive the other.
+      if (data['events'] case final List events) {
+        final retained = {for (final row in priorRows.skip(skip)) row['id']};
+        final visible = events.cast<Map>().where((event) =>
+            event['kind'] != 'screen' || !(event['id'] as String).startsWith(companionScreenLinePrefix) ||
+            retained.contains(event['id'])).toList();
+        if (visible.isEmpty) {
+          data.remove('events');
+        } else {
+          data['events'] = visible;
+        }
+      }
+      // Rebuilt for the trimmed history; the followup she just showed travels with it.
+      final trimmed = CompanionTurnContext(
+        data, run.context?.eventIds ?? const [],
+        sampledAt: run.context?.sampledAt ?? DateTime.fromMillisecondsSinceEpoch(run.source['said_at_utc']! as int, isUtc: true),
+        hasClock: run.context?.hasClock ?? false,
+        visibleMemoryFollowup: run.context?.visibleMemoryFollowup,
+      );
+      final context = trimmed.isEmpty ? null : trimmed;
       final messages = companionRequestMessages(
         [for (final line in lines) (role: line.role, text: line.text)],
-        context: run.context,
+        context: context,
         memory: selection,
         assistantPage: run.assistantPage,
       );
@@ -618,6 +669,13 @@ class CompanionAgent extends ChangeNotifier {
       run.memory.retainReceipt(request.settled.future);
       final priorText = run.text;
       var answered = false;
+      Map<String, Object?>? pendingUsage;
+      void recordUsage(Map<String, Object?> usage) {
+        run.memory.store.recordUsage(requestId, usage);
+        run.memory.store.finishRequest(requestId, terminal: usage['terminal']! as String);
+        request.finalized = true;
+        run.memory.changed();
+      }
       CompanionLightMemoryTransport? fallback;
       try {
         if (route is CompanionHostMemoryTransport) {
@@ -658,10 +716,20 @@ class CompanionAgent extends ChangeNotifier {
           },
           onUsage: (usage) {
             // These identities never come from current UI/turn fields.
-            run.memory.store.recordUsage(requestId, usage);
-            run.memory.store.finishRequest(requestId, terminal: usage['terminal']! as String);
-            request.finalized = true;
-            run.memory.changed();
+            try {
+              recordUsage(usage);
+            } on SqliteException catch (error) {
+              if (error.resultCode != SqlError.SQLITE_BUSY && error.resultCode != SqlError.SQLITE_LOCKED) rethrow;
+              // The provider already answered. Let its stream and the reply finish.
+              pendingUsage = usage;
+              run.memory.store.deferScreenUsage(
+                archiveId: run.memory.store.archive['id']! as String,
+                requestId: requestId,
+                provider: route.provider,
+                model: route.model,
+                usage: usage,
+              );
+            }
             if (!_disposed) _onUsage?.call(CompanionUsage.fromReceipt(usage));
           },
           onUsageSettled: (usage, {required partial}) {
@@ -694,7 +762,9 @@ class CompanionAgent extends ChangeNotifier {
           await request.drain();
         } finally {
           try {
-            if (request.notSentProven && !request.sent) {
+            if (pendingUsage case final usage?) {
+              run.memory.finishChatWrite(() => recordUsage(usage));
+            } else if (request.notSentProven && !request.sent) {
               run.memory.store.finishRequest(requestId, terminal: 'not_sent');
             } else if (!request.finalized) {
               run.memory.store.finishRequest(
@@ -732,18 +802,30 @@ class CompanionAgent extends ChangeNotifier {
       return;
     }
     final id = 'reply:${run.source['id']}:${request.id}';
-    _save(run, id, request.text);
+    final words = request.text;
+    final range = (start: run.text.length - words.length, end: run.text.length);
+    final revision = run.controlRevision;
+    final now = DateTime.now();
+    run.memory.finishChatWrite(() {
+      try {
+        _save(run, id, words, saidAt: now, expectedControlRevision: revision);
+      } on DshRemoteException catch (error) {
+        if (error.code == 'companion/conflict' && !run.memory.store.hasControlRevision(revision)) return;
+        rethrow;
+      }
+      run.unpresentedReplies[id] = range;
+    });
     request.saved = true;
-    run.unpresentedReplies[id] = (start: run.text.length - request.text.length, end: run.text.length);
   }
 
-  void _save(_CompanionAgentRun run, String id, String words) {
-    final now = DateTime.now();
+  void _save(_CompanionAgentRun run, String id, String words, {DateTime? saidAt, int? expectedControlRevision}) {
+    final now = saidAt ?? DateTime.now();
     run.memory.store.submitMessage(
       id: id,
       sessionId: run.source['session_id'] as String,
       role: 'assistant',
       text: words,
+      expectedControlRevision: expectedControlRevision,
       saidAtUtc: now.toUtc().millisecondsSinceEpoch,
       offsetMinutes: now.timeZoneOffset.inMinutes,
       characterId: run.source['character_id'] as String?,

@@ -75,6 +75,12 @@
     <string name="overlay_timeout_hint">30 秒内不选，按「取消」处理</string>
     <string name="overlay_handoff_title">需要你来操作</string>
     <string name="overlay_handoff_hint">完成后点「继续」，DSH 接着做。</string>
+    <string name="overlay_handoff_hint_background">应用还停在后台屏，进度都在。要亲自操作就点「在主屏接手」。</string>
+    <string name="overlay_take_over">在主屏接手</string>
+    <string name="overlay_taking_over">正在搬过来…</string>
+    <string name="overlay_took_over">%1$s 已在主屏打开，操作完点「继续」。</string>
+    <string name="overlay_took_over_unconfirmed">已搬到主屏，操作完点「继续」。</string>
+    <string name="overlay_take_over_failed">没能搬到主屏，可以再试一次。</string>
     <string name="overlay_handoff_secret">密码和验证码需要你来输入</string>
     <string name="overlay_handoff_system">系统设置需要你来操作</string>
     <string name="overlay_handoff_deny_list">不碰名单里的 App 需要你来操作</string>
@@ -301,6 +307,15 @@
     <string name="service_stop">停止引擎</string>
     <string name="service_package_checksum_failed">运行时包校验失败（sha256 不匹配），请重新安装 App</string>
     <string name="service_storage_insufficient">存储空间不足：需要约 %1$s MB，当前可用 %2$s MB</string>
+    <!-- voice call -->
+    <string name="voice_call_channel">语音通话</string>
+    <string name="voice_call_channel_description">语音通话在后台保持连接与收音时的常驻通知</string>
+    <string name="voice_call_title">语音通话</string>
+    <string name="voice_call_running">通话中 · 点按返回</string>
+    <string name="voice_call_muted">已静音 · 点按返回</string>
+    <string name="voice_call_mute">静音</string>
+    <string name="voice_call_unmute">取消静音</string>
+    <string name="voice_call_hang_up">挂断</string>
     <!-- share -->
     <string name="share_file">文件</string>
     <string name="share_image">图片</string>

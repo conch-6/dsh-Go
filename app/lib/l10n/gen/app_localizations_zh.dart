@@ -3936,13 +3936,13 @@ class L10nZh extends L10n {
   String get chatRegenerateFailed => '重新回答失败';
 
   @override
-  String get chatRegeneratedInNewChat => '已在新对话中重新回答';
+  String get chatRegeneratedInNewChat => '正在重新回答';
 
   @override
-  String get chatOpenedInNewChatReattach => '已开新对话，附件需重新添加';
+  String get chatOpenedInNewChatReattach => '发送后保留为新版本，附件需重新添加';
 
   @override
-  String get chatOpenedInNewChat => '已在新对话中打开';
+  String get chatOpenedInNewChat => '正在编辑，发送后保留为新版本';
 
   @override
   String chatForkQueuedLeft(String message, int left) {
@@ -4653,19 +4653,25 @@ class L10nZh extends L10n {
   String get chatRegenerate => '重新回答';
 
   @override
+  String get chatPreviousReplyVersion => '上一版回答';
+
+  @override
+  String get chatNextReplyVersion => '下一版回答';
+
+  @override
   String get chatBranchFromHere => '从这里分叉';
 
   @override
   String get chatEditAndResend => '编辑后重发';
 
   @override
-  String get chatRegenerateHint => '在新对话中重新生成，原对话不变';
+  String get chatRegenerateHint => '保留原回答，在同一对话里切换版本';
 
   @override
   String get chatBranchHint => '在新对话中继续，原对话不变';
 
   @override
-  String get chatEditResendHint => '在新对话中改写，原对话不变（附件需重选）';
+  String get chatEditResendHint => '在输入框修改，重发后可切换版本；附件需重新添加';
 
   @override
   String get chatSaveToPhotos => '保存到相册';
@@ -7714,6 +7720,75 @@ class L10nZh extends L10n {
 
   @override
   String get companionFloatFailed => '这一轮没说完，去小屋看看到哪了';
+
+  @override
+  String get companionScreenVisionFailed => '最近几次看图没成功：没成功的那次先改看文字，之后还会再试图片';
+
+  @override
+  String get companionAppearanceTitle => '小屋外观';
+
+  @override
+  String get companionAppearanceSubtitle => '主题色、明暗与房间背景';
+
+  @override
+  String get companionAppearanceTheme => '主题配色';
+
+  @override
+  String get companionAppearanceFollowApp => '跟随应用';
+
+  @override
+  String get companionAppearanceBrightness => '界面明暗';
+
+  @override
+  String get companionAppearanceBackdrop => '房间背景';
+
+  @override
+  String get companionBackdropTheme => '氛围渐变';
+
+  @override
+  String get companionBackdropWater => '海底水景';
+
+  @override
+  String get companionBackdropScene => '精选景致';
+
+  @override
+  String get companionBackdropImage => '自定义图片';
+
+  @override
+  String get companionSceneAurora => '极夜微光';
+
+  @override
+  String get companionSceneSunset => '暖屿暮霞';
+
+  @override
+  String get companionSceneForest => '松间雾岚';
+
+  @override
+  String get companionSceneSakura => '樱雪月夜';
+
+  @override
+  String get companionBackdropPickImage => '选择图片';
+
+  @override
+  String get companionBackdropChangeImage => '更换图片';
+
+  @override
+  String get companionBackdropClearImage => '移除图片';
+
+  @override
+  String get companionBackdropBlur => '背景模糊';
+
+  @override
+  String get companionBackdropDim => '背景遮罩';
+
+  @override
+  String get companionBackdropImageFailed => '这张图片暂时无法读取，换一张试试';
+
+  @override
+  String get companionAppearanceReset => '恢复默认';
+
+  @override
+  String get companionSpeechPullHint => '下拉看对话记录';
 
   @override
   String get automaticDiagnosticsRecover => '恢复本地记录';
@@ -15077,6 +15152,48 @@ class L10nZh extends L10n {
   String get phoneSkillsTitle => '手机技能';
 
   @override
+  String get phoneSkillImport => '导入手机技能';
+
+  @override
+  String get phoneSkillImportHint => '选择一个 UTF-8 编码的 .md 文件';
+
+  @override
+  String get phoneSkillImportPreview => '导入预览';
+
+  @override
+  String get phoneSkillImportPreviewHint => '下方是将保存的内容。导入不会运行手机任务。';
+
+  @override
+  String get phoneSkillImportConfirm => '确认导入';
+
+  @override
+  String get phoneSkillImportDone => '已导入手机技能';
+
+  @override
+  String get phoneSkillImportExtension => '请选择 .md 文件。';
+
+  @override
+  String get phoneSkillImportEncoding => '文件不是有效的 UTF-8 文本。';
+
+  @override
+  String get phoneSkillImportFileTooLarge => '文件太大，最多 96 KiB。';
+
+  @override
+  String get phoneSkillImportTextTooLong => '技能文本太长，最多 32,768 个 UTF-16 代码单元。';
+
+  @override
+  String get phoneSkillImportReadFailed => '无法读取文件，请重新选择。';
+
+  @override
+  String get phoneSkillImportInvalid => '文件不是有效的手机技能。请检查技能信息和正文格式。';
+
+  @override
+  String get phoneSkillImportDuplicate => '已有同名技能，不会覆盖。请修改文件里的技能名后再导入。';
+
+  @override
+  String get phoneSkillImportCheckList => '保存遇到问题。请先查看列表，确认技能是否已导入。';
+
+  @override
   String get phoneSkillsSummaryNone => '做过的事会在这里变成技能';
 
   @override
@@ -15133,7 +15250,7 @@ class L10nZh extends L10n {
   String get phoneSkillStateSuspendedMisses => '已停用 · 最近不灵';
 
   @override
-  String get phoneSkillSourceWritten => '你让 DSH 写的';
+  String get phoneSkillSourceWritten => '手动添加';
 
   @override
   String get phoneSkillUse => '使用这项技能';
@@ -15572,7 +15689,7 @@ class L10nZh extends L10n {
   String get phoneUnlockOwnApp => 'DSH Go 自身';
 
   @override
-  String get phoneUnlockOwnAppHint => '在 DSH Go 里点按和输入';
+  String get phoneUnlockOwnAppHint => '读取和打开 DSH Go 的界面';
 
   @override
   String get phoneUnlockBusy => '任务进行中，结束后才能开启';
@@ -15605,7 +15722,7 @@ class L10nZh extends L10n {
   String get phoneUnlockConfirmSecretsTitle => '允许 AI 填写密码和验证码？';
 
   @override
-  String get phoneUnlockConfirmOwnAppTitle => '允许 AI 操作 DSH Go 自身？';
+  String get phoneUnlockConfirmOwnAppTitle => '允许 AI 读取 DSH Go 自身？';
 
   @override
   String get phoneUnlockCanTitle => '开启后，AI 可以';
@@ -15647,13 +15764,13 @@ class L10nZh extends L10n {
   String get phoneUnlockSecretsRisk2 => '可能完成你并不想要的付款或转账';
 
   @override
-  String get phoneUnlockOwnAppCan1 => '在 DSH Go 里点按和输入，包括修改设置';
+  String get phoneUnlockOwnAppCan1 => '打开 DSH Go 的页面；点按和输入仍然不允许';
 
   @override
   String get phoneUnlockOwnAppCan2 => '读取 DSH Go 界面上的对话和设置';
 
   @override
-  String get phoneUnlockOwnAppRisk1 => '恶意指令可能诱导 AI 批准它自己发起的操作，或关掉确认';
+  String get phoneUnlockOwnAppRisk1 => '这些界面里的文字可能夹带误导 AI 的指令';
 
   @override
   String get phoneUnlockOwnAppRisk2 => '这些界面上的内容会发给模型';
@@ -16167,6 +16284,9 @@ class L10nZh extends L10n {
 
   @override
   String get pluginsAfterRestart => '重启后生效';
+
+  @override
+  String get pluginsPhoneSkillNotCarried => '已导入文件；手机技能不会随分享生效，要在这台手机上重新学';
 
   @override
   String get pluginsSettingsChanged => '设置刚被改过';
@@ -21428,6 +21548,12 @@ class L10nZh extends L10n {
   String get speechCallCueHint => '回答一时没出声时，轻响一声表示还在想';
 
   @override
+  String get speechCallBackground => '后台保持通话';
+
+  @override
+  String get speechCallBackgroundHint => '切到其他应用或锁屏时继续通话；关闭后或系统收回后台权限时会结束';
+
+  @override
   String get speechLiveSection => '实时字幕';
 
   @override
@@ -22106,7 +22232,7 @@ class L10nZh extends L10n {
   String get stateChatEarlierHistoryFailed => '读取更早的记录失败';
 
   @override
-  String get stateChatNoEarlierHistory => '这条消息前没有可保留的记录，直接新建对话即可';
+  String get stateChatNoEarlierHistory => '缺少这条消息之前的记录，无法继续此操作';
 
   @override
   String get stateCommandNewDescription => '开始一个新对话';

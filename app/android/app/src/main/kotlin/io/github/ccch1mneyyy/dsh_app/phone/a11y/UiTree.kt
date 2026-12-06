@@ -99,6 +99,11 @@ class UiNode(
     /** Raw native facts for ordinary visual targets; missing facts never imply a leaf/click action. */
     val rawChildCount: Int = -1,
     val actionClick: Boolean = false,
+    /** Actual enumeration result; default/legacy copies do not assert coverage. */
+    internal val subtreeReadComplete: Boolean = false,
+    /** Taken from the native node, never the previous text-change event. */
+    val packageName: String? = null,
+    val notificationMarker: Boolean = false,
 )
 
 enum class WindowKind { APP, SYSTEM }

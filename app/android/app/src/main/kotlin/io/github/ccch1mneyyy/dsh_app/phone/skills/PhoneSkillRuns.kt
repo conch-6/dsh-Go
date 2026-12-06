@@ -14,13 +14,14 @@ internal data class PhoneSkillReadStamp(val name: String, val fingerprint: Strin
 /** Run-bound memory only. Registry callbacks never perform file IO or wait for the host. */
 internal class PhoneSkillRuns(private val trace: PhoneTaskTrace) {
     data class Key(val session: String, val run: String)
-    data class Read(val document: PhoneSkillDocument, val cursor: Int, val fingerprint: String? = null)
+    private class Read(val document: PhoneSkillDocument, val cursor: Int, val fingerprint: String, val suspended: Boolean,
+        var end: Int? = null)
     data class Drained(val from: PhoneSkillOrigin, val trace: PhoneTaskTrace.Snapshot,
         val followed: PhoneSkillDocument?, val ambiguous: Boolean, val outcome: String, val hasNaturalUse: Boolean,
         val followedFingerprint: String? = null, val replayOnly: Boolean = false,
         val plans: List<PhoneSkillScriptCompiler.RunRecord> = emptyList(),
         val planCoverageComplete: Boolean = false,
-        val repair: Repair? = null)
+        val repair: Repair? = null, val incompleteRead: Boolean = false)
     class ScriptUse internal constructor(internal val key: Key, internal val epoch: Long,
         internal val owner: PhoneTaskTrace.OwnerKey, internal val start: Int, internal val read: PhoneSkillReadStamp) {
         internal var end: Int? = null
@@ -72,21 +73,20 @@ internal class PhoneSkillRuns(private val trace: PhoneTaskTrace) {
         Run().also { runs[key] = it }
     }
 
-    @Synchronized fun read(key: Key, documents: List<PhoneSkillDocument>, expectedEpoch: Long) =
-        readStamps(key, documents.map { it to null }, expectedEpoch)
-
-    @Synchronized fun readSaved(key: Key, skills: List<PhoneSkillSaved>, expectedEpoch: Long) =
-        readStamps(key, skills.map { it.document to it.readFingerprint }, expectedEpoch)
-
-    private fun readStamps(key: Key, documents: List<Pair<PhoneSkillDocument, String?>>, expectedEpoch: Long) {
+    @Synchronized fun readSaved(key: Key, skills: List<PhoneSkillSaved>, expectedEpoch: Long) {
         if (generation != expectedEpoch) changedSkill()
-        if (documents.isEmpty()) return
+        if (skills.isEmpty()) return
         val run = reserve(key)
         if (run.claimed || run.drained.isDone) return
-        val cursor = run.owner?.let { trace.snapshot(it)?.steps?.size } ?: 0
-        for ((document, fingerprint) in documents) {
-            if (run.reads.none { it.document == document && it.fingerprint == fingerprint })
-                run.reads += Read(document, cursor, fingerprint)
+        val cursor = run.owner?.let(trace::actionCount) ?: 0
+        for (skill in skills) {
+            val fingerprint = skill.readFingerprint
+            val suspended = skill.status.state == "suspended"
+            val previous = run.reads.lastOrNull { it.fingerprint == fingerprint }
+            if (previous?.suspended != suspended) {
+                previous?.end = cursor
+                run.reads += Read(skill.document, cursor, fingerprint, suspended)
+            }
         }
     }
 
@@ -94,7 +94,7 @@ internal class PhoneSkillRuns(private val trace: PhoneTaskTrace) {
         val identity = PhoneTaskTrace.key(owner)
         val (key, run) = runs.entries.firstOrNull { it.value.owner?.let(PhoneTaskTrace::key) == identity } ?: return null
         if (run.drained.isDone) return null
-        val cursor = trace.snapshot(owner)?.steps?.size ?: return null
+        val cursor = trace.actionCount(owner) ?: return null
         if (run.scriptStarts < 2) run.scriptStarts++
         if (run.scriptStarts != 1) run.repair = null
         return ScriptUse(key, generation, identity, cursor, read).also { run.lastScript = it }
@@ -106,7 +106,7 @@ internal class PhoneSkillRuns(private val trace: PhoneTaskTrace) {
         val run = runs[use.key] ?: return
         val owner = run.owner ?: return
         if (PhoneTaskTrace.key(owner) != use.owner || run.drained.isDone || run.covered.any { it.use === use }) return
-        val end = trace.snapshot(owner)?.steps?.size ?: return
+        val end = trace.actionCount(owner) ?: return
         use.end = end
         if (end > use.start) run.covered += Covered(use, end)
     }
@@ -182,11 +182,12 @@ internal class PhoneSkillRuns(private val trace: PhoneTaskTrace) {
                                 actual.repairRegionAtDispatch != null && actual.repairRegionAtDispatch == originalTarget.within &&
                                 actual.resolved?.let { matchesRepairTarget(originalTarget, it) } == true
                         }.map { it.step }.toSet()
-                        // Only this repair's compilation view drops observed extra region fields.
-                        // The execution receipt and ordinary run keep their actual bound selector.
+                        // Keep the declared region and expectation in the repair. Labels from inside
+                        // that region can change on replay; ordinary recording keeps the full receipt.
                         val repaired = if (replacements.isEmpty()) prepared else PhoneSkillScriptCompiler.prepareRun(plan,
                             result.copy(steps = result.steps.map { actual -> if (actual.step !in replacements) actual else
-                                actual.copy(resolved = checkNotNull(actual.resolved).copy(within = originalTarget.within)) }))
+                                actual.copy(resolved = checkNotNull(actual.resolved).copy(within = originalTarget.within),
+                                    observedPostconditions = PhoneSkillScriptCompiler.repairPostconditions(actual)) }))
                         candidate.plans = PhoneSkillScriptCompiler.appendPrepared(candidate.plans, repaired)
                         val tapped = replacements.isNotEmpty()
                         if (tapped && !candidate.hasReplacementTap) {
@@ -251,27 +252,30 @@ internal class PhoneSkillRuns(private val trace: PhoneTaskTrace) {
         val snapshot = trace.snapshot(owner)
         trace.discard(PhoneTaskTrace.key(owner))
         val result = snapshot?.let {
-            fun relevant(read: Read, index: Int, step: PhoneTaskTrace.Step) = index >= read.cursor &&
+            fun relevant(read: Read, index: Int, step: PhoneTaskTrace.Step) = index >= read.cursor && index < (read.end ?: it.steps.size) &&
                     step.action != PhoneTaskTrace.Action.OPEN_APP && step.receipt == PhoneTaskTrace.Receipt.RETURNED_OK &&
                         step.packageName in read.document.apps
             fun covered(index: Int) = run.covered.filter { range -> index >= range.use.start && index < range.end }
             val natural = run.reads.filter { read ->
                 it.steps.withIndex().any { (index, step) -> relevant(read, index, step) && covered(index).isEmpty() }
             }
-            val scripted = run.reads.filter { read ->
+            val checkReplays = natural.isEmpty() && run.covered.isNotEmpty()
+            val used = if (checkReplays) run.reads.filter { read ->
                 it.steps.withIndex().any { (index, step) -> relevant(read, index, step) && covered(index).any { range ->
                     range.use.read.name == read.document.name && range.use.read.fingerprint == read.fingerprint
                 } }
-            }
-            val used = natural.ifEmpty { scripted }
-            val actionable = it.steps.withIndex().filter { (_, step) ->
-                step.action != PhoneTaskTrace.Action.OPEN_APP && step.receipt == PhoneTaskTrace.Receipt.RETURNED_OK
-            }
-            val replayOnly = natural.isEmpty() && run.covered.isNotEmpty() && actionable.all { (index, _) ->
-                covered(index).isNotEmpty()
+            } else natural
+            val first = used.firstOrNull()?.fingerprint
+            val ambiguous = used.any { read -> read.fingerprint != first }
+            val followed = if (ambiguous) null else used.firstOrNull { read -> !read.suspended }
+            // A suspended body can still explain a matching action, but cannot earn credit or seed a draft.
+            val sawSuspended = run.reads.any { read -> read.suspended }
+            val replayOnly = checkReplays && it.steps.withIndex().all { (index, step) ->
+                step.action == PhoneTaskTrace.Action.OPEN_APP || step.receipt != PhoneTaskTrace.Receipt.RETURNED_OK ||
+                    covered(index).isNotEmpty()
             }
             val outcome = when {
-                completion == "user-stop" || it.userIntervened -> "void"
+                completion == "user-stop" || !it.automatedOnly -> "void"
                 completion == "completed" && !it.confirmationUnresolved && it.gap == null &&
                     it.steps.lastOrNull()?.receipt == PhoneTaskTrace.Receipt.RETURNED_OK -> "ok"
                 else -> "void"
@@ -279,15 +283,19 @@ internal class PhoneSkillRuns(private val trace: PhoneTaskTrace) {
             val coveredPlans = run.planCoverage && run.pendingPlans == 0 && run.planCalls > 0 &&
                 run.plans.size == run.planCalls && run.planEnd == it.steps.size
             val repair = run.repair?.takeIf { candidate ->
-                coveredPlans && run.planCalls > 1 && run.scriptStarts == 1 && outcome == "ok" && it.canLearn && candidate.hasReplacementTap &&
+                !sawSuspended && coveredPlans && run.planCalls > 1 && run.scriptStarts == 1 &&
+                    outcome == "ok" && it.canLearn && candidate.hasReplacementTap &&
                     (it.steps.map { step -> step.packageName } +
                         candidate.plans.flatMap { plan -> plan.record.result.steps.map { step -> step.packageAfter } })
                         .all { pkg -> pkg != null && pkg in candidate.apps }
             }?.let { candidate -> Repair(candidate.use, candidate.original, candidate.apps,
                 candidate.plans.map { plan -> plan.record }) }
-            Drained(PhoneSkillOrigin(key.session, owner.taskId), it, used.singleOrNull()?.document, used.size > 1, outcome, natural.isNotEmpty(),
-                used.singleOrNull()?.fingerprint, replayOnly, run.plans.map { prepared -> prepared.record },
-                coveredPlans, repair)
+            // Beyond the retained actions we cannot rule out use of a skill the model read.
+            val ambiguousDraft = ambiguous || used.isEmpty() && it.gap == PhoneTaskTrace.Gap.ACTION_LIMIT &&
+                (run.reads.isNotEmpty() || run.scriptStarts > 0)
+            Drained(PhoneSkillOrigin(key.session, owner.taskId), it, followed?.document, ambiguousDraft, outcome, natural.isNotEmpty(),
+                followed?.fingerprint, replayOnly, run.plans.map { prepared -> prepared.record },
+                coveredPlans, repair, incompleteRead = sawSuspended && (followed == null || natural.isEmpty()))
         }
         run.plans = emptyList()
         run.repair = null

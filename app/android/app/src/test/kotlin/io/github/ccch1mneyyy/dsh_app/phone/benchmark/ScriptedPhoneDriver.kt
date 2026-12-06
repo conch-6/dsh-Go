@@ -223,20 +223,30 @@ internal class ScriptedPhoneDriver(
                 targetMatchAmbiguous = selected is DispatchTargetMatch.Result.Ambiguous,
                 targetMatchCandidates = (selected as? DispatchTargetMatch.Result.Ambiguous)?.candidates.orEmpty()))
         }
-        return Either.Right(info(screenId, elementId, selected.target))
+        return Either.Right(info(screenId, elementId, selected.target.element))
     }
+
+    private class SelectedTarget(val element: ScreenElement, val recordable: Boolean? = null,
+                                 val resolved: PlanSelector.Literal? = null, val resolvedRecordable: Boolean? = null,
+                                 val readPackages: Set<String> = emptySet())
 
     private fun info(screenId: String, elementId: Int, element: ScreenElement) =
         TargetInfo(screenId, elementId, element.role, element.label, element.packageName,
             DeviceFrame.LABEL, element.password, element.secret, element.editable, element.viewId,
                 inputLabel = element.label.takeIf { screen == PhoneScreen.MAIN && element.editable && it.isNotBlank() })
 
-    private fun select(frame: DeviceFrame, element: ScreenElement): DispatchTargetMatch.Result<ScreenElement> {
+    private fun select(frame: DeviceFrame, element: ScreenElement): DispatchTargetMatch.Result<SelectedTarget> {
         runtimeWaits.current()?.request?.dispatchSelector?.let { literal ->
             val current = runtimeCapture(frame)
             val complete = current.complete && current.targetComplete && current.formatted.hidden == 0
             return when (val found = PhoneSelector.resolve(literal, current.formatted, complete = complete)) {
-                is SelectorResolution.Found -> DispatchTargetMatch.Result.Found(found.element)
+                is SelectorResolution.Found -> {
+                    val bound = PhoneSelector.resolve(PlanSelector.Id(current.snapshot.id, found.element.id),
+                        current.formatted, current.snapshot.id) as SelectorResolution.Found
+                    DispatchTargetMatch.Result.Found(SelectedTarget(found.element, found.recordable,
+                        bound.resolved, bound.recordable,
+                        current.snapshot.readPackages + listOfNotNull(current.snapshot.packageName)))
+                }
                 is SelectorResolution.Ambiguous -> DispatchTargetMatch.Result.Ambiguous(found.candidates.size,
                     found.candidates, incomplete = !complete)
                 SelectorResolution.NotFound -> DispatchTargetMatch.Result.Missing
@@ -247,7 +257,7 @@ internal class ScriptedPhoneDriver(
             previousMatchCount = element.dispatchIdentityCount, previousComplete = element.dispatchCaptureComplete,
             currentComplete = frame.targetComplete && frame.windows.isNotEmpty() && frame.windows.all { it.root != null },
             identity = { it.element.dispatchIdentity }, bounds = { it.bounds }, exact = { it.fingerprint == element.fingerprint })) {
-            is DispatchTargetMatch.Result.Found -> DispatchTargetMatch.Result.Found(matched.target.element)
+            is DispatchTargetMatch.Result.Found -> DispatchTargetMatch.Result.Found(SelectedTarget(matched.target.element))
             is DispatchTargetMatch.Result.Ambiguous -> matched
             is DispatchTargetMatch.Result.Replaced -> DispatchTargetMatch.Result.Replaced(matched.label)
             DispatchTargetMatch.Result.Missing -> DispatchTargetMatch.Result.Missing
@@ -307,19 +317,27 @@ internal class ScriptedPhoneDriver(
                     return ActionResult(false, "Action deadline reached", deadlineReached = true)
                 val captured = capture()
                 dispatchFrame = captured
-                when (val selected = select(captured, expected)) {
-                    is DispatchTargetMatch.Result.Found -> element = selected.target
+                val selected = when (val matched = select(captured, expected)) {
+                    is DispatchTargetMatch.Result.Found -> matched.target
                     else -> {
                         targetChangeRefusals++
-                        return ActionResult(false, DispatchTargetMatch.refusal(selected, expected.label), snapshot(publish(captured)), targetMatchRefused = true,
-                            targetMatchAmbiguous = selected is DispatchTargetMatch.Result.Ambiguous,
-                            targetMatchCandidates = (selected as? DispatchTargetMatch.Result.Ambiguous)?.candidates.orEmpty())
+                        return ActionResult(false, DispatchTargetMatch.refusal(matched, expected.label), snapshot(publish(captured)), targetMatchRefused = true,
+                            targetMatchAmbiguous = matched is DispatchTargetMatch.Result.Ambiguous,
+                            targetMatchCandidates = (matched as? DispatchTargetMatch.Result.Ambiguous)?.candidates.orEmpty())
                     }
                 }
-                when (request?.onDispatchTarget?.invoke(info(action.screenId, checkNotNull(elementId), element))) {
+                element = selected.element
+                val actual = info(action.screenId, element.id, element).copy(
+                    selectorRecordable = selected.recordable,
+                    selectorResolved = selected.resolved, selectorResolvedRecordable = selected.resolvedRecordable,
+                    selectorReadPackages = selected.readPackages)
+                when (request?.onDispatchTarget?.invoke(actual)) {
                     DispatchTargetAdmission.RECHECK -> continue
                     DispatchTargetAdmission.REFUSE -> return ActionResult(false, "Actual target was not authorized", snapshot(publish(captured)))
-                    else -> break
+                    else -> {
+                        request?.onDispatchTargetObserved?.invoke(actual)
+                        break
+                    }
                 }
             }
         }
@@ -387,11 +405,13 @@ internal class ScriptedPhoneDriver(
         val wanted = until?.trim()?.takeIf { it.isNotEmpty() }
         val source = DeviceFrame.PACKAGE
         check(allowed() && canRead(source)) { "Fixture collection was refused" }
+        val published = ScreenFormat.index(previous.frame.windows)
+        val initial = published.singleOrNull { it.windowId == selected.windowId && it.ref == selected.ref &&
+            it.kind == ElementKind.LIST && it.fingerprint == selected.fingerprint }
+            ?: return CollectResult(emptyList(), 0, "无法确认仍是原列表（界面变了）", null, setOf(source))
         if (screen == PhoneScreen.BACKGROUND) {
             check(pages == 1) { "Only BackgroundDisplay's cached single-page path is modeled" }
-            val list = checkNotNull(ScreenFormat.followList(ScreenFormat.index(previous.frame.windows),
-                selected.fingerprint, selected.bounds))
-            val items = list.itemTexts.distinct()
+            val items = initial.itemTexts.distinct()
             // BackgroundDisplay's max_pages=1 path uses its last observation, with no new capture.
             return CollectResult(items, 1,
                 if (until != null && items.any { it.contains(until) }) "untilMatched" else "pageLimit",
@@ -402,7 +422,7 @@ internal class ScriptedPhoneDriver(
         val deadline = clock.now + 100_000
         var read = 0
         var misses = 0
-        var lastBounds = selected.bounds
+        val follower = ScreenFormat.ListFollower(initial, published, selected.dispatchCaptureComplete)
         var sourceDenied = false
         var pending: DeviceFrame? = null
         val stop: String
@@ -413,15 +433,14 @@ internal class ScriptedPhoneDriver(
             val captured = pending ?: capture()
             pending = null
             if (captured.windows.isEmpty()) { stop = "这一屏读不到内容（可能受敏感视图策略限制）"; break }
-            val list = ScreenFormat.followList(ScreenFormat.index(captured.windows), selected.fingerprint, lastBounds)
-            if (list == null) { stop = "列表不见了（界面变了）"; break }
+            val list = follower.follow(ScreenFormat.index(captured.windows), captured.targetComplete && captured.windows.all { it.root != null })
+            if (list == null) { stop = "无法确认仍是原列表（界面变了）"; break }
             if (!canRead(source)) { sourceDenied = true; stop = "本页内容不允许读取"; break }
             sources += source
             val page = items.readPage(list.itemTexts, wanted, incomplete = false)
             if (list.itemTexts.isNotEmpty()) read++
             if (page.stopReason != null) { stop = page.stopReason; break }
             if (list.itemTexts.isEmpty()) { stop = "列表没有可读条目，无法确认是否到底"; break }
-            lastBounds = list.bounds
             if (page.found) { stop = "找到了「$wanted」"; break }
             if (items.chars > 60_000) { stop = "内容太多，先停在这里"; break }
             if (read > 1 && page.added == 0) {

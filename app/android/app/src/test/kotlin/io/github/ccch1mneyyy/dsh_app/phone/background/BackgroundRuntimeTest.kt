@@ -61,6 +61,24 @@ class BackgroundRuntimeTest {
         }
     }
 
+    @Test fun adaptedInputKeepsTheNativeIdentityWhenItsFocusAndBoundsChange() {
+        val original = Element(1, "输入框", "Query", Region.MIDDLE, packageName = "example.app",
+            isEditable = true, viewId = "example.app:id/query", bounds = ElementBounds(10, 20, 100, 70),
+            nativeWindowId = 7, nativeBounds = ElementBounds(10, 20, 100, 70),
+            nativeLabelHash = "full-query-label", nativeIdentityCount = 1, nativeCaptureComplete = true)
+        val moved = original.copy(bounds = ElementBounds(10, 120, 100, 170), nativeBounds = ElementBounds(10, 120, 100, 170))
+        val before = frame(listOf(BackgroundRuntime.Fact(original, false, false, false))).formatted.elements.single()
+        val after = frame(listOf(BackgroundRuntime.Fact(moved, false, false, true))).formatted.elements.single()
+        assertEquals(BackgroundTargetMatch.reference(original)!!.identity, before.dispatchIdentity)
+        assertEquals(before.dispatchIdentity, after.dispatchIdentity)
+        assertEquals(1, before.dispatchIdentityCount)
+        assertTrue(before.dispatchCaptureComplete)
+        assertNotEquals(before.observationKey, after.observationKey)
+        val another = frame(listOf(BackgroundRuntime.Fact(moved.copy(nativeLabelHash = "other-full-label"),
+            false, false, true))).formatted.elements.single()
+        assertNotEquals(after.dispatchIdentity, another.dispatchIdentity)
+    }
+
     private fun fact(id: Int, label: String = "item", indent: Int = 0, list: Boolean = false,
                      input: Boolean = false, focused: Boolean = false, password: Boolean = false,
                      secret: Boolean = false, marked: Boolean = false, sensitive: Boolean = false) = BackgroundRuntime.Fact(
@@ -259,6 +277,38 @@ class BackgroundRuntimeTest {
             condition = { ConditionCheck.Ambiguous(candidates) })
         assertEquals(candidates, result.candidates)
         assertEquals(WaitedFor.EXPECT, result.waitedFor)
+    }
+
+    @Test fun onlyAConditionEvaluatedWithinTheWaitCanReturnCandidates() {
+        val candidates = listOf(PlanCandidate(1, "same", "button"), PlanCandidate(2, "same", "button"))
+        for ((readMs, matchMs) in listOf(1L to 8L, 1L to 9L, 1L to 10L, 11L to 0L)) {
+            var now = 0L
+            var reads = 0
+            var checks = 0
+            val result = BackgroundRuntime.poll<String>(null, 10, { 1000L }, { now },
+                sleep = { error("unexpected wait") }, cancelled = { false },
+                read = { reads++; now += readMs; "same" },
+                condition = { checks++; now += matchMs; ConditionCheck.Ambiguous(candidates) })
+            val onTime = readMs + matchMs <= 10
+            assertEquals(if (onTime) WaitedFor.EXPECT else WaitedFor.TIMEOUT, result.waitedFor)
+            assertEquals(if (onTime) candidates else emptyList(), result.candidates)
+            assertEquals(1, reads)
+            assertEquals(if (readMs <= 10) 1 else 0, checks)
+        }
+    }
+
+    @Test fun anInitialFrameSharesTheDeadlineAndElapsedTimeOfTheOriginalPoll() {
+        for (gap in listOf(9L, 10L, 11L, 30L)) {
+            var started = false
+            var checks = 0
+            val result = BackgroundRuntime.poll("initial", 10, { 1000L },
+                nowMs = { if (started) gap else 0L.also { started = true } },
+                sleep = { error("unexpected wait") }, cancelled = { false },
+                read = { error("unexpected read") }, condition = { checks++; ConditionCheck.Met })
+            assertEquals(if (gap <= 10) WaitedFor.EXPECT else WaitedFor.TIMEOUT, result.waitedFor)
+            assertEquals(if (gap <= 10) 1 else 0, checks)
+            assertEquals(gap, result.waitMs)
+        }
     }
 
     @Test fun pendingConditionsUseBoundedQuarterSecondSampling() {
