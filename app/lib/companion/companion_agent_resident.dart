@@ -3,10 +3,31 @@ part of 'companion_agent.dart';
 /// The id prefix of her screen lines, shared by the phone and host copies.
 const companionScreenLinePrefix = 'screen:';
 
-/// The conversations a screen line of hers belongs to (see `screenLinePlace`).
+/// The conversations a screen line of hers belongs to.
 typedef CompanionScreenLinePlace = ({String? phone, String? host});
+
+typedef CompanionScreenHistoryScope = ({
+  CompanionMemoryOwner owner, String? characterId, String sessionId,
+  int controlRevision, int historyAfterSeq, int nextSeq,
+});
+
+bool companionScreenHistoryMatches(CompanionScreenHistoryScope? before, CompanionScreenHistoryScope? after) {
+  if (before == null || after == null) return before == after;
+  if (before.owner != after.owner || before.characterId != after.characterId ||
+      before.sessionId != after.sessionId || before.historyAfterSeq != after.historyAfterSeq) {
+    return false;
+  }
+  // An unrelated card can change memory control without changing what she said.
+  // A correction to this conversation's screen originals still invalidates the cache.
+  return before.controlRevision == after.controlRevision || !after.owner.store.hasScreenEditSince(
+    sessionId: after.sessionId, characterId: after.characterId, fromSeq: before.nextSeq,
+  );
+}
+
 typedef _ShownScreenOrigin = ({
   CompanionScreenLinePlace place,
+  int displayGrant,
+  CompanionScreenOrigins? origins,
   CompanionMemoryOwner? owner,
   String? role,
   bool light,
@@ -31,16 +52,20 @@ List<MemoryRow> _recentScreenRows(
   int? limit = 8,
 }) {
   if (role == null) return const [];
-  final lines = [
-    for (final row in owner.store.modelMessages(
-      sessionId: owner.store.lightSessionId,
-      characterId: role,
-      idPrefix: companionScreenLinePrefix,
-      sinceUtcMs: now - companionScreenRepeatWindow,
-    ))
-      if (row['role'] == 'assistant')
-        row,
-  ];
+  final since = now - companionScreenRepeatWindow;
+  final candidates = owner.store.modelMessages(
+    sessionId: owner.store.lightSessionId,
+    characterId: role,
+    idPrefix: companionScreenLinePrefix,
+    sinceUtcMs: since,
+  );
+  final bounds = owner.store.screenHistoryTimeBounds(candidates);
+  final lines = <MemoryRow>[];
+  for (final row in candidates) {
+    if (row['role'] != 'assistant') continue;
+    final at = bounds[row['id']] ?? row['said_at_utc']! as int;
+    if (at >= since) lines.add({...row, 'screen_history_at': at});
+  }
   return limit != null && lines.length > limit ? lines.sublist(lines.length - limit) : lines;
 }
 
@@ -48,14 +73,14 @@ List<CompanionScreenLine> companionScreenLinesLately(
   CompanionMemoryOwner owner, String? role, {required int now, int? limit = 8}
 ) => [
   for (final row in _recentScreenRows(owner, role, now: now, limit: limit))
-    (text: companionScreenLineWords(row['text']! as String), at: row['said_at_utc']! as int),
+    (text: companionScreenLineWords(row['text']! as String), at: row['screen_history_at']! as int),
 ];
 
 List<Map<String, Object?>> _recentScreenInput(CompanionMemoryOwner owner, String? role, {required int now}) => [
   for (final row in _recentScreenRows(owner, role, now: now))
     {
       'text': companionScreenLineWords(row['text']! as String),
-      'minutes_ago': now > (row['said_at_utc']! as int) ? (now - (row['said_at_utc']! as int)) ~/ 60000 : 0,
+      'minutes_ago': now > (row['screen_history_at']! as int) ? (now - (row['screen_history_at']! as int)) ~/ 60000 : 0,
       'answered': owner.store.screenMessageAnswered(row['id']! as String),
       if (row['screen_saw'] case final String saw when saw.isNotEmpty) 'saw': saw,
     },
@@ -82,7 +107,7 @@ abstract interface class CompanionAgentNotificationUi {
 
 extension CompanionAgentAmbient on CompanionAgent {
   /// The phone history that a local screen repeat belongs to.
-  ({CompanionMemoryOwner owner, String? characterId, String sessionId, int controlRevision})? get screenHistoryScope {
+  CompanionScreenHistoryScope? get screenHistoryScope {
     final visit = _visit;
     final owner = visit?.memory;
     if (visit == null || !visit.active || owner == null) return null;
@@ -92,6 +117,8 @@ extension CompanionAgentAmbient on CompanionAgent {
       characterId: visit.characterId,
       sessionId: archive['light_session_id']! as String,
       controlRevision: archive['control_revision']! as int,
+      historyAfterSeq: archive['history_after_seq']! as int,
+      nextSeq: archive['next_seq']! as int,
     );
   }
 
@@ -133,7 +160,7 @@ extension CompanionAgentAmbient on CompanionAgent {
     return visit.presentScreenLine(origin, (sourceId) async {
       final shown = await ui.presentLine(id: id, text: text, emotion: emotion, speak: true);
       if (shown) onShown?.call(text);
-      if (shown && visit.active) {
+      if (shown && (visit.active || origin.owner != null)) {
         try {
           await visit.rememberScreenLine(text, id: sourceId, origin: origin, source: source, app: app, scene: scene, saw: saw);
         } on Object catch (error) {
@@ -392,7 +419,7 @@ extension CompanionAgentAmbient on CompanionAgent {
           speak: true,
         );
         if (shown) onShown?.call(said);
-        if (shown && visit.active) {
+        if (shown && (visit.active || origin.owner != null)) {
           await visit.rememberScreenLine(
             said,
             id: sourceId,

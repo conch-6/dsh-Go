@@ -13,6 +13,12 @@ import 'companion_agent_loop.dart';
 import 'companion_agent_tools.dart';
 import 'companion_light.dart';
 
+// A returned receipt can still be journaled while the primary rejects writes.
+bool _canJournalWorkerUsage(SqliteException error) =>
+    error.resultCode == SqlError.SQLITE_BUSY ||
+    error.resultCode == SqlError.SQLITE_LOCKED ||
+    error.resultCode == SqlError.SQLITE_READONLY;
+
 enum CompanionMemoryWork { idle, waiting, configuration, stale, committed, invalid }
 
 typedef CompanionMemoryReadiness = ({bool available, String? reason});
@@ -391,10 +397,11 @@ class CompanionMemoryWorker {
     try {
       final route = await transport();
       if (cancelled.isCompleted || !current() || route == null || !route.configured) return null;
+      final requestModel = route.model;
       final requestId = store.reserveRequest(
         category: 'followup',
         provider: route.provider,
-        model: route.model,
+        model: requestModel,
         inputTokens: inputLimit,
         outputTokens: outputLimit,
         batchId: batchId,
@@ -440,7 +447,7 @@ class CompanionMemoryWorker {
             requestId: requestId,
             batchId: batchId,
             provider: route.provider,
-            model: route.model,
+            model: requestModel,
             usage: usage,
             observedSentAtMs: pendingHostSentAt,
           );
@@ -476,7 +483,7 @@ class CompanionMemoryWorker {
               if (pendingUsage case final usage?) store.recordUsage(id, usage);
               store.finishRequest(id, terminal: terminal);
             } on SqliteException catch (error) {
-              if (error.resultCode == SqlError.SQLITE_BUSY || error.resultCode == SqlError.SQLITE_LOCKED) {
+              if (_canJournalWorkerUsage(error)) {
                 preserveReceipt?.call();
               }
               rethrow;
@@ -534,7 +541,6 @@ class CompanionMemoryWorker {
     String? ownedTurnId;
     CompanionAgentModelTransport? activeRoute;
     CompanionAgentMemoryTools? tools;
-    var complete = false;
     bool current() =>
         identical(_cancelled, cancelled) &&
         !cancelled.isCompleted &&
@@ -627,25 +633,23 @@ class CompanionMemoryWorker {
         },
       );
       if (!current()) return CompanionMemoryWork.stale;
-      complete = message?.stopReason == 'end_turn';
-      if (complete && adapter.storageFullWrites.isNotEmpty && !store.extractionAlreadyChangedMemory(turnId)) {
-        return CompanionMemoryWork.waiting;
-      }
-      return complete ? CompanionMemoryWork.committed : CompanionMemoryWork.invalid;
+      final complete = message?.stopReason == 'end_turn';
+      final settled = store.finishAgentMaintenance(turnId: turnId, complete: complete, storageFullWrites: adapter.storageFullWrites);
+      ownedTurnId = null;
+      if (!complete) return CompanionMemoryWork.invalid;
+      return settled ? CompanionMemoryWork.committed : CompanionMemoryWork.waiting;
     } on _MemoryRequestBudget {
       return CompanionMemoryWork.waiting;
     } on DshClosedException {
       return CompanionMemoryWork.stale;
     } on SqliteException catch (error) {
-      if (_retryDrainedReceipt == null ||
-          (error.resultCode != SqlError.SQLITE_BUSY && error.resultCode != SqlError.SQLITE_LOCKED)) {
-        rethrow;
-      }
-      final retired = !current();
-      // The drained receipt now owns this turn's eventual close.
+      if (_retryDrainedReceipt == null || !_canJournalWorkerUsage(error)) rethrow;
+      final retiredUnderLock = error.resultCode != SqlError.SQLITE_READONLY && !current();
+      // The drained receipt owns the eventual close. A second close here can
+      // mask READONLY with a conflict while the request is still open.
       ownedTurnId = null;
       tools = null;
-      if (!retired) rethrow;
+      if (!retiredUnderLock) rethrow;
       return CompanionMemoryWork.stale;
     } on CompanionAuxiliaryError catch (error) {
       if (cancelled.isCompleted) return CompanionMemoryWork.stale;
@@ -663,9 +667,7 @@ class CompanionMemoryWorker {
         // Each physical request has drained and settled before the claim can
         // close. The adapter's later close(false) cannot reopen or undo it.
         if (ownedTurnId != null) {
-          store.finishAgentMaintenance(
-            turnId: ownedTurnId, complete: complete, storageFullWrites: tools?.storageFullWrites ?? const [],
-          );
+          store.finishAgentMaintenance(turnId: ownedTurnId, complete: false);
         }
       } finally {
         try {
@@ -699,10 +701,11 @@ class CompanionMemoryWorker {
     // The physical request still reserves its full input cost below.
     final budgetTokens = messages.length == 1 ? inputTokens : inputTokens - _inputTokens([messages.first], definitions);
     if (budgetTokens > memoryBatchInputTokens) throw const _MemoryRequestBudget();
+    final requestModel = route.model;
     final id = store.reserveAgentMaintenanceRequest(
       turnId: turnId,
       provider: route.provider,
-      model: route.model,
+      model: requestModel,
       inputTokens: inputTokens,
       outputTokens: memoryBatchOutputTokens,
     );
@@ -772,27 +775,30 @@ class CompanionMemoryWorker {
         await request.drain();
       } finally {
         try {
-          final usage = request.finalized ? null : receipt;
           final notSent = request.notSentProven && !request.sent;
+          final usage = !request.finalized || notSent ? receipt : null;
           if (!request.finalized || notSent) {
             final terminal = notSent
                 ? 'not_sent'
                 : (usage?['terminal'] as String?) ?? (request.sent || request.uncertain ? 'cancelled' : 'not_sent');
             void settle() {
               try {
-                finish(usage, terminal);
+                if (notSent && usage != null) {
+                  store.recordUnsentUsage(id, usage);
+                } else {
+                  finish(usage, terminal);
+                }
               } on SqliteException catch (error) {
-                if (!notSent &&
-                    usage != null &&
-                    (error.resultCode == SqlError.SQLITE_BUSY || error.resultCode == SqlError.SQLITE_LOCKED)) {
+                if (usage != null && _canJournalWorkerUsage(error)) {
                   store.deferAgentMaintenanceUsage(
                     archiveId: archiveId,
                     turnId: turnId,
                     requestId: id,
                     provider: route.provider,
-                    model: route.model,
+                    model: requestModel,
                     usage: usage,
                     observedSentAtMs: pendingHostSentAt,
+                    notSent: notSent,
                   );
                 }
                 rethrow;

@@ -5413,6 +5413,12 @@ class L10nZh extends L10n {
   String get companionGreetBack => '嗯？又回来啦。';
 
   @override
+  String get companionGreetEasterEgg => '刚才听见你在关于页敲了十下门……找到藏起来的船票啦？';
+
+  @override
+  String get companionGreetStargazer => '哇，看到你给 DSH Go 点亮的那颗星星啦！有你在前面打光，深海一点都不黑了。';
+
+  @override
   String get companionWake => '嗯……我没睡着，就是眯了一下。';
 
   @override
@@ -7789,6 +7795,56 @@ class L10nZh extends L10n {
 
   @override
   String get companionSpeechPullHint => '下拉看对话记录';
+
+  @override
+  String get companionBindSessionTitle => '绑定已有会话';
+
+  @override
+  String get companionBindSessionHint => '切回之前留在主机上的伙伴小屋对话';
+
+  @override
+  String get companionBindSessionSheetHint => '显示这台主机上原有的伙伴小屋对话（含已归档）。';
+
+  @override
+  String get companionBindSessionDisconnected => '现在连不上主机，连上以后再选吧。';
+
+  @override
+  String get companionBindSessionLoading => '正在查找伙伴小屋会话…';
+
+  @override
+  String get companionBindSessionEmpty => '这台主机上没有其他可绑定的伙伴小屋会话。';
+
+  @override
+  String get companionBindSessionLoadFailed => '暂时读不到主机上的会话列表，稍后再试。';
+
+  @override
+  String get companionBindSessionCurrent => '当前绑定';
+
+  @override
+  String get companionBindSessionArchived => '已归档';
+
+  @override
+  String get companionBindSessionConfirmTitle => '绑定这段对话？';
+
+  @override
+  String companionBindSessionConfirmBody(String title) {
+    return '小屋会切到「$title」继续聊，当前对话会归档保留在主机上。若你曾让她忘过某些事，旧对话里原本说过的内容仍会留着。';
+  }
+
+  @override
+  String get companionBindSessionConfirmAction => '绑定';
+
+  @override
+  String get companionBindSessionDone => '已经切回这段对话啦。';
+
+  @override
+  String get companionBindSessionUnsupported => '这台主机的引擎版本太旧，先升级主机再绑定旧会话吧。';
+
+  @override
+  String get companionBindSessionInUse => '这段对话正绑在另一位伙伴身上。';
+
+  @override
+  String get companionBindSessionFailed => '没绑上，稍后再试一次。';
 
   @override
   String get automaticDiagnosticsRecover => '恢复本地记录';
@@ -11304,6 +11360,9 @@ class L10nZh extends L10n {
   String get hubAboutAuthor => 'DSH Go 原作者';
 
   @override
+  String get hubAboutWebsite => '个人网站';
+
+  @override
   String get hubAboutBilibili => 'B站主页';
 
   @override
@@ -11375,6 +11434,317 @@ class L10nZh extends L10n {
 
   @override
   String get hubQuickPanelItemsNone => '没有选择，左滑不会打开';
+
+  @override
+  String easterEggKnockHint(int remaining) {
+    return '再敲 $remaining 下';
+  }
+
+  @override
+  String easterEggKeepsakePill(int unlocked, int total) {
+    return '$unlocked/$total 枚藏品';
+  }
+
+  @override
+  String get easterEggTicketEyebrow => 'DEEP-SEA SONAR · 秘密频道';
+
+  @override
+  String get easterEggTicketTitle => '你敲开了烟囱底下的暗门';
+
+  @override
+  String get easterEggTicketBody => '谢谢你一路点到这里。DSH Go 是一条在手机里自己游起来的小飞鱼，愿它陪你把奇思妙想都变成现实。';
+
+  @override
+  String get easterEggTicketFirstEcho => '相逢日';
+
+  @override
+  String get easterEggTicketHull => '航行版本';
+
+  @override
+  String get easterEggTicketBadges => '点亮藏品';
+
+  @override
+  String get easterEggOpenCabinet => '打开深海藏品匣';
+
+  @override
+  String get easterEggKeepTicket => '收好船票';
+
+  @override
+  String get easterEggCabinetTitle => '深海藏品匣';
+
+  @override
+  String get easterEggCabinetSubtitle => '散落在航程里的暗记，未来也会挂上你的飞鱼名片';
+
+  @override
+  String get easterEggViewTicket => '重看纪念船票';
+
+  @override
+  String get easterEggBadgeUnlit => '未点亮';
+
+  @override
+  String get easterEggBadgeKnockerTitle => '敲烟囱的人';
+
+  @override
+  String get easterEggBadgeKnockerDesc => '连敲十下作者署名，听见了烟囱深处的回响';
+
+  @override
+  String get easterEggBadgeNightTitle => '守夜航行者';
+
+  @override
+  String get easterEggBadgeNightDesc => '在万籁俱寂的凌晨时分，依然与深海保持同频';
+
+  @override
+  String get easterEggBadgeNightHint => '线索：在凌晨 0:00–5:00 之间造访此处';
+
+  @override
+  String get easterEggBadgeCabinTitle => '小屋知己';
+
+  @override
+  String get easterEggBadgeCabinDesc => '伙伴小屋里有了住客，秘密也多了一个人分享';
+
+  @override
+  String get easterEggBadgeCabinHint => '线索：去「伙伴小屋」请一位伙伴住进来，听听她怎么说';
+
+  @override
+  String get easterEggBadgeVoyagerTitle => '远海造访者';
+
+  @override
+  String get easterEggBadgeVoyagerDesc => '造访过 chimneys.ai 海岸，或连接过远方主机';
+
+  @override
+  String get easterEggBadgeVoyagerHint => '线索：点开上方 chimneys.ai 逛逛，或连接一台远程主机';
+
+  @override
+  String get stargazerBadgeTitle => '星海同行者';
+
+  @override
+  String stargazerBadgeDesc(String login) {
+    return '在 GitHub 为 DSH Go 点亮星光 · 已镌刻 @$login';
+  }
+
+  @override
+  String get stargazerBadgeHint => '线索：在关于页点亮并核验一颗 GitHub Star，铸造专属鎏金铭牌';
+
+  @override
+  String get stargazerInviteEyebrow => 'STARGAZER · 纪念星章';
+
+  @override
+  String get stargazerInviteTitle => '星海同行者 · 像素铭牌';
+
+  @override
+  String get stargazerInviteBody => '点亮 GitHub Star，嵌入金星并镌刻背面钢印';
+
+  @override
+  String get stargazerInviteAction => '视检 / 点亮';
+
+  @override
+  String get stargazerPlaqueEyebrow => 'STARGAZER TAG';
+
+  @override
+  String get stargazerPlaqueTitle => '轻触进入 3D 视检';
+
+  @override
+  String get stargazerTiltHint => '拖拽可 360° 旋转视检 · 轻点按钮翻转正反面';
+
+  @override
+  String get stargazerSheetTitle => '铭牌视检';
+
+  @override
+  String get stargazerInspectFront => '正面浮雕';
+
+  @override
+  String get stargazerInspectBack => '背面钢印';
+
+  @override
+  String get stargazerInspectZoom => '放大微距';
+
+  @override
+  String get stargazerSheetLead => '每一颗 Star 都是让这条小飞鱼游向更远海域的灯塔。通过 GitHub 零权限只读核验后，这枚珐琅鎏金星章将永久镌刻你的名字。';
+
+  @override
+  String get stargazerSignInTitle => '连接 GitHub 核验 Star';
+
+  @override
+  String get stargazerSignInLead => '仅读取公开资料与公开点星状态（零代码与写权限）。';
+
+  @override
+  String stargazerVerifySignedIn(String login) {
+    return '一键核验 @$login 并铸造星章';
+  }
+
+  @override
+  String get stargazerConnectAndVerify => '连接 GitHub 核验点亮';
+
+  @override
+  String get stargazerOpenRepo => '去 GitHub 仓库点颗 Star';
+
+  @override
+  String stargazerChecking(String login) {
+    return '正在向星海航标核验 @$login 的点星记录…';
+  }
+
+  @override
+  String stargazerNotYetStarred(String login) {
+    return '已连接 @$login，不过还没在仓库看到你的星星。点下方去仓库点一下 Star，回来点「再验一次」即可立即铸造！';
+  }
+
+  @override
+  String get stargazerVerifyAgain => '点好啦，再验一次';
+
+  @override
+  String get stargazerNetworkError => '暂时没连上 GitHub 接口，请稍后再试一次。';
+
+  @override
+  String get stargazerUnconfigured => '当前构建未配置 GitHub 设备流客户端，请在发行版中核验。';
+
+  @override
+  String get stargazerForgedTitle => '鎏金星章已为你铸就';
+
+  @override
+  String get stargazerForgedBody => '这枚星章已常驻在关于页与深海藏品匣中；下次去伙伴小屋看看，她也有一句悄悄话想对你说。';
+
+  @override
+  String get stargazerEngravedAccount => '镌刻署名';
+
+  @override
+  String get stargazerEngravedDate => '点星纪年';
+
+  @override
+  String get stargazerSwitchAccount => '切换 GitHub 账号';
+
+  @override
+  String get whaleIslandTitle => '鲸屿 · 3D 盒庭';
+
+  @override
+  String whaleIslandNumberedTitle(int serialNo) {
+    return '第 $serialNo 号鲸屿';
+  }
+
+  @override
+  String get whaleIslandCardLitPendingSubtitle => '暖灯已亮 · 同步领取你的全球鲸屿编号';
+
+  @override
+  String get whaleIslandOneTapStarCta => '一键前往点 Star，领取我的专属鲸屿';
+
+  @override
+  String whaleIslandVerifyNowSignedIn(String login) {
+    return '已点过 Star？立即核验 @$login';
+  }
+
+  @override
+  String get whaleIslandVerifyNowConnect => '已点过 Star？连接 GitHub 立即领取';
+
+  @override
+  String get whaleIslandReturnGuideSignedIn => '点完 Star 切回应用，将自动为你核验并刻上专属编号';
+
+  @override
+  String get whaleIslandReturnGuideSignIn => '点完 Star 回来后，一步连接 GitHub 即可领取全球唯一编号';
+
+  @override
+  String whaleIslandDaysTogether(int days) {
+    return '同行 $days 天';
+  }
+
+  @override
+  String get whaleIslandMoodNight => '深夜';
+
+  @override
+  String get whaleIslandMoodSunset => '落日';
+
+  @override
+  String get whaleIslandMoodMorning => '清晨';
+
+  @override
+  String get whaleIslandCamOverview => '全览';
+
+  @override
+  String get whaleIslandCamWhale => '小鲸鱼';
+
+  @override
+  String get whaleIslandCamPlaque => '浮雕铭牌';
+
+  @override
+  String get whaleIslandSyncNumber => '同步鲸屿编号';
+
+  @override
+  String get whaleIslandSyncingNumber => '正在领取全球鲸屿编号…';
+
+  @override
+  String get whaleIslandClaimSyncError => 'Star 已核验成功！鲸屿发号服务暂时未连上，可随时轻点「同步鲸屿编号」补领全球顺号。';
+
+  @override
+  String get whaleIslandClaimUnauthorized => 'GitHub 登录态已失效，请重新连接后同步鲸屿编号。';
+
+  @override
+  String get whaleIslandStageLoading => '正在点亮 3D 鲸屿暖灯…';
+
+  @override
+  String get whaleIslandStageUnavailable => '3D 鲸屿引擎暂时无法加载，可稍后重试。';
+
+  @override
+  String get whaleIslandZeroScopeNote => '零仓库写权限 · 仅核验公开点星状态';
+
+  @override
+  String whaleIslandUnlockCelebration(int serialNo) {
+    return '欢迎回家，第 $serialNo 号鲸屿的主人';
+  }
+
+  @override
+  String whaleIslandStatsScarcity(int claimed, String nextSerial) {
+    return '$claimed 位观星者已入驻 · 下一顺号 NO. $nextSerial';
+  }
+
+  @override
+  String get whaleIslandSettingsEntryTitle => '鲸屿 · 专属 3D 小屋';
+
+  @override
+  String get whaleIslandSettingsEntryUnlit => '点 Star 领取专属编号';
+
+  @override
+  String get whaleIslandEntryValueUnlit => '点 Star 领取';
+
+  @override
+  String whaleIslandSettingsEntryLit(int serial) {
+    return '第 $serial 号鲸屿 · 进入 360° 盒庭';
+  }
+
+  @override
+  String get whaleIslandStarPromptCardTitle => '点亮 Star，领走你的全球唯一 3D 小屋';
+
+  @override
+  String get whaleIslandStarPromptCardSub => '829,440 种绝版组合 · 专属金属浮雕编号铭牌';
+
+  @override
+  String get whaleIslandStarPromptPreviewBtn => '先逛 3D 小屋';
+
+  @override
+  String get whaleIslandPosterBtn => '海报';
+
+  @override
+  String get whaleIslandPosterTitle => '鲸屿藏品海报';
+
+  @override
+  String get whaleIslandPosterSave => '保存到相册';
+
+  @override
+  String get whaleIslandPosterShare => '分享藏品卡片';
+
+  @override
+  String get whaleIslandPosterSaved => '已保存藏品海报到相册';
+
+  @override
+  String get whaleIslandPosterSaveFailed => '保存失败，可改用系统分享';
+
+  @override
+  String get whaleIslandPosterSubtitle => '829,440 种绝版基因 · 全球唯一顺号藏品';
+
+  @override
+  String get whaleIslandPosterUnlitHint => '未点星预览版 · 点亮 GitHub Star 刻上专属编号';
+
+  @override
+  String whaleIslandGithubIdTag(int id) {
+    return 'ID #$id';
+  }
 
   @override
   String get iosSaveToFiles => '存到「文件」';

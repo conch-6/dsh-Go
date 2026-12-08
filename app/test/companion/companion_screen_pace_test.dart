@@ -102,6 +102,59 @@ void main() {
     }
   });
 
+  for (final frequency in ['quiet', 'normal']) {
+    test('a high-salience $frequency reading can ask for an aside after an unpresentable quip', () {
+      final pace = CompanionScreenPace()..frequency = frequency;
+      for (final input in ['……', '！？', 'a${List.filled(50, '\u0301').join()}又有新进展']) {
+        final sample = CompanionScreenReading.parse({'salience': .85, 'quip': input})!;
+        expect(pace.quipIsNew(sample.quip), isFalse);
+        expect(pace.seriousDue(0, sample, userBusy: true), isTrue);
+        final quieter = CompanionScreenReading.parse({'salience': .84, 'quip': input})!;
+        expect(pace.seriousDue(0, quieter, userBusy: false), isFalse);
+      }
+    });
+  }
+
+  test('invisible controls around screen punctuation leave the aside available', () {
+    final pace = CompanionScreenPace();
+    for (final words in ['！\u2060', '\u200d……', '（\ufe0f）']) {
+      final sample = CompanionScreenReading.parse({'salience': 1, 'quip': words})!;
+      expect(pace.quipIsNew(sample.quip), isFalse);
+      expect(pace.seriousDue(0, sample, userBusy: false), isTrue);
+    }
+    for (final words in ['👩‍🚀！', '❤️', '新进展\u2060！']) {
+      final sample = CompanionScreenReading.parse({'salience': 1, 'quip': words})!;
+      expect(pace.quipIsNew(sample.quip), isTrue);
+      expect(pace.seriousDue(0, sample, userBusy: false), isFalse);
+    }
+  });
+
+  test('an old punctuation-only row does not match a visible subdivision flag', () {
+    const tags = '\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}';
+    const old = '！$tags';
+    const flag = '🏴$tags';
+    final pace = CompanionScreenPace()..shown(0, reading(quip: old), quip: true);
+    expect(pace.quipIsNew(flag), isTrue);
+    expect(companionScreenLineRepeats(flag, [(text: old, at: 0)]), isFalse);
+    pace.shown(1, reading(quip: flag), quip: true);
+    expect(pace.quipIsNew(flag), isFalse);
+    expect(companionScreenLineRepeats(flag, [(text: flag, at: 1)]), isTrue);
+  });
+
+  test('a real quip or its repetition does not start a second request', () {
+    final pace = CompanionScreenPace();
+    final sample = CompanionScreenReading.parse({'salience': 1, 'quip': '🐋！'})!;
+    expect(pace.quipIsNew(sample.quip), isTrue);
+    expect(pace.seriousDue(0, sample, userBusy: false), isFalse);
+    pace.shown(0, sample, quip: true);
+    expect(pace.quipIsNew(sample.quip), isFalse);
+    expect(pace.seriousDue(180000, sample, userBusy: false), isFalse);
+    for (final frequency in ['chatty', 'live']) {
+      pace.frequency = frequency;
+      expect(pace.seriousDue(180000, reading(quip: '……'), userBusy: false), isFalse);
+    }
+  });
+
   test('a shown quip uses the quiet or normal line interval before a later aside', () {
     for (final (frequency, gap) in [('normal', 60000), ('quiet', 180000)]) {
       final pace = CompanionScreenPace()..frequency = frequency;
@@ -338,6 +391,48 @@ void main() {
         final pace = CompanionScreenPace()..shown(0, reading(quip: old), quip: true);
         expect(pace.quipIsNew(next, now: 1000), !repeats, reason: '$old → $next');
       }
+    }
+  });
+
+  for (final (left, right, repeats) in [
+    ('二比一十分胶着', '2:1十分胶着', true),
+    ('二比一十分胶着', '2:10十分胶着', false),
+    ('十一比九十分激烈', '11:9十分激烈', true),
+    ('九比十二十分精彩', '9:12十分精彩', true),
+    ('二比十十分胶着', '2:10十分胶着', true),
+    ('十一比九', '11:9', true),
+    ('十一比二十分', '11:20分', true),
+    ('十一比二十分出胜负', '11:20分出胜负', true),
+    ('三十比二十分以上', '30:20分以上', true),
+    ('三十比二十分左右', '30:20分左右', true),
+    ('十一比二十分差九分', '11:20分差九分', true),
+    ('十一比二十分差九分', '11:2分差九分', false),
+    ('三十一比二十分获胜', '31:20分获胜', true),
+    ('三十一比二十分获胜', '31:2分获胜', false),
+    ('十一比二十分非常激烈', '11:20非常激烈', true),
+    ('二比一十分胶着，双方都还在争取下一球', '2:1很胶着，双方都还在争取下一球', true),
+    ('二比一十分胶着，双方都还在争取下一球', '2:10很胶着，双方都还在争取下一球', false),
+    ('十一比二十分紧张，场边的球迷都站起来了', '11:2特别紧张，场边的球迷都站起来了', true),
+    ('十一比二十分紧张，场边的球迷都站起来了', '11:20特别紧张，场边的球迷都站起来了', false),
+  ]) {
+    test('a score before the next Chinese word keeps the digits in $left and $right', () {
+      final first = '比赛还没结束，现场的比分$left。';
+      final second = '比赛还没结束，现场的比分$right。';
+      for (final (old, next) in [(first, second), (second, first)]) {
+        expect(companionScreenLineRepeats(next, [(text: old, at: 0)]), repeats, reason: '$old → $next');
+        final pace = CompanionScreenPace()..shown(0, reading(quip: old), quip: true);
+        expect(pace.quipIsNew(next, now: 1000), !repeats, reason: '$old → $next');
+      }
+    });
+  }
+
+  test('a reordered score belongs to its own team when reading tens', () {
+    const first = '甲队比分二比二十分左右，乙队比分2:2很胶着，球迷仍在看台等待。';
+    const second = '乙队比分2:2很胶着，甲队比分2:2分左右，球迷仍在看台等待。';
+    for (final (old, next) in [(first, second), (second, first)]) {
+      expect(companionScreenLineRepeats(next, [(text: old, at: 0)]), isFalse);
+      final pace = CompanionScreenPace()..shown(0, reading(quip: old), quip: true);
+      expect(pace.quipIsNew(next, now: 1000), isTrue);
     }
   });
 

@@ -33,7 +33,7 @@ class CompanionScreenObserver {
   static const _events = EventChannel('dsh/companion_screen/state');
   final state = ValueNotifier<Map<String, Object?>>(const {'enabled': false});
   final _pace = CompanionScreenPace();
-  Record? _quipHistoryScope;
+  CompanionScreenHistoryScope? _quipHistoryScope;
   late final void Function(String) _userCallback;
   late final void Function(String, int, double?) _costCallback;
   late final void Function(bool) _visionCallback;
@@ -364,6 +364,8 @@ class CompanionScreenObserver {
   // This callback only drops the sample; it never cancels the Agent again.
   void _retireSample() {
     _generation++;
+    _sampling = false;
+    _validating = false;
     _inFlightSample = null;
     _emptyText = null;
     _captureRetry?.cancel();
@@ -544,7 +546,9 @@ class CompanionScreenObserver {
     } on Object {
       valid = false;
     } finally {
-      _validating = false;
+      if (generation == _generation) {
+        _validating = false;
+      }
     }
     if (!valid && generation == _generation && _inFlightSample == sample) _cancel();
   }
@@ -732,11 +736,10 @@ class CompanionScreenObserver {
         'op': 'note', 'scene': reading.scene, 'generation': state.value['generation'],
       }).then(_stateReply());
       if (!_enabled || generation != _generation) return;
+      // Check the scope before using cached words. Acknowledging a visible line must not need another archive read.
       final historyScope = agent.screenHistoryScope;
-      if (_quipHistoryScope != historyScope) {
-        _pace.clearQuips();
-        _quipHistoryScope = historyScope;
-      }
+      if (!companionScreenHistoryMatches(_quipHistoryScope, historyScope)) _pace.clearQuips();
+      _quipHistoryScope = historyScope;
       bool isNewLine(String text) {
         final words = companionScreenLineWords(text);
         return _pace.quipIsNew(
@@ -748,12 +751,6 @@ class CompanionScreenObserver {
       void presented(String text) {
         outcome = 'shown';
         _pace.shown(agent.screenElapsedMs, reading, quip: false, text: text);
-        final currentScope = agent.screenHistoryScope;
-        if (historyScope != currentScope) {
-          // The display happened, but its old words do not belong here.
-          _pace.clearQuips();
-          _quipHistoryScope = currentScope;
-        }
       }
       var attemptedQuip = false;
       if (_pace.quipDue(agent.screenElapsedMs, reading, userBusy: sample['busy'] != false) &&
@@ -842,8 +839,10 @@ class CompanionScreenObserver {
           // A failed native acknowledgement cannot erase a line already shown.
         }
       }
-      if (generation == _generation) _inFlightSample = null;
-      _sampling = false;
+      if (generation == _generation) {
+        _inFlightSample = null;
+        _sampling = false;
+      }
     }
   }
 }

@@ -7,6 +7,7 @@ import { once } from 'node:events';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createFixture, requestSystemText, textResponse } from './fixtures/companion-recall-engine.mjs';
+import { createUsage } from '../bridge/dsh-go-bridge/lib/usage.js';
 import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
 
 const integration = (name, run) => test(name, {
@@ -109,6 +110,29 @@ integration('full engine HTTP 401 is one sent request, preserves unknown usage, 
   assert.equal(finish.usage.final_usage, null); assert.equal((await f.http('POST', f.body)).status, 409);
   assert.equal(f.requests.length, 1);
 });
+
+for (const [name, before, kind, early] of [
+  ['first frame', [], 'rate_limit_error', true],
+  ['after a heartbeat', [{ type: 'ping' }], 'overloaded_error', true],
+  ['after message start with no usage', [{ type: 'message_start', message: {} }], 'rate_limit_error', false],
+  ['after an unknown frame', [{ type: 'provider_extension' }], 'overloaded_error', false],
+  ['other provider error', [], 'api_error', false],
+]) {
+  integration(`maintenance receipt distinguishes an initial provider rejection: ${name}`, async t => {
+    const frames = [...before, { type: 'error', error: { type: kind, message: 'synthetic rejection' } }];
+    const f = await fixture(t, { transport: () => new Response(frames.map(frame =>
+      `data: ${JSON.stringify(frame)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } }) });
+    const result = await f.http('POST', { ...f.body, kind: 'consolidate' });
+    const finish = result.body.at(-1);
+    assert.equal(finish.httpStatus, 200);
+    assert.equal(finish.terminal, 'provider_error');
+    assert.equal(finish.error.code, kind === 'rate_limit_error' ? 'RATE_LIMIT' : 'SERVER');
+    assert.equal(finish.usage.initial_provider_rejection, early ? kind : undefined);
+    const replay = await f.http('GET', undefined, `${path}/requests/${f.body.requestId}?instanceId=${f.body.instanceId}`);
+    assert.deepEqual(replay.body.finish.usage, finish.usage);
+    assert.equal(f.requests.length, 1);
+  });
+}
 
 for (const shape of ['delta', 'terminal', 'refusal', 'partial']) {
   integration(`OpenAI Responses screen wording across ${shape} delivery`, async t => {
@@ -340,6 +364,86 @@ integration('full engine distinguishes a completed empty SIWC Agent response fro
       assert.equal(finish.emptyResponseCompleted, proved ? true : undefined);
     });
   }
+  const counts = { input_tokens: 4800, output_tokens: 21, total_tokens: 4821,
+    input_tokens_details: { cached_tokens: 31 }, output_tokens_details: { reasoning_tokens: 11 } };
+  const reported = { inputTokens: 4769, outputTokens: 21, totalTokens: 4821, cacheReadTokens: 31, reasoningTokens: 11 };
+  const response = (type, id, usage, extra = {}) => frame('response.' + type, {
+    object: 'response', id, status: type === 'created' ? 'in_progress' : type, output: [],
+    ...(type === 'incomplete' ? { incomplete_details: { reason: 'max_output_tokens' } } : {}),
+    ...(usage ? { usage } : {}), ...extra,
+  });
+  for (const [name, wire, code, observation] of [
+    ['empty counted', response('completed', 'one', counts), 'EMPTY_RESPONSE', reported],
+    ['truncated counted', response('incomplete', 'two', counts), 'SIWC_INCOMPLETE', reported],
+    ['sparse correction', response('created', 'three', counts) + response('incomplete', 'three',
+      { output_tokens: 0, total_tokens: 4800, output_tokens_details: { reasoning_tokens: 0 } }), 'SIWC_INCOMPLETE',
+      { ...reported, outputTokens: 0, totalTokens: 4800, reasoningTokens: 0 }],
+    ['separate identity', response('created', 'old', counts) + response('incomplete', 'other', { output_tokens: 7 }),
+      'SIWC_INCOMPLETE', { outputTokens: 7 }],
+    ['explicit zero', response('completed', 'four', { output_tokens: 0 }), 'EMPTY_RESPONSE', { outputTokens: 0 }],
+    ['input only', response('incomplete', 'five', { input_tokens: 300 }), 'SIWC_INCOMPLETE', { inputTokens: 300 }],
+    ['cache only', response('incomplete', 'six', { input_tokens_details: { cached_tokens: 15 } }),
+      'SIWC_INCOMPLETE', { cacheReadTokens: 15 }],
+    ['reasoning exceeds total', response('incomplete', 'usage-a', { total_tokens: 2,
+      output_tokens_details: { reasoning_tokens: 9 } }), 'SIWC_INCOMPLETE', { reasoningTokens: 9 }],
+    ['cached input exceeds total', response('incomplete', 'usage-b', { total_tokens: 2,
+      input_tokens_details: { cached_tokens: 9 } }), 'SIWC_INCOMPLETE', { cacheReadTokens: 9 }],
+    ['component sum exceeds total', response('incomplete', 'usage-c', { total_tokens: 10, output_tokens: 7,
+      input_tokens_details: { cached_tokens: 9 } }), 'SIWC_INCOMPLETE', { cacheReadTokens: 9, outputTokens: 7 }],
+    ['unusable cache split', response('incomplete', 'usage-d', { input_tokens: 146, output_tokens: 9,
+      input_tokens_details: { cached_tokens: -3 } }), 'SIWC_INCOMPLETE', { outputTokens: 9 }],
+    ...['broken', ['invalid']].map(details => [
+      'malformed cache details replace the previous split ' + (Array.isArray(details) ? 'array' : 'string'),
+      response('created', 'split', { input_tokens: 100, input_tokens_details: { cached_tokens: 4 } })
+        + response('incomplete', 'split', { input_tokens: 120, input_tokens_details: details, output_tokens: 9 }),
+      'SIWC_INCOMPLETE', { outputTokens: 9 },
+    ]),
+    ['sparse terminal after a malformed split',
+      response('created', 'sparse', { input_tokens: 100, input_tokens_details: { cached_tokens: 4 } })
+        + response('in_progress', 'sparse', { input_tokens: 120, input_tokens_details: 'invalid' })
+        + response('incomplete', 'sparse', { output_tokens: 9 }),
+      'SIWC_INCOMPLETE', { outputTokens: 9 }],
+    ['corrected split after a malformed split',
+      response('created', 'repair', { input_tokens: 100, input_tokens_details: { cached_tokens: 4, cache_write_tokens: 8 } })
+        + response('in_progress', 'repair', { input_tokens: 120, input_tokens_details: 'invalid' })
+        + response('incomplete', 'repair', { input_tokens_details: { cached_tokens: 2 }, output_tokens: 9 }),
+      'SIWC_INCOMPLETE', { inputTokens: 118, cacheReadTokens: 2, outputTokens: 9 }],
+    ['null later split keeps reported counters',
+      response('created', 'missing', { input_tokens: 100, input_tokens_details: { cached_tokens: 4 } })
+        + response('incomplete', 'missing', { input_tokens: 120, input_tokens_details: null, output_tokens: 9 }),
+      'SIWC_INCOMPLETE', { inputTokens: 116, cacheReadTokens: 4, outputTokens: 9 }],
+    ['empty without counts', response('completed', 'seven'), 'EMPTY_RESPONSE', null],
+    ['truncated without counts', response('incomplete', 'eight'), 'SIWC_INCOMPLETE', null],
+    ['invalid counters', response('incomplete', 'nine', { input_tokens: -1, output_tokens: '5', total_tokens: 3.5 }),
+      'SIWC_INCOMPLETE', null],
+    ['failed without terminal evidence', frame('response.failed', { error: { code: 'EMPTY_RESPONSE' }, usage: counts }),
+      'EMPTY_RESPONSE', null],
+    ['early end', response('created', 'ten', counts), 'STREAM_CLOSED', reported],
+    ['early end without counts', response('created', 'unknown'), 'STREAM_CLOSED', null],
+    ['early end after zero', response('in_progress', 'zero', { output_tokens: 0 }),
+      'STREAM_CLOSED', { outputTokens: 0 }],
+    ['early end after a different response', response('created', 'old', counts) + response('created', 'new'),
+      'STREAM_CLOSED', null],
+  ]) {
+    await t.test(name, async () => {
+      reply = events(wire);
+      const before = calls.length;
+      const result = await f.http('POST', { ...agent, requestId: 'usage-' + name.replaceAll(' ', '-') });
+      const finish = result.body.at(-1);
+      assert.equal(calls.length, before + 1);
+      assert.equal(finish.complete, false);
+      assert.equal(finish.dispatched, null);
+      assert.equal(finish.error.code, code);
+      assert.equal(finish.terminal, code === 'STREAM_CLOSED' ? 'incomplete' : 'provider_error');
+      assert.equal(finish.emptyResponseCompleted, name.startsWith('empty ') || name === 'explicit zero' ? true : undefined);
+      assert.equal(finish.usage.start_usage, null);
+      assert.equal(finish.usage.final_usage, null);
+      assert.equal(result.body.some(event => event.type === 'message'), false);
+      const expected = observation === null ? [] : [observation];
+      assert.deepEqual(result.body.filter(event => event.type === 'runtime-usage').map(event => event.usage), expected);
+      assert.deepEqual(finish.usage.runtime_normalized_usage, expected);
+    });
+  }
   reply = events(empty);
   const extraction = await f.http('POST', { ...f.body, provider, model, requestId: 'non-agent' });
   assert.deepEqual(extraction.body.at(-1).error, { code: 'EMPTY_RESPONSE' });
@@ -350,6 +454,56 @@ integration('full engine distinguishes a completed empty SIWC Agent response fro
   assert.deepEqual(transcript.find(e => e.type === 'turn/end').data.reason, { kind: 'error', error });
   assert.deepEqual(transcript.find(e => e.type === 'assistant/attempt').data.stream.map(e => e.chunk),
     [{ type: 'finish', reason: { kind: 'error', failure: error } }]);
+  const { agent: ordinary } = await f.createAgent('SIWC_ORDINARY_USAGE', { options: { provider, model } });
+  const ordinaryInstance = f.promptContext.info(ordinary).instanceId;
+  const terminalFrame = (id, type, usage) => frame('response.' + type, { id, status: type, output: [],
+    ...(type === 'incomplete' ? { incomplete_details: { reason: 'max_output_tokens' } } : {}),
+    ...(usage ? { usage } : {}) });
+  const bill = { input_tokens: 4800, output_tokens: 21, total_tokens: 4821,
+    input_tokens_details: { cached_tokens: 31 }, output_tokens_details: { reasoning_tokens: 11 } };
+  const normalized = { inputTokens: 4769, outputTokens: 21, totalTokens: 4821, cacheReadTokens: 31, reasoningTokens: 11 };
+  const firstTerminal = terminalFrame('ordinary-1', 'completed', bill);
+  for (const [name, stream, code, expected] of [
+    ['empty', firstTerminal, 'EMPTY_RESPONSE', [normalized]],
+    ['truncated', terminalFrame('ordinary-2', 'incomplete', bill), 'SIWC_INCOMPLETE', [normalized]],
+    ['unreported', terminalFrame('ordinary-3', 'incomplete'), 'SIWC_INCOMPLETE', []],
+    ['explicit zero', terminalFrame('ordinary-4', 'completed', { output_tokens: 0 }), 'EMPTY_RESPONSE', [{ outputTokens: 0 }]],
+    ['duplicate terminal', firstTerminal + terminalFrame('ordinary-1', 'completed', { output_tokens: 999 }),
+      'EMPTY_RESPONSE', [normalized]],
+    ['early end', frame('response.created', { id: 'ordinary-5', status: 'in_progress', usage: bill }), 'STREAM_CLOSED', [normalized]],
+    ['early end without counts', frame('response.created', { id: 'ordinary-6', status: 'in_progress' }), 'STREAM_CLOSED', []],
+    ['early end after zero', frame('response.in_progress', { id: 'ordinary-7', status: 'in_progress', usage: { output_tokens: 0 } }),
+      'STREAM_CLOSED', [{ outputTokens: 0 }]],
+  ]) {
+    await t.test('ordinary receipt ' + name, async () => {
+      reply = events(stream);
+      const before = calls.length, sessionId = ordinary.id, requestId = 'ordinary-' + name.replaceAll(' ', '-');
+      const prepared = f.promptContext.prepare(ordinary, { v: 1, instanceId: ordinaryInstance, sessionId, requestId,
+        events: [], phoneMemory: { archiveId: 'PHONE_ARCHIVE', controlRevision: 0, historyAfterSeq: 0,
+          block: '{"type":"companion_memory","version":2,"scope":"real","items":[]}' } });
+      assert.equal(prepared.chatUsage, true);
+      ordinary.followup(f.engine.llm.createUserMessage({ source: { kind: 'user', rpcId: requestId },
+        content: [{ type: 'text', text: 'Ordinary question' }] }));
+      await ordinary.whenIdle();
+      assert.equal(calls.length, before + 1);
+      const query = new URLSearchParams({ instanceId: ordinaryInstance, sessionId, requestId });
+      const response = await f.http('GET', undefined, '/dsh-go/v1/companion/usage?' + query);
+      assert.equal(response.status, 200);
+      const snapshot = response.body, [receipt] = snapshot.receipts;
+      assert.equal(snapshot.receipts.length, 1);
+      assert.equal(snapshot.physicalRequests, null);
+      assert.equal(receipt.phase, 'finished');
+      assert.equal(receipt.errorCode, code);
+      assert.equal(receipt.complete, false);
+      assert.equal(receipt.usage.start_usage, null);
+      assert.equal(receipt.usage.final_usage, null);
+      assert.deepEqual(receipt.usage.runtime_normalized_usage, expected);
+      const transcript = ordinary.session.snapshotEvents(f.engine.session.SessionLogOffset(0));
+      const attempt = transcript.findLast(e => e.type === 'assistant/attempt');
+      assert.deepEqual(attempt.data.stream.map(event => event.chunk.type), ['finish']);
+      assert.equal(attempt.data.stream[0].chunk.reason.failure.code, code);
+    });
+  }
   reply = res => { f.agent.model.select(f.route); events(empty)(res); };
   const changed = await f.http('POST', { ...agent, requestId: 'cancelled-selection' });
   assert.equal(changed.body.at(-1).terminal, 'cancelled');
@@ -370,13 +524,13 @@ integration('full engine marks only a completed, content-free Anthropic Messages
   const end = delta('end_turn', { output_tokens: 0 });
   const unknown = frame('content_block_start', { index: 0, content_block: { type: 'future_output', value: 'other' } })
     + frame('content_block_stop', { index: 0 });
-  let wire;
+  let wire, status = 200, contentType = 'text/event-stream';
   const posts = [];
   const peer = createServer(async (req, res) => {
     const bytes = [];
     for await (const part of req) bytes.push(part);
     posts.push({ path: new URL(req.url, 'http://localhost').pathname, body: JSON.parse(Buffer.concat(bytes)) });
-    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.writeHead(status, contentType ? { 'content-type': contentType } : {});
     res.end(wire);
   });
   peer.listen(0, '127.0.0.1'); await once(peer, 'listening');
@@ -430,14 +584,62 @@ integration('full engine marks only a completed, content-free Anthropic Messages
     if (finish.emptyResponseCompleted === true) marked.push(name);
   }
   assert.deepEqual(marked, ['empty', 'nonzero usage', 'no final usage']);
+  const reject = kind => frame('error', { error: { type: kind, message: 'Synthetic provider message' } });
+  for (const [name, httpStatus, events, expected] of [
+    ['initial limit', 200, frame('error', { request_id: 'provider-id', error: { type: 'rate_limit_error', message: 'Busy' } }), 'rate_limit_error'],
+    ['nullable request identifier', 200, frame('error', { request_id: null, error: { type: 'overloaded_error', message: 'Busy' } }), 'overloaded_error'],
+    ['documented error detail', 200, frame('error', { error: { type: 'rate_limit_error', message: 'Rate limited',
+      details: { error_code: 'enforced_spend_limit_reached' } } }), 'rate_limit_error'],
+    ['detail with unrelated evidence', 200, frame('error', { error: { type: 'rate_limit_error', message: 'Busy',
+      details: { error_code: 'enforced_spend_limit_reached', usage: { input_tokens: 1 } } } })],
+    ['heartbeat then overload', 200, ': keepalive\n\n' + frame('ping') + frame('ping') + reject('overloaded_error'), 'overloaded_error'],
+    ['started', 200, start() + reject('rate_limit_error')],
+    ['unknown event', 200, frame('extension') + reject('overloaded_error')],
+    ['unknown unnamed data', 200, 'data: {}\n\n' + reject('overloaded_error')],
+    ['nonempty ping', 200, frame('ping', { text: 'part' }) + reject('rate_limit_error')],
+    ['invalid ping', 200, 'event: ping\ndata: {\n\n' + reject('overloaded_error')],
+    ['wrong ping envelope', 200, frame('content_block_delta', {}, 'ping') + reject('overloaded_error')],
+    ['wrong error envelope', 200, frame('other', { error: { type: 'overloaded_error', message: 'Busy' } }, 'error')],
+    ['error alongside output', 200, frame('error', { content: 'part', error: { type: 'overloaded_error', message: 'Busy' } })],
+    ['unrecognized nested error evidence', 200, frame('error', { error: { type: 'rate_limit_error', message: 'Busy', usage: { input_tokens: 1 } } })],
+    ['missing error message', 200, frame('error', { error: { type: 'rate_limit_error' } })],
+    ['incomplete final block', 200, reject('rate_limit_error').trimEnd()],
+    ['unterminated with single newline', 200, reject('overloaded_error').trimEnd() + '\n'],
+    ['malformed error', 200, 'event: error\ndata: {\n\n'],
+    ['message alone', 200, frame('error', { error: { type: 'api_error', message: 'overloaded_error' } })],
+    ['wrong content type', 200, reject('rate_limit_error')],
+    ['missing content type', 200, reject('overloaded_error')],
+    ['different response status', 201, reject('rate_limit_error')],
+    ['HTTP error response', 400, reject('overloaded_error')],
+  ]) await t.test('Anthropic Messages provider rejection: ' + name, async () => {
+    status = httpStatus;
+    contentType = name === 'wrong content type' ? 'application/json'
+      : name === 'missing content type' ? null : 'text/event-stream; charset=utf-8';
+    wire = events;
+    const requestId = 'maintenance-' + name.replaceAll(' ', '-');
+    const count = posts.length;
+    const result = await f.http('POST', { ...f.body, provider, model, requestId, kind: 'consolidate' });
+    assert.equal(result.status, 200);
+    const finish = result.body.at(-1);
+    assert.equal(finish.complete, false);
+    assert.notEqual(finish.dispatched, false);
+    assert.equal(finish.usage.initial_provider_rejection, expected);
+    if (expected) {
+      assert.equal(finish.terminal, 'provider_error');
+      assert.equal(finish.httpStatus, 200);
+      assert.equal(finish.usage.http_status, 200);
+    }
+    assert.equal(finish.usage.input_uncached, null);
+    assert.equal(finish.usage.output_tokens, null);
+    const replay = await f.http('GET', undefined, `${path}/requests/${requestId}?instanceId=${f.body.instanceId}`);
+    assert.equal(replay.status, 200);
+    assert.deepEqual(replay.body.finish, finish);
+    assert.equal(posts.length, count + 1);
+  });
 });
 
-integration('a single empty Gemini candidate paces the next screen observation', async t => {
-  const provider = 'google', model = 'gemini-2.5-flash';
-  const packet = (candidates, extra = {}) => ({ candidates, ...extra });
-  const candidate = (parts, finishReason = 'STOP') => ({ index: 0, content: { role: 'model', parts }, finishReason });
-  const empty = packet([candidate([])]);
-  const usage = { promptTokenCount: 9, candidatesTokenCount: 3, totalTokenCount: 12 };
+async function geminiStreamFixture(t, provider) {
+  const model = 'gemini-2.5-flash';
   let chunks;
   const posts = [];
   const upstream = createServer(async (req, res) => {
@@ -466,6 +668,25 @@ integration('a single empty Gemini candidate paces the next screen observation',
   f.agent.model.select({ provider, model });
   const { input, ...base } = f.body;
   const request = { ...base, provider, model, kind: 'agent', messages: [{ role: 'user', content: input }], tools: [] };
+  return async (name, frames) => {
+    chunks = frames;
+    const count = posts.length;
+    const requestId = name.replaceAll(' ', '-');
+    const result = await f.http('POST', { ...request, requestId });
+    assert.equal(result.status, 200, name);
+    assert.equal(posts.length, count + 1, name);
+    assert.match(posts.at(-1).path, /\/models\/gemini-2\.5-flash:streamGenerateContent$/, name);
+    assert.ok(posts.at(-1).body.contents.length, name);
+    return result.body.at(-1);
+  };
+}
+
+integration('a single empty Gemini candidate paces the next screen observation', async t => {
+  const send = await geminiStreamFixture(t, 'google');
+  const packet = (candidates, extra = {}) => ({ candidates, ...extra });
+  const candidate = (parts, finishReason = 'STOP') => ({ index: 0, content: { role: 'model', parts }, finishReason });
+  const empty = packet([candidate([])]);
+  const usage = { promptTokenCount: 9, candidatesTokenCount: 3, totalTokenCount: 12 };
   const marked = [];
   for (const [name, stream, terminal, code] of [
     ['empty', [empty], 'provider_error', 'EMPTY_RESPONSE'],
@@ -495,18 +716,114 @@ integration('a single empty Gemini candidate paces the next screen observation',
     ['empty text part', [packet([candidate([{ text: '' }])])], 'complete', undefined],
     ['normal text', [packet([candidate([{ text: 'The page turned.' }])])], 'complete', undefined],
   ]) {
-    chunks = stream;
-    const count = posts.length;
-    const result = await f.http('POST', { ...request, requestId: name.replaceAll(' ', '-') });
-    assert.equal(result.status, 200, name);
-    assert.equal(posts.length, count + 1, name);
-    assert.match(posts.at(-1).path, /\/models\/gemini-2\.5-flash:streamGenerateContent$/, name);
-    assert.ok(posts.at(-1).body.contents.length, name);
-    const finish = result.body.at(-1);
+    const finish = await send(name, stream);
     assert.equal(finish.type, 'finish', name);
     assert.equal(finish.terminal, terminal, name);
     assert.equal(finish.error?.code, code, name);
     if (finish.emptyResponseCompleted === true) marked.push(name);
   }
   assert.deepEqual(marked, ['empty', 'reported usage', 'open then stop', 'final usage only', 'zero decoding steps']);
+});
+
+for (const provider of ['google', 'google-vertex']) {
+  integration(provider + ' keeps counters from the same Gemini response', async t => {
+    const send = await geminiStreamFixture(t, provider);
+    const full = { promptTokenCount: 30, cachedContentTokenCount: 8, candidatesTokenCount: 7,
+      thoughtsTokenCount: 2, totalTokenCount: 39 };
+    const reported = { inputTokens: 22, cacheReadTokens: 8, cacheWriteTokens: 0, outputTokens: 9 };
+    const cases = [
+      ['repeated snapshot', full, full, reported, 39],
+      ['split counts', { promptTokenCount: 30, cachedContentTokenCount: 8, candidatesTokenCount: 7 },
+        { thoughtsTokenCount: 2, totalTokenCount: 39 }, reported, 39],
+      ['output first', { candidatesTokenCount: 7, thoughtsTokenCount: 2, totalTokenCount: 39 },
+        { promptTokenCount: 30, cachedContentTokenCount: 8 }, reported, 39],
+      ['revised counts', full, { candidatesTokenCount: 5, cachedContentTokenCount: 4, totalTokenCount: 37 },
+        { ...reported, inputTokens: 26, cacheReadTokens: 4, outputTokens: 7 }, 37],
+      ['revised to zero', full, { candidatesTokenCount: 0, thoughtsTokenCount: 0, totalTokenCount: 30 },
+        { ...reported, outputTokens: 0 }, 30],
+      ['later null', full, { promptTokenCount: null, cachedContentTokenCount: null, thoughtsTokenCount: null },
+        reported, 39],
+      ['only cache observed', { cachedContentTokenCount: 8 }, {}, { cacheReadTokens: 8 }, 0],
+      ['response identity changed', full, { candidatesTokenCount: 1 }, { outputTokens: 1 }, 0, 'two'],
+      ['first observed zero', {}, { candidatesTokenCount: 0 }, { outputTokens: 0 }, 0],
+      ['absent', undefined, {}, {}, 0],
+    ];
+    for (const [name, early, late, expected, total, lastId = 'one'] of cases) await t.test(name, async () => {
+      const finish = await send(name, [
+        { responseId: 'one', candidates: [{ index: 0, content: { role: 'model', parts: [{ text: 'A bird.' }] } }],
+          usageMetadata: early },
+        { responseId: lastId, candidates: [{ index: 0, finishReason: 'STOP' }], usageMetadata: late },
+      ]);
+      assert.equal(finish.terminal, 'complete');
+      const [usage] = finish.usage.runtime_normalized_usage;
+      assert.deepEqual(usage.reported, expected);
+      assert.deepEqual([usage.inputTokens, usage.cacheReadTokens ?? 0, usage.outputTokens, usage.totalTokens],
+        [expected.inputTokens ?? 0, expected.cacheReadTokens ?? 0, expected.outputTokens ?? 0, total]);
+      assert.equal(finish.usage.output_tokens, null);
+    });
+  });
+}
+
+async function piAiScreenFixture(t, api) {
+  let wire;
+  const provider = 'compatible-screen', model = 'chosen-piai-model';
+  const f = await fixture(t, {
+    transport: () => new Response(wire, { headers: { 'content-type': 'text/event-stream' } }),
+    async configureLlm({ ctx, engine, providerOptions }) {
+      const plugin = await engine.load('dsh-llm-pi-ai');
+      ctx.provide('credentials', { resolve: async () => ({ value: 'local-test-credential' }) });
+      plugin.apply(ctx, plugin.Config({ providers: { [provider]: { api, baseURL: providerOptions.baseURL,
+        apiKeyEnv: 'FIXTURE_SCREEN', models: [{ id: model, input: ['text', 'image'], contextWindow: 8192, maxTokens: 256 }] } } }));
+    },
+  });
+  const image = { mediaType: 'image/jpeg', width: 1, height: 1, data: '/9j/wAALCAABAAEBAREA/9k=' };
+  return async (name, rows) => {
+    wire = rows.map(row => (api === 'anthropic-messages' ? 'event: ' + row.type + '\n' : '')
+      + `data: ${JSON.stringify(row)}\n\n`).join('') + (api === 'openai-completions' ? 'data: [DONE]\n\n' : '');
+    const before = f.requests.length;
+    const result = await f.http('POST', { v: 1, instanceId: f.body.instanceId, requestId: name.replaceAll(' ', '-'),
+      kind: 'screen', provider, model, system: 'Describe the picture.', input: 'What changed?', image, maxTokens: 128 }, path + '/screen');
+    assert.equal(f.requests.length, before + 1);
+    assert.equal(result.status, 200);
+    return result.body;
+  };
+}
+
+integration('Anthropic screen replies retain previously observed input across nullable message deltas', async t => {
+  const send = await piAiScreenFixture(t, 'anthropic-messages');
+  const start = { input_tokens: 11, cache_read_input_tokens: 7, cache_creation_input_tokens: 3, output_tokens: 1 };
+  const nullable = { input_tokens: null, cache_read_input_tokens: null, cache_creation_input_tokens: null };
+  for (const [name, early, late, input, read, write, billed] of [
+    ['omitted counters', start, {}, 11, 7, 3, 21],
+    ['nullable counters', start, nullable, 11, 7, 3, 21],
+    ['only cache reads revised', start, { ...nullable, cache_read_input_tokens: 9 }, 11, 9, 3, 23],
+    ['cache writes revised to zero', start, { cache_creation_input_tokens: 0 }, 11, 7, 0, 18],
+    ['explicit zeros', start, { input_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }, 0, 0, 0, 0],
+    ['no previous cache counts', { input_tokens: 11, output_tokens: 1 }, nullable, 11, undefined, undefined, 11],
+    ['nullable starting cache counts', { ...start, cache_read_input_tokens: null, cache_creation_input_tokens: null },
+      nullable, 11, undefined, undefined, 11],
+    ['invalid starting input', { ...start, input_tokens: null }, nullable, -1, 7, 3, 0],
+    ['invalid cache count', start, { ...nullable, cache_read_input_tokens: -2 }, 11, -1, 3, 0],
+  ]) await t.test(name, async () => {
+    const frames = await send(name, [
+      { type: 'message_start', message: { type: 'message', id: 'msg_bird', role: 'assistant', model: 'chosen-piai-model',
+        content: [], stop_reason: null, stop_sequence: null, usage: early } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'A bird.' } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { ...late, output_tokens: 5 } },
+      { type: 'message_stop' },
+    ]);
+    assert.equal(frames.filter(frame => frame.type === 'text').map(frame => frame.text).join(''), 'A bird.');
+    const finish = frames.at(-1);
+    assert.equal(finish.terminal, 'complete');
+    const [usage] = finish.usage.runtime_normalized_usage;
+    const ledger = createUsage(() => Date.parse('2026-12-07T12:00:00Z'));
+    ledger.pull(true);
+    ledger.observe({ type: 'assistant/message', data: { usage } });
+    const day = ledger.pull(true).days['2026-12-07'];
+    assert.deepEqual([day.values[0], day.values[1]], [billed, 5]);
+    assert.deepEqual([usage.reported.inputTokens, usage.reported.cacheReadTokens,
+      usage.reported.cacheWriteTokens, usage.reported.outputTokens], [input, read, write, 5]);
+  });
 });
