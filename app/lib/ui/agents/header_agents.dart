@@ -87,7 +87,9 @@ class HeaderTrailingSlot extends ConsumerWidget {
     final current = ref.watch(_currentAgentsProvider);
     final agents = current?.$2;
     final key = agents == null ? null : HeaderAgentsKey(sessionId: current!.$1, agents: agents);
-    final showsKey = agents != null && (agents.hasTeam || agents.children > 0);
+    // The 智能体团队 capsule is hidden in this fork (the detail page's
+    // 子代理 tab and TeamPage itself stay untouched).
+    final showsKey = false && agents != null && (agents.hasTeam || agents.children > 0);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
