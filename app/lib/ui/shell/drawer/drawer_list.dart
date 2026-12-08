@@ -169,12 +169,18 @@ class DrawerConversationList extends ConsumerWidget {
     final indices = {for (var i = 0; i < rows.length; i++) rows[i].key: i};
     return FluidFadeIn(
       key: ValueKey(filter),
-      child: ListView.builder(
-        physics: AppMotion.scrollPhysics(context),
-        padding: padding,
-        itemCount: rows.length,
-        itemBuilder: (context, index) => rows[index].builder(context),
-        findChildIndexCallback: (key) => indices[key],
+      child: RefreshIndicator(
+        // The drawer's pull-to-refresh re-reads the conversation list only
+        // (session/list); keepalives, workspaces and the rest stay as they are.
+        onRefresh: () => ref.read(sessionsProvider.notifier).refresh(),
+        edgeOffset: MediaQuery.paddingOf(context).top,
+        child: ListView.builder(
+          physics: AlwaysScrollableScrollPhysics(parent: AppMotion.scrollPhysics(context)),
+          padding: padding,
+          itemCount: rows.length,
+          itemBuilder: (context, index) => rows[index].builder(context),
+          findChildIndexCallback: (key) => indices[key],
+        ),
       ),
     );
   }
