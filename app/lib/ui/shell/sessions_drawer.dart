@@ -174,11 +174,8 @@ class SessionsDrawer extends ConsumerWidget {
                           child: FittedBox(fit: BoxFit.scaleDown, child: BrandLockup(height: 19)),
                         ),
                       ),
-                      // 模式 and 网页模式, quietly: the one solid element stays 新对话.
-                      const ModeKey(),
-                      const SizedBox(width: 8),
-                      const WebModeKey(tier: GlassTier.pill),
-                      const SizedBox(width: 8),
+                      // 模式 and 网页模式 keys are hidden in this fork (the
+                      // pages themselves stay); 新对话 keeps the row.
                       // When even the lockup's room is not enough, 新对话
                       // keeps its glyph and lets its words go.
                       NewChatButton(
@@ -198,14 +195,8 @@ class SessionsDrawer extends ConsumerWidget {
         onClose: onClose,
         trailing: switcher ? null : _ViewOptionsKey(onClose: onClose, besideSearch: true),
       ),
-      // 伙伴小屋 has a fixed place here, whatever list or host is showing.
-      CompanionDrawerRow(
-        onTap: () {
-          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CompanionPage(sections: true)));
-          // Close once the page covers us, so "back" lands on the chat.
-          Future<void>.delayed(AppMotion.slow, onClose);
-        },
-      ),
+      // The drawer's 伙伴小屋 row is hidden in this fork; CompanionPage
+      // itself is untouched.
       // The workspace switcher (once the host's workspace list has
       // arrived) and the list's options, then the status filters. With no
       // switcher the options sit beside the search bar instead of alone on an
