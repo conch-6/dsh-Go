@@ -62,6 +62,71 @@ void main() {
     expect(log, const [CompanionLogEntry.you('你好呀')]);
   });
 
+  for (final fromPhone in [false, true]) {
+    test('restored screen speech without visible words leaves no log entry (phone=$fromPhone)', () {
+      final at = DateTime.utc(2026, 11, 21, 10);
+      const id = 'screen:host:00000000-0000-4000-8000-000000000003';
+      const ghost = '\u2060\u200d\u{e0100}';
+      const visible = '👩‍🚀与葛\u{e0100}';
+      final transcript = ChatTranscript();
+      if (!fromPhone) {
+        transcript.apply(SessionLogEvent.fromJson({
+          'seq': 1, 'time': at.millisecondsSinceEpoch, 'type': 'assistant/message',
+          'data': {
+            'turn': 1, 'step': 1, 'saidAtUtc': at.millisecondsSinceEpoch,
+            'message': {
+              'id': id, 'role': 'assistant', 'source': {'kind': 'model'},
+              'content': [{'type': 'text', 'text': ghost}],
+            },
+          },
+        }));
+      }
+      final entries = companionLogFromChat(transcript.items, phoneScreenLines: [
+        if (fromPhone) (id: id, at: at, text: ghost),
+        (id: 'screen::00000000-0000-4000-8000-000000000004', at: at, text: visible),
+      ]);
+      expect(entries.map((entry) => entry.text), [visible]);
+      expect(entries.single.screen, isTrue);
+    });
+  }
+
+  test('phone screen corrections show only the words left after stage directions', () {
+    final at = DateTime.utc(2026, 12, 1);
+    final log = companionLogFromChat(const [], phoneScreenLines: [
+      (id: 'screen:host:unspoken', at: at, text: '[emotion:calm]\u2060'),
+      (id: 'screen:host:spoken', at: at, text: '[emotion:calm]水鸟。'),
+    ]);
+    expect(log.map((entry) => entry.text), ['水鸟。']);
+    expect(log.single.screen, isTrue);
+  });
+
+  test('archived phone corrections retain their line breaks and indentation', () {
+    final at = DateTime.utc(2026, 12, 1);
+    const words = '    第一行\n  第二行  ';
+    final log = companionLogFromChat(const [], phoneScreenLines: [
+      (id: 'screen:host:plain', at: at, text: words),
+      (id: 'screen:host:corrected', at: at, text: '    第一行[action:nod]\n  第二行  '),
+    ]);
+    expect(log.map((entry) => entry.text), [words, words]);
+  });
+
+  test('saved stage directions cannot become fresh words when phone history is reopened', () {
+    final at = DateTime.utc(2026, 12, 1);
+    const mark = '[emo[action:nod]tion:calm]';
+    const words = '    水鸟\n  飞过。  ';
+    final log = companionLogFromChat(const [], phoneScreenLines: [
+      (id: 'screen:host:silent', at: at, text: mark),
+      (id: 'screen:host:action', at: at, text: '[action:\u0000]'),
+      (id: 'screen:host:spacing', at: at, text: 'A[action:nod]\u0000  B'),
+      (id: 'screen:host:said', at: at, text: '    水\u0000鸟$mark\n  飞过。  '),
+    ]);
+    expect(log.map((entry) => entry.text), ['A  B', words]);
+    final restored = companionLogFromChat(const [], phoneScreenLines: [
+      (id: 'screen:host:said', at: at, text: log.last.text),
+    ]);
+    expect(restored.single.text, words);
+  });
+
   test('phone-only screen history survives and canonical IDs remove only its host copy', () {
     final at = DateTime.utc(2026, 12, 1, 12);
     final log = companionLogFromChat(
@@ -700,6 +765,95 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('展开聊天记录'));
     expect(expanded, 1);
+  });
+
+  testWidgets('the full log holds her in a ball across its top: pulled down it halves, a double tap on her is her stage', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var closed = 0;
+    var shrunk = 0;
+    var left = 0;
+    (Offset, double)? portrait;
+    Widget log({bool phone = false}) => MaterialApp(
+      theme: buildDarkTheme(),
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      locale: const Locale('zh'),
+      home: Scaffold(
+        body: CompanionLog(
+          entries: const [CompanionLogEntry.you('在吗'), CompanionLogEntry.her('在呀。')],
+          name: '小鲸',
+          onClose: () => closed++,
+          onLeave: phone ? null : () => left++,
+          onShrink: phone ? null : () => shrunk++,
+          layout: CompanionLogLayout.full,
+          onPortrait: (center, radius) => portrait = (center, radius),
+        ),
+      ),
+    );
+    await tester.pumpWidget(log());
+    await tester.pumpAndSettle();
+    final (center, radius) = portrait!;
+    expect(center.dx, 195);
+    expect(radius, greaterThan(30));
+    // Her name under her, the lines below that.
+    final name = find.text('小鲸').first;
+    expect(tester.getCenter(name).dx, moreOrLessEquals(195, epsilon: 1));
+    expect(tester.getTopLeft(name).dy, greaterThan(center.dy + radius));
+    expect(tester.getTopLeft(find.text('在呀。')).dy, greaterThan(tester.getBottomLeft(name).dy));
+
+    await tester.tapAt(center);
+    await tester.pumpAndSettle();
+    expect(closed, 0, reason: 'one tap is not two');
+    await tester.tapAt(center);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tapAt(center);
+    await tester.pumpAndSettle();
+    expect(closed, 1);
+
+    await tester.dragFrom(tester.getCenter(name), const Offset(0, 90));
+    await tester.pumpAndSettle();
+    expect(shrunk, 1);
+    await tester.tap(find.bySemanticsLabel('半屏看记录'));
+    expect(shrunk, 2);
+    await tester.tap(find.bySemanticsLabel('返回'));
+    expect(left, 1);
+    expect(closed, 1);
+
+    // This phone's log, over her room: no way out of the room from it, and
+    // its key puts it away.
+    await tester.pumpWidget(log(phone: true));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('返回'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('回到小屋').last);
+    expect(closed, 2);
+  });
+
+  testWidgets('the half log shows everything the full one narrowed, and the full log narrows again', (tester) async {
+    const entries = [
+      CompanionLogEntry.you('在吗'),
+      CompanionLogEntry.her('在呀。'),
+      CompanionLogEntry.her('这家火锅看着好辣', screen: true),
+    ];
+    await tester.pumpWidget(room(entries, layout: CompanionLogLayout.full));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('她看屏说的'));
+    await tester.pumpAndSettle();
+    expect(find.text('在呀。'), findsNothing);
+
+    // The same log, pulled down: no filter in sight, none applied.
+    await tester.pumpWidget(room(entries));
+    await tester.pumpAndSettle();
+    expect(find.text('在呀。'), findsOneWidget);
+    expect(find.text('这家火锅看着好辣'), findsOneWidget);
+
+    await tester.pumpWidget(room(entries, layout: CompanionLogLayout.full));
+    await tester.pumpAndSettle();
+    expect(find.text('在呀。'), findsNothing);
+    expect(find.text('这家火锅看着好辣'), findsOneWidget);
   });
 
   testWidgets('the full log narrows to what she said about the screen, and to what is searched', (tester) async {

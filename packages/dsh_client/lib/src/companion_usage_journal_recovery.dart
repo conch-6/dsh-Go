@@ -26,42 +26,121 @@ const _noCheckpointOnClose = 1006;
 
 // unix-excl locks the database at the first read, before SQLite parses a
 // malformed header. POSIX process locks still permit another local connection.
-Database? _claimDamagedJournal(String path) {
+({Database? probe, bool otherHandle}) _claimDamagedJournal(String path) {
   Database? probe;
+  var otherHandle = false;
   try {
     probe = sqlite3.open(path, mode: OpenMode.readWrite, vfs: 'unix-excl');
     probe.config.setIntConfig(_noCheckpointOnClose, 1);
     probe.select('SELECT count(*) FROM sqlite_schema');
   } on SqliteException catch (error) {
-    if (probe != null && _damagedUsagePage(error) && _onlyJournalHandle(path)) {
-      return probe;
+    if (probe != null && _damagedUsagePage(error)) {
+      final handles = _journalHandleCount(path);
+      if (handles == 1) return (probe: probe, otherHandle: false);
+      otherHandle = handles != null && handles > 1;
     }
   }
   probe?.close();
+  return (probe: null, otherHandle: otherHandle);
+}
+
+(String, String)? _journalDescriptorIdentity(String process, Link fd) {
+  final slot = fd.path.substring(fd.path.lastIndexOf('/') + 1);
+  final info = File('$process/fdinfo/$slot').readAsLinesSync();
+  final inode = info.where((line) => line.startsWith('ino:')).firstOrNull?.substring(4).trim();
+  final mount = info.where((line) => line.startsWith('mnt_id:')).firstOrNull?.substring(7).trim();
+  if (inode == null || mount == null) {
+    return null;
+  }
+  final entry = File('$process/mountinfo').readAsLinesSync().where((line) => line.startsWith('$mount ')).firstOrNull;
+  return entry == null ? null : (entry.split(' ')[2], inode);
+}
+
+(String, String)? _openJournalIdentity(String process, List<FileSystemEntity> handles, String target) {
+  for (final fd in handles.whereType<Link>()) {
+    try {
+      if (fd.targetSync() == target) return _journalDescriptorIdentity(process, fd);
+    } on FileSystemException {
+      continue;
+    }
+  }
   return null;
 }
 
-bool _onlyJournalHandle(String path) {
+int? _journalHandleCount(String path) {
   final unixProc = Platform.isLinux || Platform.isAndroid || Platform.operatingSystem == 'ohos';
   final handles = Directory(unixProc ? '/proc/self/fd' : '/dev/fd');
   try {
     final target = File(path).resolveSymbolicLinksSync();
     var matches = 0;
-    for (final handle in handles.listSync(followLinks: false)) {
+    var incomplete = false;
+    final entries = handles.listSync(followLinks: false);
+    (String, String)? ownId;
+    for (final handle in entries) {
       try {
         final name = handle is Link ? handle.targetSync() : handle.path;
-        if (name.startsWith('/') && (name == target || FileSystemEntity.identicalSync(name, target))) {
-          if (++matches > 1) return false;
+        final bool sameFile;
+        if (unixProc && handle is Link && name.endsWith(' (deleted)')) {
+          ownId ??= _openJournalIdentity('/proc/self', entries, target);
+          sameFile = ownId != null && _journalDescriptorIdentity('/proc/self', handle) == ownId;
+        } else {
+          sameFile = name.startsWith('/') && (name == target || FileSystemEntity.identicalSync(name, target));
         }
+        if (sameFile && ++matches > 1) return matches;
       } on PathNotFoundException {
         // The enumeration itself can have already closed its directory handle.
         continue;
+      } on FileSystemException {
+        // Other entries can still prove that a second reader is present.
+        incomplete = true;
       }
     }
-    return matches == 1;
+    return incomplete ? null : matches;
+  } on FileSystemException {
+    return null;
+  }
+}
+
+// An idle SQLite connection holds no transaction lock. On Linux its open
+// descriptor still names the original inode even after an exclusive probe succeeds.
+bool _linuxPeerHoldsJournal(String path) {
+  final String target, self;
+  final List<FileSystemEntity> processes, ownHandles;
+  try {
+    target = File(path).resolveSymbolicLinksSync();
+    self = Directory('/proc/self').resolveSymbolicLinksSync();
+    processes = Directory('/proc').listSync(followLinks: false);
+    ownHandles = Directory('$self/fd').listSync(followLinks: false);
   } on FileSystemException {
     return false;
   }
+  // An unlinked hard link has no usable name. Compare the device and inode
+  // reported for the descriptors without opening the SQLite file again.
+  final ownId = _openJournalIdentity(self, ownHandles, target);
+  for (final process in processes.whereType<Directory>()) {
+    if (process.path == self || int.tryParse(process.path.substring('/proc/'.length)) == null) {
+      continue;
+    }
+    try {
+      for (final fd in Directory('${process.path}/fd').listSync(followLinks: false).whereType<Link>()) {
+        try {
+          final name = fd.targetSync();
+          if (name.endsWith(' (deleted)')) {
+            if (ownId != null && _journalDescriptorIdentity(process.path, fd) == ownId) return true;
+            continue;
+          }
+          if (name == target || (name.startsWith('/') && FileSystemEntity.identicalSync(name, target))) {
+            return true;
+          }
+        } on FileSystemException {
+          // The descriptor closed or became inaccessible after the listing.
+        }
+      }
+    } on FileSystemException {
+      // Kernel threads and processes outside this user's view may not expose fds.
+    }
+  }
+  return false;
 }
 
 typedef _JournalUsage = ({Map<String, Object?> usage, int? sentAt, bool notSent});
@@ -124,28 +203,57 @@ _JournalUsage? _journalUsage(String table, Row row) {
 /// a sibling row whose complete receipt is still retrievable.
 Iterable<Row> _readableUsageRows(Database journal, String table, {bool includeSlot = false}) sync* {
   final columns = includeSlot ? 'rowid AS receipt_slot,*' : '*';
-  try {
-    ResultSet slots;
+  final slots = <int>{};
+  bool scan(String sql) {
+    PreparedStatement? statement;
     try {
-      slots = journal.select('SELECT rowid FROM $table NOT INDEXED ORDER BY rowid');
+      statement = journal.prepare(sql);
+      final cursor = statement.selectCursor();
+      while (cursor.moveNext()) {
+        slots.add(cursor.current.values.single as int);
+      }
+      return true;
     } on SqliteException catch (error) {
       if (!_damagedUsagePage(error)) rethrow;
-      // The primary-key index carries the same rowids in an independent tree.
-      final key = journal.select("SELECT name FROM pragma_index_list(?) WHERE origin='pk'", [table]).firstOrNull;
-      if (key == null) return;
-      final name = (key['name'] as String).replaceAll('"', '""');
-      slots = journal.select('SELECT rowid FROM $table INDEXED BY "$name" ORDER BY rowid');
+      return false;
+    } finally {
+      statement?.close();
     }
-    for (final slot in slots) {
-      try {
-        final rows = journal.select('SELECT $columns FROM $table NOT INDEXED WHERE rowid=?', [slot.values.single]);
-        if (rows.isNotEmpty) yield rows.single;
-      } on SqliteException catch (error) {
-        if (!_damagedUsagePage(error)) rethrow;
+  }
+
+  final tableSlots = 'SELECT rowid FROM $table NOT INDEXED ORDER BY rowid';
+  if (!scan(tableSlots)) {
+    // A leaf can stop a walk before its readable suffix. The key index has
+    // a different physical order; sorting it by rowid in SQL would buffer
+    // all keys and lose even its readable prefix on a later error.
+    scan('$tableSlots DESC');
+    try {
+      final keys = journal.select("SELECT name FROM pragma_index_list(?) WHERE origin IN ('pk','u')", [table]);
+      String quote(String name) => '"${name.replaceAll('"', '""')}"';
+      for (final key in keys) {
+        final name = key['name'] as String;
+        final indexed = 'SELECT rowid FROM $table INDEXED BY ${quote(name)}';
+        if (scan(indexed)) break;
+        final columns = journal.select('SELECT name FROM pragma_index_info(?) ORDER BY seqno', [name]);
+        if (columns.isNotEmpty && columns.every((row) => row['name'] is String)) {
+          final reversed = columns.map((row) => '${quote(row['name'] as String)} DESC').join(',');
+          scan('$indexed ORDER BY $reversed');
+        }
       }
+    } on SqliteException catch (error) {
+      if (!_damagedUsagePage(error)) rethrow;
     }
-  } on SqliteException catch (error) {
-    if (!_damagedUsagePage(error)) rethrow;
+  }
+
+  // Replay proven slots in journal order, regardless of which walk found them.
+  // Never probe the integer distances between unrelated rowids.
+  for (final slot in slots.toList()..sort()) {
+    try {
+      final rows = journal.select('SELECT $columns FROM $table NOT INDEXED WHERE rowid=?', [slot]);
+      if (rows.isNotEmpty) yield rows.single;
+    } on SqliteException catch (error) {
+      if (!_damagedUsagePage(error)) rethrow;
+    }
   }
 }
 

@@ -2355,17 +2355,24 @@ void main() {
         snapshot: hostSnapshot(first, [hostReceipt(id: 'older')]), delivery: first), isTrue);
       final journal = File('${store.databasePath}.host-usage.sqlite');
       final db = sqlite3.open(journal.path);
-      final indexes = db.select("SELECT rootpage FROM sqlite_schema WHERE type='index'").toList();
+      const index = 'sqlite_autoindex_observed_host_usage_1';
+      final indexPage = db.select("SELECT rootpage FROM sqlite_schema WHERE name=?", [index]).single['rootpage'] as int;
       final size = db.select('PRAGMA page_size').single.values.single as int;
       db.close();
-      for (final index in indexes) {
-        final handle = journal.openSync(mode: FileMode.writeOnlyAppend);
-        try {
-          handle.setPositionSync(((index['rootpage'] as int) - 1) * size);
-          handle.writeByteSync(0xa5);
-        } finally {
-          handle.closeSync();
-        }
+      final handle = journal.openSync(mode: FileMode.writeOnlyAppend);
+      try {
+        handle.setPositionSync((indexPage - 1) * size);
+        handle.writeByteSync(0xa5);
+      } finally {
+        handle.closeSync();
+      }
+      final probe = sqlite3.open(journal.path, mode: OpenMode.readOnly);
+      try {
+        expect(() => probe.select('SELECT checksum FROM observed_host_usage INDEXED BY $index'),
+            throwsA(isA<SqliteException>().having((error) => error.resultCode, 'checksum index', SqlError.SQLITE_CORRUPT)));
+        expect(probe.select('SELECT delivery_id FROM observed_host_usage NOT INDEXED').single['delivery_id'], first['id']);
+      } finally {
+        probe.close();
       }
       store.retryDeferredHostChatUsage();
       expect(store.deferHostChatUsage(archiveId: store.archiveId, deliveryId: second['id']! as String,
@@ -2606,6 +2613,96 @@ void main() {
       expect(store.requests().map((r) => r['receipt_id']), ['later']);
     });
 
+    test('partial table and key scans preserve sparse Host observations on separate leaves', () {
+      final first = delivery(), middle = delivery(request: 'rpc-middle'), last = delivery(request: 'rpc-last');
+      final path = '${store.databasePath}.host-usage.sqlite';
+      const table = 'observed_host_usage', key = 'sqlite_autoindex_observed_host_usage_1';
+      void observe(MemoryRow row, String id, String request) {
+        expect(store.deferHostChatUsage(archiveId: store.archiveId, deliveryId: row['id']! as String,
+          snapshot: hostSnapshot(row, [hostReceipt(id: id, requestIds: [request])]), delivery: row), isTrue);
+      }
+      void fill(int start, int end) {
+        final db = sqlite3.open(path);
+        try {
+          db.execute('BEGIN');
+          for (var i = start; i <= end; i++) {
+            db.execute('INSERT INTO $table(rowid,checksum,archive_id,delivery_id,snapshot,observed_at_ms) VALUES(?,?,?,?,?,?)',
+                [i * 1000000000000, 'z${'x' * 100}-$i', 'expired', 'old-$i', 'x' * 900, now]);
+          }
+          db.execute('COMMIT');
+        } finally {
+          db.close();
+        }
+      }
+
+      observe(first, 'first-sound', 'rpc-1');
+      fill(1, 60);
+      observe(middle, 'middle-sound', 'rpc-middle');
+      fill(61, 120);
+      observe(last, 'last-sound', 'rpc-last');
+
+      final db = sqlite3.open(path);
+      late int size;
+      late List<int> brokenPages, validSlots;
+      try {
+        size = db.select('PRAGMA page_size').single.values.single as int;
+        List<int> leaves(String name) => db.select(
+          "SELECT pageno FROM dbstat WHERE name=? AND pagetype='leaf' ORDER BY path", [name],
+        ).map((r) => r['pageno'] as int).toList();
+        final data = leaves(table), keys = leaves(key);
+        expect(data.length, greaterThan(8));
+        expect(keys.length, greaterThan(2));
+        brokenPages = [data[data.length ~/ 4], data[3 * data.length ~/ 4], keys[keys.length ~/ 2]];
+        validSlots = db.select('SELECT rowid FROM $table WHERE archive_id=? ORDER BY rowid', [store.archiveId])
+            .map((row) => row['rowid'] as int).toList();
+        expect(validSlots, hasLength(3));
+      } finally {
+        db.close();
+      }
+      final file = File(path).openSync(mode: FileMode.writeOnlyAppend);
+      try {
+        for (final page in brokenPages) {
+          file.setPositionSync((page - 1) * size);
+          file.writeByteSync(0xa5);
+        }
+      } finally {
+        file.closeSync();
+      }
+      final probe = sqlite3.open(path, mode: OpenMode.readOnly);
+      try {
+        // The two physical orders expose different surviving fragments.
+        List<int> partial(String sql) {
+          final statement = probe.prepare(sql);
+          final slots = <int>[];
+          try {
+            final cursor = statement.selectCursor();
+            expect(() {
+              while (cursor.moveNext()) {
+                slots.add(cursor.current['rowid'] as int);
+              }
+            }, throwsA(isA<SqliteException>().having((e) => e.resultCode, 'damaged page', SqlError.SQLITE_CORRUPT)));
+          } finally {
+            statement.close();
+          }
+          return slots;
+        }
+        final forward = partial('SELECT rowid FROM $table NOT INDEXED ORDER BY rowid');
+        final backward = partial('SELECT rowid FROM $table NOT INDEXED ORDER BY rowid DESC');
+        expect(forward.where(validSlots.contains), [validSlots.first]);
+        expect(backward.where(validSlots.contains), [validSlots.last]);
+        expect(partial('SELECT rowid FROM $table INDEXED BY "$key" ORDER BY checksum'), contains(validSlots[1]));
+        for (final slot in validSlots) {
+          expect(probe.select('SELECT snapshot FROM $table WHERE rowid=?', [slot]), hasLength(1));
+        }
+      } finally {
+        probe.close();
+      }
+      for (var retry = 0; retry < 2; retry++) {
+        store.retryDeferredHostChatUsage();
+        expect(store.requests().map((row) => row['receipt_id']), unorderedEquals(['first-sound', 'middle-sound', 'last-sound']));
+      }
+    });
+
     test('a readable Host observation survives a broken overflow page in another observation', () {
       final broken = delivery(), healthy = delivery(request: 'rpc-2');
       final large = hostSnapshot(broken, [
@@ -2724,6 +2821,93 @@ void main() {
         probe.close();
       }
     }
+
+    for (final obstacle in ['DELETE', 'WAL', 'recovery guard']) {
+      test('a readable Host receipt stays unique while recovery waits for $obstacle', () async {
+        final first = delivery(), second = delivery(request: 'rpc-2');
+        expect(store.deferHostChatUsage(archiveId: store.archiveId, deliveryId: first['id']! as String,
+            snapshot: hostSnapshot(first, [hostReceipt(id: 'legacy-one')]), observedAtMs: now), isTrue);
+        final host = File('${store.databasePath}.host-usage.sqlite');
+        final legacy = File('${store.databasePath}.screen-usage.sqlite');
+        host.renameSync(legacy.path);
+        expect(store.deferHostChatUsage(archiveId: store.archiveId, deliveryId: second['id']! as String,
+            snapshot: hostSnapshot(second, [hostReceipt(id: 'new-two', requestIds: ['rpc-2'])]), observedAtMs: now), isTrue);
+        final db = sqlite3.open(legacy.path);
+        final mode = obstacle == 'WAL' ? 'wal' : 'delete';
+        try {
+          db.execute('CREATE TABLE IF NOT EXISTS host_chat_snapshots(archive_id TEXT)');
+          expect(db.select('PRAGMA journal_mode=$mode').single.values.single, mode);
+        } finally {
+          db.close();
+        }
+        final peer = await Process.start(Platform.resolvedExecutable,
+            ['run', 'test/support/idle_journal_reader.dart', legacy.path]);
+        final diagnostics = peer.stderr.transform(utf8.decoder).join();
+        Database? guard;
+        try {
+          expect(await peer.stdout.transform(utf8.decoder).transform(const LineSplitter()).first
+              .timeout(const Duration(seconds: 20)), 'ready');
+          damageTable(legacy, 'host_chat_snapshots');
+          if (obstacle == 'recovery guard') {
+            guard = sqlite3.open('${legacy.path}.recovery-lock')..execute('BEGIN IMMEDIATE');
+          }
+          reopen();
+          for (var attempt = 0; attempt < 2; attempt++) {
+            expect(store.requests().map((row) => row['receipt_id']), ['legacy-one']);
+            expect(store.hasPendingHostChatUsage, isTrue);
+            store.retryDeferredHostChatUsage();
+          }
+        } finally {
+          guard?.close();
+          await peer.stdin.close();
+          final status = await peer.exitCode.timeout(const Duration(seconds: 10), onTimeout: () {
+            peer.kill(ProcessSignal.sigkill);
+            return peer.exitCode;
+          });
+          expect(status, 0, reason: await diagnostics);
+        }
+        expect(store.retryDeferredHostChatUsage(), isTrue);
+        expect(store.hasPendingHostChatUsage, isFalse);
+        expect(store.retryDeferredHostChatUsage(), isFalse);
+        reopen();
+        expect(store.requests().map((row) => row['receipt_id']), unorderedEquals(['legacy-one', 'new-two']));
+      }, skip: Platform.isLinux ? false : 'Observes a real Linux reader handle');
+    }
+
+    test('an idle reader postpones isolation but keeps the later Host journal pending', () async {
+      final row = delivery(), snapshot = hostSnapshot(row, [hostReceipt(id: 'waiting-for-peer')]);
+      expect(store.deferHostChatUsage(archiveId: store.archiveId, deliveryId: row['id']! as String,
+          snapshot: snapshot, observedAtMs: now), isTrue);
+      final legacy = File('${store.databasePath}.screen-usage.sqlite');
+      final side = sqlite3.open(legacy.path);
+      side.execute('CREATE TABLE observed_host_usage(checksum TEXT, archive_id TEXT, delivery_id TEXT, snapshot TEXT, observed_at_ms INTEGER)');
+      side.close();
+      final existing = legacy.readAsBytesSync();
+      final peer = await Process.start(Platform.resolvedExecutable,
+          ['run', 'test/support/idle_journal_reader.dart', legacy.path]);
+      final diagnostics = peer.stderr.transform(utf8.decoder).join();
+      try {
+        expect(await peer.stdout.transform(utf8.decoder).transform(const LineSplitter()).first
+            .timeout(const Duration(seconds: 20)), 'ready');
+        // The peer already completed its SQLite read. Damage the header between owners.
+        existing[0] ^= 0xff;
+        legacy.writeAsBytesSync(existing, flush: true);
+        reopen();
+        expect(store.requests(), isEmpty);
+        expect(store.hasPendingHostChatUsage, isTrue, reason: 'the legacy reader can release a waiting Host receipt');
+      } finally {
+        await peer.stdin.close();
+        final status = await peer.exitCode.timeout(const Duration(seconds: 10), onTimeout: () {
+          peer.kill(ProcessSignal.sigkill);
+          return peer.exitCode;
+        });
+        expect(status, 0, reason: await diagnostics);
+      }
+      expect(store.retryDeferredHostChatUsage(), isTrue);
+      expect(store.requests().map((r) => r['receipt_id']), ['waiting-for-peer']);
+      expect(store.hasPendingHostChatUsage, isFalse);
+    }, skip: Platform.isLinux ? false : 'Uses a visible Linux reader handle');
+
 
     for (final wording in [true, false]) {
       test('a settled background receipt can retire a damaged index (wording: $wording)', () {
@@ -2888,6 +3072,30 @@ void main() {
       expect(store.retryDeferredHostChatUsage(), isFalse);
     });
 
+    for (final legacy in [false, true]) {
+      for (final target in ['saved journal', 'missing', 'cycle']) {
+        test('cold Host replay handles a link to $target (legacy: $legacy)', () {
+          final regular = File('${store.databasePath}.host-usage.sqlite');
+          final link = Link(legacy ? '${store.databasePath}.screen-usage.sqlite' : regular.path);
+          final hasObservation = legacy || target == 'saved journal';
+          if (hasObservation) {
+            final row = delivery();
+            expect(store.deferHostChatUsage(archiveId: store.archiveId, deliveryId: row['id']! as String,
+                snapshot: hostSnapshot(row, [hostReceipt()]), delivery: row), isTrue);
+          }
+          final destination = File('${directory.path}/other.sqlite');
+          if (target == 'saved journal') regular.renameSync(destination.path);
+          link.createSync(target == 'cycle' ? link.path : destination.path);
+          reopen();
+          expect(store.requests(), hasLength(hasObservation ? 1 : 0));
+          expect(store.hasPendingHostChatUsage, isFalse);
+          expect(store.retryDeferredHostChatUsage(), isFalse);
+          expect(store.hasPendingHostChatUsage, isFalse);
+          expect(link.existsSync(), isTrue);
+        }, skip: Platform.isWindows ? 'Requires POSIX symbolic links' : false);
+      }
+    }
+
     test('cold transcript recovery keeps a readable Host observation in the mixed journal', () {
       final first = delivery();
       expect(store.deferHostChatUsage(archiveId: store.archiveId, deliveryId: first['id']! as String,
@@ -2953,6 +3161,116 @@ void main() {
       });
     }
 
+    test('the same notice receipt is saved once when its damaged side table is isolated', () {
+      const model = 'deepseek-flash';
+      String reserve() {
+        final id = store.reserveRequest(category: 'notice', provider: 'deepseek', model: model,
+            inputTokens: 1, outputTokens: 1)!;
+        store.markRequestSent(id);
+        return id;
+      }
+      final earlier = reserve(), next = reserve();
+      final raw = usage(input: 12, read: 0, write: 0, output: 8);
+      expect(store.deferNoticeUsage(requestId: earlier, model: model, usage: raw), isTrue);
+      final journal = File('${store.databasePath}.screen-usage.sqlite');
+      damageTable(journal, 'notice_receipts');
+      expect(store.deferNoticeUsage(requestId: next, model: model, usage: raw), isTrue);
+      expect(store.deferNoticeUsage(requestId: next, model: model, usage: raw), isTrue);
+      final saved = sqlite3.open(journal.path, mode: OpenMode.readOnly);
+      try {
+        final entries = saved.select('SELECT request_id,model,raw_usage FROM notice_receipts');
+        expect(entries, hasLength(1));
+        expect([entries.single['request_id'], entries.single['model']], [next, model]);
+        expect(jsonDecode(entries.single['raw_usage'] as String), raw);
+      } finally {
+        saved.close();
+      }
+      store.retryDeferredScreenUsage();
+      final row = store.requests().singleWhere((row) => row['id'] == next);
+      expect([row['category'], row['terminal'], row['output_tokens']], ['notice', 'complete', 8]);
+    });
+
+    test('a retained screen receipt keeps its journal when a notice write meets damage', () {
+      const model = 'deepseek-flash';
+      final screen = store.reserveRequest(category: 'chat', provider: 'p', model: 'm',
+          inputTokens: 1, outputTokens: 1)!;
+      final notice = store.reserveRequest(category: 'notice', provider: 'deepseek', model: model,
+          inputTokens: 1, outputTokens: 1)!;
+      store.markRequestSent(screen);
+      store.markRequestSent(notice);
+      expect(store.deferScreenUsage(archiveId: store.archiveId, requestId: screen, provider: 'p', model: 'm',
+          usage: {'terminal': 'complete', 'output_tokens': 6}), isTrue);
+      final raw = usage(input: 12, read: 0, write: 0, output: 8);
+      expect(store.deferNoticeUsage(requestId: 'old-notice', model: model, usage: raw), isTrue);
+      final path = File('${store.databasePath}.screen-usage.sqlite');
+      damageTable(path, 'notice_receipts');
+      database.execute('PRAGMA query_only=ON');
+      try {
+        expect(store.deferNoticeUsage(requestId: notice, model: model, usage: raw), isFalse);
+        expect(directory.listSync().where((entry) => entry.path.contains('.unreadable-')), isEmpty);
+        final readable = sqlite3.open(path.path, mode: OpenMode.readOnly);
+        try {
+          final only = readable.select('SELECT request_id,raw_usage FROM receipts').single;
+          expect(only['request_id'], screen);
+          expect(jsonDecode(only['raw_usage'] as String)['output_tokens'], 6);
+        } finally {
+          readable.close();
+        }
+      } finally {
+        database.execute('PRAGMA query_only=OFF');
+      }
+      store.retryDeferredScreenUsage();
+      final rows = {for (final row in store.requests()) row['id']: row};
+      expect([rows[screen]!['terminal'], rows[screen]!['output_tokens']], ['complete', 6]);
+      expect(rows[notice]!['raw_usage'], isNull);
+    });
+
+    for (final kind in ['valid', 'bad checksum', 'missing terminal', 'invalid usage semantics', 'valid after invalid']) {
+      test('a mixed journal retains only recoverable notice usage: $kind', () {
+        const model = 'deepseek-flash';
+        final id = store.reserveRequest(category: 'notice', provider: 'deepseek', model: model,
+            inputTokens: 1, outputTokens: 1)!;
+        store.markRequestSent(id);
+        final raw = usage(input: 12, read: 0, write: 0, output: 8);
+        if (kind == 'missing terminal' || kind == 'valid after invalid') raw.remove('terminal');
+        if (kind == 'invalid usage semantics') raw['usage_semantics'] = false;
+        expect(store.deferNoticeUsage(requestId: id, model: model, usage: raw), isTrue);
+        String? sibling;
+        if (kind == 'valid after invalid') {
+          sibling = store.reserveRequest(category: 'notice', provider: 'deepseek', model: model,
+              inputTokens: 1, outputTokens: 1)!;
+          store.markRequestSent(sibling);
+          expect(store.deferNoticeUsage(requestId: sibling, model: model,
+              usage: usage(input: 3, read: 0, write: 0, output: 2)), isTrue);
+        }
+        final mixed = File('${store.databasePath}.screen-usage.sqlite');
+        final db = sqlite3.open(mixed.path);
+        db.execute('CREATE TABLE host_chat_snapshots(archive_id TEXT)');
+        if (kind == 'bad checksum') {
+          db.execute("UPDATE notice_receipts SET checksum='incomplete' WHERE request_id=?", [id]);
+        }
+        db.close();
+        damageTable(mixed, 'host_chat_snapshots');
+        store.retryDeferredHostChatUsage();
+        expect(mixed.existsSync(), kind == 'valid' || sibling != null);
+        final cold = CompanionMemoryStore(sqlite3.open(store.databasePath), nowMilliseconds: () => now);
+        try {
+          final row = cold.requests().singleWhere((row) => row['id'] == id);
+          if (kind == 'valid') {
+            expect([row['category'], row['terminal'], row['output_tokens']], ['notice', 'complete', 8]);
+          } else {
+            expect(row['raw_usage'], isNull);
+          }
+          if (sibling != null) {
+            final other = cold.requests().singleWhere((row) => row['id'] == sibling);
+            expect([other['category'], other['terminal'], other['output_tokens']], ['notice', 'complete', 2]);
+          }
+        } finally {
+          cold.close();
+        }
+      });
+    }
+
     for (final table in ['receipts', 'confirmed_receipts', 'unsent_receipts']) {
       test('Host recovery keeps the last readable $table row in a mixed journal', () {
         final id = store.reserveRequest(category: 'chat', provider: 'p', model: 'm', inputTokens: 1, outputTokens: 1)!;
@@ -2986,6 +3304,11 @@ void main() {
 
     for (final route in ['wording', 'maintenance', 'unsent maintenance']) {
       test('Host recovery leaves the pending $route receipt for its ordinary cold replay', () {
+        final host = delivery();
+        expect(store.deferHostChatUsage(archiveId: store.archiveId, deliveryId: host['id']! as String,
+          snapshot: hostSnapshot(host, [hostReceipt(id: 'before-reopen')]), delivery: host), isTrue);
+        final mixed = File('${store.databasePath}.screen-usage.sqlite');
+        File('${store.databasePath}.host-usage.sqlite').renameSync(mixed.path);
         final unsent = route == 'unsent maintenance';
         final raw = {'terminal': unsent ? 'preflight_error' : 'complete', 'output_tokens': unsent ? 0 : 8};
         late String id;
@@ -3011,13 +3334,24 @@ void main() {
           store.deferAgentMaintenanceUsage(archiveId: store.archiveId, requestId: id, turnId: turn,
             provider: 'p', model: 'm', usage: raw, notSent: unsent);
         }
-        final mixed = File('${store.databasePath}.screen-usage.sqlite');
         final db = sqlite3.open(mixed.path);
         db.execute('CREATE TABLE host_chat_snapshots(archive_id TEXT)');
         db.close();
         damageTable(mixed, 'host_chat_snapshots');
+        expect(store.requests().where((row) => row['receipt_id'] == 'before-reopen'), isEmpty);
         store.retryDeferredHostChatUsage();
+        expect(store.requests().where((row) => row['receipt_id'] == 'before-reopen'), hasLength(1));
+        expect(store.requests().singleWhere((row) => row['id'] == id)['raw_usage'], isNull);
+        final saved = sqlite3.open(mixed.path, mode: OpenMode.readOnly);
+        try {
+          final table = route == 'wording' ? 'wording_receipts' : unsent ? 'maintenance_unsent_receipts' : 'maintenance_receipts';
+          final pending = saved.select('SELECT raw_usage FROM $table WHERE request_id=?', [id]).single;
+          expect(jsonDecode(pending['raw_usage'] as String), raw);
+        } finally {
+          saved.close();
+        }
         reopen();
+        expect(store.requests().where((row) => row['receipt_id'] == 'before-reopen'), hasLength(1));
         final row = store.requests().singleWhere((row) => row['id'] == id);
         expect(row['raw_usage'], raw);
         expect(row['state'], unsent ? 'released' : 'finished');
@@ -3049,6 +3383,44 @@ void main() {
       expect(store.retryDeferredHostChatUsage(), isTrue);
       expect(store.requests().map((row) => row['receipt_id']), unorderedEquals(['older', 'newer']));
     }, skip: Platform.isWindows ? 'Uses POSIX filesystem permissions' : false);
+
+    test('a read-only archive directory still saves Host usage to an open journal', () async {
+      final row = delivery(), observed = now;
+      final snapshot = hostSnapshot(row, [hostReceipt()]);
+      final path = '${store.databasePath}.host-usage.sqlite';
+      final journal = sqlite3.open(path);
+      final mode = FileStat.statSync(directory.path).mode & 511;
+      try {
+        // Pin a writable WAL while the primary can no longer create its rollback journal.
+        journal.select('PRAGMA journal_mode=WAL');
+        journal.execute('CREATE TABLE probe(value INTEGER)');
+        expect((await Process.run('chmod', ['0555', directory.path])).exitCode, 0);
+        try {
+          store.importHostChatUsage(deliveryId: row['id']! as String, snapshot: snapshot, observedAtMs: observed);
+          markTestSkipped('The account bypasses the directory write restriction');
+          return;
+        } on SqliteException catch (error) {
+          expect(error.resultCode, SqlError.SQLITE_READONLY);
+        }
+        final peer = sqlite3.open(path);
+        try {
+          peer.execute('INSERT INTO probe VALUES(1)');
+        } finally {
+          peer.close();
+        }
+        expect(store.retainObservedHostChatUsage(row, snapshot, observed), isFalse);
+        final saved = journal.select('SELECT delivery_id,observed_at_ms FROM observed_host_usage').single;
+        expect([saved['delivery_id'], saved['observed_at_ms']], [row['id'], observed]);
+      } finally {
+        await Process.run('chmod', [mode.toRadixString(8), directory.path]);
+        journal.close();
+      }
+      now += 60000;
+      reopen();
+      final saved = store.requests().single;
+      expect([saved['delivery_ids'], saved['observed_at_ms']], [[row['id']], observed]);
+      expect(store.pendingHostChatDeliveries('host-a'), isEmpty);
+    }, skip: Platform.isWindows ? 'Uses POSIX directory permissions' : false);
 
     test('a full fallback journal retains the observed Host snapshot for retry', () {
       final seed = delivery(request: 'empty'), incoming = delivery();

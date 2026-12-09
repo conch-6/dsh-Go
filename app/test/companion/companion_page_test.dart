@@ -2169,7 +2169,7 @@ void main() {
       await _drained(tester, memory);
     });
 
-    testWidgets('她的设定: a new name, what she calls you and her own persona reach her', (tester) async {
+    Future<void> renameInRoom(WidgetTester tester, String name) async {
       tester.view.physicalSize = const Size(1080, 3200);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
@@ -2206,7 +2206,7 @@ void main() {
       Finder field(String? hint) => find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == hint);
       // The persona starts as the default, to edit from.
       expect(find.textContaining('你是鲸鱼娘，一只住在这台手机小屋里'), findsOneWidget);
-      await tester.enterText(field('鲸鱼娘'), '小蓝');
+      await tester.enterText(field('鲸鱼娘'), name);
       await tester.enterText(field('比如 小周'), '阿周');
       await tester.enterText(
         find.byWidgetPredicate((w) => w is TextField && w.maxLines == 24),
@@ -2216,9 +2216,9 @@ void main() {
       Navigator.of(tester.element(find.text('她怎么叫你'))).pop();
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.text('「小蓝」……好，以后我就叫这个名字啦。'), findsOneWidget);
+      expect(find.text('「$name」……好，以后我就叫这个名字啦。'), findsOneWidget);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('companion_name'), '小蓝');
+      expect(prefs.getString('companion_name'), name);
 
       await tester.pump(const Duration(seconds: 10));
       await tester.enterText(find.byType(TextField), '在吗');
@@ -2232,8 +2232,21 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       final system = chat().single['system']! as String;
-      expect(system, startsWith('你的名字是「小蓝」。\n你是一只爱撒娇的猫娘'));
+      expect(system, startsWith('你的名字是「$name」。\n你是一只爱撒娇的猫娘'));
       expect(system, contains('称呼对方为「阿周」。'));
+      final messages = (chat().single['messages']! as List<Object?>).cast<Map<String, Object?>>();
+      final parts = (messages.last['content']! as List<Object?>).cast<Map<String, Object?>>();
+      const open = '<companion_context>';
+      const close = '</companion_context>';
+      final contextText = parts.map((part) => part['text']).whereType<String>().singleWhere(
+        (text) => text.startsWith(open) && text.endsWith(close),
+      );
+      final payload = contextText.substring(open.length, contextText.length - close.length);
+      final context = jsonDecode(payload) as Map<String, Object?>;
+      final events = (context['events']! as List<Object?>).cast<Map<String, Object?>>();
+      final renamed = events.singleWhere((event) => event['kind'] == 'renamed');
+      final detail = renamed['detail'] as String?;
+      expect((detail ?? '').runes.length, lessThanOrEqualTo(160));
       // The marks her stage reads stay, whatever the persona says; the rest is theirs.
       expect(system, contains('[表情:开心]'));
       expect(system, contains(companionPersonaRules));
@@ -2241,7 +2254,18 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 20));
-    });
+    }
+
+    testWidgets(
+      '她的设定: a new name, what she calls you and her own persona reach her',
+      (tester) => renameInRoom(tester, '小蓝'),
+    );
+
+    for (final length in [148, 149]) {
+      testWidgets('the room keeps a rename with a $length-scalar name', (tester) async {
+        await renameInRoom(tester, List.filled(length, '🐋').join());
+      });
+    }
 
     testWidgets('another conversation finishing: the pill opens it; she says nothing on her own', (tester) async {
       SharedPreferences.setMockInitialValues({'companion_touch_hint_done': true, 'companion_home_hint_done': true});
@@ -2948,8 +2972,13 @@ void main() {
         List<Override> extra = const [],
         HostConnection? connection,
         Override? connectionOverride,
+        Map<String, Object> prefs = const {},
       }) async {
-        SharedPreferences.setMockInitialValues({'companion_touch_hint_done': true, 'companion_home_hint_done': true});
+        SharedPreferences.setMockInitialValues({
+          'companion_touch_hint_done': true,
+          'companion_home_hint_done': true,
+          ...prefs,
+        });
         final commands = <(String, Map<String, Object?>)>[];
         CompanionStageEvents? stageEvents;
         await tester.pumpWidget(
@@ -2995,6 +3024,66 @@ void main() {
         final container = ProviderScope.containerOf(tester.element(find.byType(CompanionPage)));
         return settleMixed(tester, container.read(companionMemoryOwnerProvider(root.absolute.path).future));
       }
+
+      const erasePrefix = '我给码头相册新添的封面上原画着一面';
+      for (final (name, source, preview) in [
+        ('split flag', '$erasePrefix🇨🇳', '$erasePrefix…'),
+        ('split accent', '${erasePrefix}e\u0301。', '$erasePrefix…'),
+        ('exact fit', '我给码头相册新添的封面上画着一面🇨🇳', '我给码头相册新添的封面上画着一面🇨🇳'),
+      ]) {
+        testWidgets('the raw erase preview keeps whole characters: $name', (tester) async {
+          _resumeApp(tester);
+          const removal = '忘掉码头相册，连原话也删掉。';
+          late CompanionMemoryOwner memory;
+          final model = _AgentModel.script((said) {
+            if (said == source) {
+              return [('remember', <String, Object?>{'text': source, 'keywords': ['码头相册']})];
+            }
+            final card = memory.store.cards().singleWhere((row) => row['text'] == source);
+            return [('forget', <String, Object?>{'card': card['id'], 'deleteChat': true})];
+          });
+          await openLight(tester, apiKey: 'test-room-key', client: model.client);
+          memory = await memoryOf(tester);
+          await say(tester, source);
+          await _until2(tester, () => memory.store.cards().any((row) => row['text'] == source));
+          await say(tester, removal);
+          final question = find.textContaining('这句原话也一起删掉吗');
+          await _until2(tester, () => question.evaluate().isNotEmpty);
+          expect(tester.widget<Text>(question).data, contains('「$preview」'));
+          expect(memory.store.messages().where((row) => row['text'] == source), hasLength(1));
+          await tester.pumpWidget(const SizedBox());
+          await tester.pump(const Duration(seconds: 16));
+        });
+      }
+
+      testWidgets('erasing original words is asked and answered over the full log, the room left in it', (tester) async {
+        _resumeApp(tester);
+        const source = '码头相册的封面换成了灯塔。';
+        late CompanionMemoryOwner memory;
+        final model = _AgentModel.script((said) {
+          if (said == source) {
+            return [('remember', <String, Object?>{'text': source, 'keywords': ['码头相册']})];
+          }
+          final card = memory.store.cards().singleWhere((row) => row['text'] == source);
+          return [('forget', <String, Object?>{'card': card['id'], 'deleteChat': true})];
+        });
+        await openLight(tester, apiKey: 'test-room-key', client: model.client, prefs: {'companion_room_view': 'chat'});
+        await tester.runAsync(() => CompanionLightHistory.at(root).load());
+        await _settle(tester);
+        expect(tester.widget<CompanionLog>(find.byType(CompanionLog)).layout, CompanionLogLayout.full);
+        memory = await memoryOf(tester);
+        await say(tester, source);
+        await _until2(tester, () => memory.store.cards().any((row) => row['text'] == source));
+        await say(tester, '忘掉码头相册，连原话也删掉。');
+        final question = find.textContaining('这句原话也一起删掉吗');
+        await _until2(tester, () => question.evaluate().isNotEmpty);
+        expect(find.byType(CompanionLog), findsOneWidget);
+        await tester.tap(find.text('删掉'));
+        await _until2(tester, () => memory.store.messages().every((row) => row['text'] != source));
+        expect(tester.widget<CompanionLog>(find.byType(CompanionLog)).layout, CompanionLogLayout.full);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 16));
+      });
 
       testWidgets('a trailing hard line break in a streamed room reply speaks before the next words', (tester) async {
         const voice = MethodChannel('dsh/companion_voice');
@@ -3089,6 +3178,122 @@ void main() {
           await tester.pump(const Duration(seconds: 16));
         });
       }
+
+      testWidgets('the phone room omits an invisible archived screen line but keeps other wording intact', (tester) async {
+        await openLight(tester, apiKey: '', client: MockClient((_) async => http.Response('', 500)));
+        final memory = await memoryOf(tester);
+        final store = memory.store;
+        const hidden = 'screen::00000000-0000-4000-8000-000000000011';
+        const emoji = 'screen::00000000-0000-4000-8000-000000000012';
+        const ghost = '[emo[action:nod]tion:calm]\u2060\u200d\u{e0100}';
+        const indented = '    第一行\n  第二行  ';
+        const layout = 'screen::00000000-0000-4000-8000-000000000013';
+        const words = '山河\u2060依旧。';
+        final now = DateTime.utc(2026, 11, 21, 10).millisecondsSinceEpoch;
+        for (final (id, text) in [(hidden, '此前的屏幕行。'), (emoji, '👩‍🚀'), (layout, indented), ('ordinary-turn', words)]) {
+          store.submitMessage(
+            id: id, sessionId: store.lightSessionId, role: 'assistant', text: text,
+            saidAtUtc: now, offsetMinutes: 0,
+          );
+        }
+        final file = sqlite3.open(store.databasePath);
+        try {
+          file.execute('UPDATE memory_messages SET text=? WHERE id=?', [ghost, hidden]);
+        } finally {
+          file.close();
+        }
+        memory.changed();
+        await tester.tap(find.byIcon(AppIcons.history));
+        await settleMixed(tester, CompanionLightHistory.at(root).load());
+        await tester.pumpAndSettle();
+        final entries = tester.widget<CompanionLog>(find.byType(CompanionLog)).entries;
+        expect(entries.where((entry) => entry.screen).map((entry) => entry.text), ['👩‍🚀', indented]);
+        expect(entries.where((entry) => !entry.screen).map((entry) => entry.text), contains(words));
+        expect(store.messages().singleWhere((row) => row['id'] == hidden)['text'], ghost);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 16));
+      });
+
+      testWidgets('a restored Host line with no visible words keeps the corrected phone entry in the room log', (tester) async {
+        final now = DateTime.utc(2026, 11, 21, 10).millisecondsSinceEpoch;
+        final database = sqlite3.open('${root.path}/memory.sqlite');
+        final memory = _RoomMemory2(
+          CompanionMemoryStore(database, nowMilliseconds: () => now),
+          CompanionLocal.at(root),
+        );
+        final peer = (await tester.runAsync(NotesPeer.open))!;
+        final host = CompanionSessionPeer(peer.connection);
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pump(const Duration(seconds: 16));
+          await _drained(tester, memory);
+          memory.dispose();
+          await tester.runAsync(host.closeAll);
+          await tester.runAsync(peer.close);
+        });
+        peer.respond = (request, body) async {
+          final args = (body?['payload'] as Map?)?['args'] as Map?;
+          final value = switch (request.uri.path) {
+            '/api/session/projections' => {'sessionId': (args?['request'] as Map?)?['sessionId']},
+            '/api/agentPresets/list' => {'presets': [{'id': companionPresetId}]},
+            '/api/agentPresets/select' => companionPresetId,
+            _ => null,
+          };
+          if (value == null) {
+            await NotesPeer.json(request, {'error': {'code': 'gateway/not-found'}}, status: 404);
+          } else {
+            await NotesPeer.json(request, {
+              'type': 'server-response', 'rpcId': body!['rpcId'], 'result': {'ok': true, 'value': value},
+            });
+          }
+        };
+        await settleMixed(tester, memory.migrateLocal());
+        final key = (await settleMixed(tester, installedStore().characterKey()))!;
+        final character = memory.store.ensureCompanionCharacter(sourceKey: key)['id']! as String;
+        const id = 'screen::00000000-0000-4000-8000-000000000001';
+        const ghost = '[表情:开心][emo[action:nod]tion:calm]\u2060\u200d\u{e0100}';
+        const corrected = '江边那只水鸟飞走了。';
+        memory.store.submitMessage(
+          id: id, sessionId: memory.store.lightSessionId, role: 'assistant', text: '原有的屏幕行。',
+          characterId: character, saidAtUtc: now, offsetMinutes: 0,
+        );
+        // Older writers accepted this nonempty, well-formed wording. Preserve its original revision.
+        database.execute('UPDATE memory_messages SET text=? WHERE id=?', [ghost, id]);
+        memory.store.editMessage(id: id, expectedSourceRev: 1, text: corrected);
+        await openLight(tester, apiKey: '', client: MockClient((_) async => http.Response('', 500)),
+          connection: HostConnection(client: host, isLocal: true),
+          extra: [
+            companionModeProvider.overrideWith(_MapsFullMode.new),
+            sessionsProvider.overrideWith(_RestartLogSessions.new),
+            companionMemoryOwnerProvider(root.absolute.path).overrideWith((ref) => memory),
+          ],
+        );
+        final container = ProviderScope.containerOf(tester.element(find.byType(CompanionPage)));
+        final binding = await settleMixed(tester, container.read(companionSessionsProvider.notifier).ensureForCharacter(
+          key, memoryArchiveId: memory.store.archiveId, memoryControlRevision: memory.store.archive['control_revision']! as int,
+        ));
+        host.journal(binding.sessionId, 'assistant/message', {
+          'turn': 1, 'step': 1, 'saidAtUtc': now,
+          'message': {'id': id, 'role': 'assistant', 'source': {'kind': 'model'},
+            'content': [{'type': 'text', 'text': ghost}]},
+        });
+        host.journal(binding.sessionId, 'user/message', {
+          'id': 'ordinary', 'role': 'user', 'source': {'kind': 'user'},
+          'content': [{'type': 'text', 'text': '刚才河边有什么？'}],
+        });
+        await tester.tap(find.byIcon(AppIcons.history));
+        List<CompanionLogEntry> entries() => tester.widget<CompanionLog>(find.byType(CompanionLog)).entries;
+        await _until2(tester, () => find.byType(CompanionLog).evaluate().isNotEmpty &&
+            entries().any((entry) => entry.text == '刚才河边有什么？'));
+        final screen = entries().where((entry) => entry.screen).toList();
+        expect(screen.map((entry) => entry.text), [corrected]);
+        expect(screen.single.messageId, isNull);
+        expect(memory.store.messages().singleWhere((row) => row['id'] == id)['source_rev'], 2);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 16));
+      });
 
       for (final result in ['partial', 'empty', 'error']) {
         testWidgets('a recovered full reply records only words shown in the room: $result', (tester) async {
@@ -8275,6 +8480,46 @@ void main() {
         await tester.pump(const Duration(seconds: 10));
       });
 
+      for (final (name, count, cluster, ending) in [
+        ('exact UTF-16 limit', 78, '🐋', ''),
+        ('ordinary long reply', 79, '灯', '亮'),
+        ('supplementary character', 78, '🐋', '尾声'),
+        ('combining accent', 78, 'e\u0301', '尾声'),
+        ('joined emoji', 77, '👩‍🚀', '尾声'),
+        ('variation selector', 78, '❤\uFE0F', '尾声'),
+      ]) {
+        testWidgets('the home widget keeps whole characters from a room reply ($name)', (tester) async {
+          final prefix = '海' * count;
+          final words = '$prefix$cluster$ending';
+          final updates = <String>[];
+          const channel = MethodChannel('dsh/companion_widget');
+          final messenger = tester.binding.defaultBinaryMessenger;
+          messenger.setMockMethodCallHandler(channel, (call) async {
+            if (call.arguments case {'line': final String line}) {
+              updates.add(line);
+            }
+            return true;
+          });
+          final client = MockClient((request) async {
+            final body = jsonDecode(request.body) as Map<String, Object?>;
+            return _isChat2(body) ? _reply2(words: words) : http.Response('', 401);
+          });
+          addTearDown(() async {
+            await tester.pumpWidget(const SizedBox());
+            messenger.setMockMethodCallHandler(channel, null);
+            client.close();
+          });
+
+          await openLight(tester, apiKey: 'test-room-key', client: client);
+          await say(tester, '潮声怎么样？');
+          await _until2(tester, () => updates.any((line) => line.startsWith(prefix)));
+          expect(find.text(words), findsOneWidget);
+          final memory = await memoryOf(tester);
+          expect(memory.store.messages().map((row) => row['text']), contains(words));
+          expect(updates.where((line) => line.startsWith(prefix)).last, ending.isEmpty ? words : '$prefix…');
+        });
+      }
+
       testWidgets('with no host she answers straight from the model and keeps the chat here', (tester) async {
         final asked = <Map<String, Object?>>[];
         final client = MockClient.streaming((request, body) async {
@@ -8559,6 +8804,64 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(CompanionLog), findsNothing);
         expect(find.byType(CompanionPage), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 20));
+      });
+
+      testWidgets('her room opens in the view last chosen: the full log, the half one or her stage', (tester) async {
+        final client = MockClient.streaming(
+          (_, _) async => http.StreamedResponse(Stream.value(utf8.encode(_sse(['你来啦。']))), 200),
+        );
+        final commands = await openLight(
+          tester,
+          apiKey: 'sk-test',
+          client: client,
+          prefs: {'companion_room_view': 'chat'},
+        );
+        await tester.runAsync(() => CompanionLightHistory.at(root).load());
+        await tester.pumpAndSettle();
+        CompanionLog log() => tester.widget<CompanionLog>(find.byType(CompanionLog));
+        Map<String, Object?> placed() => commands.lastWhere((command) => command.$1 == 'place').$2;
+        // Read on the real event loop: a tap made there (the log loads real files)
+        // wrote there too.
+        Future<String?> view() async =>
+            (await tester.runAsync<String?>(() async => (await SharedPreferences.getInstance()).getString('companion_room_view')));
+        expect(log().layout, CompanionLogLayout.full);
+        // She is in the ball at its top, and the room's own bar gives way to the log's.
+        expect(placed()['mode'], 'portrait');
+        expect(find.byIcon(AppIcons.history), findsNothing);
+
+        await tester.tap(find.bySemanticsLabel('半屏看记录'));
+        await tester.pumpAndSettle();
+        expect(log().layout, CompanionLogLayout.half);
+        expect(placed()['mode'], 'top');
+        expect(await view(), 'half');
+
+        // Back puts the log away; the view it was in stays the room's.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(CompanionLog), findsNothing);
+        expect(await view(), 'half');
+
+        // Her one key on the bar: the full log.
+        await tester.runAsync(() async {
+          await tester.tap(find.byIcon(AppIcons.history));
+          await CompanionLightHistory.at(root).load();
+        });
+        await tester.pumpAndSettle();
+        expect(log().layout, CompanionLogLayout.full);
+        expect(await view(), 'chat');
+
+        // A double tap on her in the ball: her stage, from now on.
+        final ball = Offset((placed()['cx']! as num).toDouble(), (placed()['cy']! as num).toDouble());
+        await tester.tapAt(ball);
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.tapAt(ball);
+        await tester.pumpAndSettle();
+        expect(find.byType(CompanionLog), findsNothing);
+        expect(placed()['mode'], 'room');
+        expect(await view(), isNull);
 
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 20));

@@ -322,6 +322,96 @@ void main() {
     });
   }
 
+  for (final legacy in [false, true]) {
+    test('a cold owner replays saved Host usage after journal access returns (legacy: $legacy)', () async {
+      final dir = Directory.systemTemp.createTempSync('cold-host-access-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/archive.sqlite';
+      final first = _Fixture(path: path);
+      final delivery = first.delivery('saved');
+      expect(first.store.deferHostChatUsage(archiveId: first.store.archiveId, deliveryId: delivery['id'] as String,
+          snapshot: _snapshot(delivery), observedAtMs: _at), isTrue);
+      first.store.close();
+      final file = File('$path.host-usage.sqlite');
+      final journal = legacy ? file.renameSync('$path.screen-usage.sqlite') : file;
+      final mode = journal.statSync().mode & 511;
+      expect((await Process.run('chmod', ['000', journal.path])).exitCode, 0);
+      try {
+        expect(() => sqlite3.open(journal.path, mode: OpenMode.readOnly).close(), throwsA(
+            isA<SqliteException>().having((error) => error.resultCode, 'journal open', SqlError.SQLITE_CANTOPEN)));
+        final cold = _Fixture(path: path);
+        final owner = cold.owner;
+        try {
+          expect(cold.store.requests(), isEmpty);
+          expect(cold.store.hasPendingHostChatUsage, isTrue);
+          final settled = Completer<void>();
+          owner.addListener(() {
+            if (!settled.isCompleted && cold.store.requests().isNotEmpty) settled.complete();
+          });
+          expect((await Process.run('chmod', [mode.toRadixString(8), journal.path])).exitCode, 0);
+          await settled.future.timeout(const Duration(seconds: 10));
+          final row = cold.store.requests().single;
+          expect([row['delivery_ids'], row['observed_at_ms'], row['output_tokens']], [
+            [delivery['id']], _at, 3,
+          ]);
+          expect(cold.store.hasPendingHostChatUsage, isFalse);
+          expect(cold.queries, isEmpty);
+        } finally {
+          owner.dispose();
+          await cold.store.closed.future;
+        }
+      } finally {
+        await Process.run('chmod', [mode.toRadixString(8), journal.path]);
+      }
+    }, skip: Platform.isWindows || Process.runSync('id', ['-u']).stdout.toString().trim() == '0'
+        ? 'Requires enforced POSIX permissions' : false);
+  }
+
+  for (final side in ['host', 'screen']) {
+    test('a cold owner retries a damaged $side journal after its local reader closes', () async {
+      final dir = Directory.systemTemp.createTempSync('local-journal-reader-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/archive.sqlite';
+      final journal = File('$path.$side-usage.sqlite');
+      final original = List.filled(1024, 0x51);
+      journal.writeAsBytesSync(original);
+      final peer = sqlite3.open(journal.path, mode: OpenMode.readOnly);
+      var peerClosed = false;
+      final cold = _Fixture(path: path);
+      final retries = <void Function()>[];
+      final owner = runZoned(() => cold.owner, zoneSpecification: ZoneSpecification(
+        createTimer: (self, parent, zone, delay, callback) {
+          final timer = parent.createTimer(zone, delay, callback);
+          if (delay == const Duration(seconds: 1) || delay == const Duration(seconds: 15)) {
+            retries.add(() {
+              timer.cancel();
+              zone.run(callback);
+            });
+          }
+          return timer;
+        },
+      ));
+      try {
+        expect(journal.existsSync(), isTrue);
+        expect(cold.store.hasPendingHostChatUsage, isTrue);
+        retries.removeAt(0)();
+        expect(journal.existsSync(), isTrue);
+        peer.close();
+        peerClosed = true;
+        retries.removeAt(0)();
+        expect(journal.existsSync(), isFalse);
+        expect(cold.store.hasPendingHostChatUsage, isFalse);
+        final saved = dir.listSync().whereType<File>().where((file) =>
+            file.uri.pathSegments.last.startsWith('${journal.uri.pathSegments.last}.unreadable-'));
+        expect(saved.single.readAsBytesSync(), original);
+      } finally {
+        if (!peerClosed) peer.close();
+        owner.dispose();
+        await cold.store.closed.future;
+      }
+    }, skip: !Platform.isLinux);
+  }
+
   test('a cold owner with a damaged Host journal still settles a new delivery', () async {
     final dir = Directory.systemTemp.createTempSync('damaged-cold-host-usage-');
     addTearDown(() => dir.deleteSync(recursive: true));
@@ -431,6 +521,46 @@ void main() {
       expect(cold.retryDeferredHostChatUsage(), isFalse);
       expect(File(file).existsSync(), isTrue);
       expect(dir.listSync().where((f) => f.path.contains('.unreadable-')), isEmpty);
+    });
+  }
+
+  for (final sameArchive in [true, false]) {
+    test('a room hears a late Host GET committed after the requesting owner leaves (same archive: $sameArchive)', () async {
+      final dir = Directory.systemTemp.createTempSync('late-host-room-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/memory.sqlite';
+      final first = _Fixture(path: path);
+      final delivery = first.delivery();
+      final release = Completer<void>();
+      first.answer = (_) async {
+        await release.future;
+        return _snapshot(delivery);
+      };
+      await first.open();
+      final pulling = first.pull();
+      await first.started.future;
+      first.disposeOwner();
+      expect(first.store.closed.isCompleted, isFalse);
+      final next = _Fixture(path: sameArchive ? path : '${dir.path}/other.sqlite');
+      final seen = <List<Object?>>[];
+      next.owner.addListener(() {
+        seen.add(next.store.requests().map((row) => row['receipt_id']).toList());
+      });
+      try {
+        release.complete();
+        await pulling;
+        await first.store.closed.future;
+        await pumpEventQueue();
+        final saved = next.store.requests();
+        expect(saved, hasLength(sameArchive ? 1 : 0));
+        if (sameArchive) expect(saved.single['delivery_ids'], [delivery['id']]);
+        expect(seen, sameArchive ? [[saved.single['receipt_id']]] : isEmpty);
+        expect(first.methods, ['GET']);
+        expect(next.queries, isEmpty);
+      } finally {
+        next.disposeOwner();
+        await next.store.closed.future;
+      }
     });
   }
 
@@ -576,6 +706,79 @@ void main() {
       main.close();
     }
   });
+
+  for (final writerImports in [false, true]) {
+    test('a direct journal write refreshes live rooms after main unlocks (writer imports: $writerImports)', () async {
+      final dir = Directory.systemTemp.createTempSync('host-direct-replay-');
+      final path = '${dir.path}/archive.sqlite';
+      final writer = _Fixture(path: path);
+      final row = writer.delivery();
+      final rooms = [_Fixture(path: path), _Fixture(path: path), _Fixture(path: '${dir.path}/other.sqlite'), _Fixture(path: path)];
+      final notices = [for (final _ in rooms) <String?>[]];
+      final received = [Completer<void>(), Completer<void>()];
+      final lock = sqlite3.open(path);
+      try {
+        writer.database.execute('PRAGMA busy_timeout=0');
+        for (var i = 0; i < rooms.length; i++) {
+          final room = rooms[i];
+          room.owner.addListener(() {
+            notices[i].add(room.store.requests().singleOrNull?['receipt_id'] as String?);
+            if (i < 2 && !received[i].isCompleted) {
+              received[i].complete();
+            }
+          });
+          room.database.execute('PRAGMA busy_timeout=0');
+        }
+        lock.execute('BEGIN IMMEDIATE');
+        expect(writer.store.retainObservedHostChatUsage(row, _snapshot(row), _at), isFalse);
+        final side = sqlite3.open('$path.host-usage.sqlite', mode: OpenMode.readOnly);
+        try {
+          expect(side.select('SELECT delivery_id FROM observed_host_usage').single['delivery_id'], row['id']);
+        } finally {
+          side.close();
+        }
+        if (!writerImports) {
+          writer.store.close();
+        }
+        await Future<void>.delayed(Duration.zero);
+        rooms[3].disposeOwner();
+        await rooms[3].store.closed.future;
+        for (final room in rooms.take(2)) {
+          expect(room.store.hasPendingHostChatUsage, isTrue, reason: 'a live room must receive the durable observation');
+          expect(room.store.retryDeferredHostChatUsage(), isFalse);
+        }
+        expect(rooms.first.store.requests(), isEmpty);
+        expect(notices, everyElement(isEmpty));
+        lock.execute('COMMIT');
+        if (writerImports) {
+          expect(writer.store.retryDeferredHostChatUsage(), isTrue);
+          writer.store.close();
+        }
+        await Future.wait(received.map((signal) => signal.future)).timeout(const Duration(seconds: 20));
+        await Future<void>.delayed(Duration.zero);
+        for (final i in [0, 1]) {
+          final saved = rooms[i].store.requests().single;
+          expect([saved['receipt_id'], saved['observed_at_ms']], ['physical-request', _at]);
+          expect(notices[i], ['physical-request']);
+        }
+        expect(notices[2], isEmpty);
+        expect(rooms[2].store.requests(), isEmpty);
+        expect(notices[3], isEmpty);
+      } finally {
+        if (!lock.autocommit) {
+          lock.execute('ROLLBACK');
+        }
+        lock.close();
+        if (!writer.store.closed.isCompleted) {
+          writer.store.close();
+        }
+        for (final room in rooms) {
+          room.disposeOwner();
+        }
+        dir.deleteSync(recursive: true);
+      }
+    });
+  }
 
   for (final lateUnlock in [false, true]) {
     test('active Host usage listeners see the saved observation after the bridge leaves (late: $lateUnlock)', () async {
@@ -843,6 +1046,74 @@ void main() {
         if (broken.existsSync()) broken.deleteSync();
       }
     });
+  }
+
+  for (final permission in ['connection', 'directory']) {
+    test('shown sources from two hosts survive a read-only archive ($permission)', () async {
+      final folder = await Directory.systemTemp.createTemp('shown-readonly-');
+      final path = '${folder.path}/memory.sqlite';
+      final fixture = _Fixture(path: path);
+      final store = fixture.store, owner = fixture.owner;
+      final phoneSession = store.lightSessionId;
+      final history = (id: store.archiveId, cutoff: store.archive['history_after_seq']! as int);
+      final grant = store.shownScreenMemoryGrant;
+      CompanionShownScreenLine shown(String suffix, String host, String words) => (
+        history: history, id: 'screen:shared:$suffix', sessionId: phoneSession, characterId: null, hostKey: host,
+        words: words, saidAtUtc: _at, offsetMinutes: 480, saw: '海图', appLabel: '地图',
+      );
+      final first = shown('cd46d1a9-9ed2-4774-b029-000000000001', 'ssh:first', '蓝船进港了。');
+      final second = shown('cd46d1a9-9ed2-4774-b029-000000000002', 'ssh:second', '金船起航了。');
+      final side = sqlite3.open('$path.screen-usage.sqlite');
+      final mode = folder.statSync().mode & 511;
+      try {
+        if (permission == 'directory') {
+          side.select('PRAGMA journal_mode=WAL');
+          side.execute('CREATE TABLE writable (n INTEGER)');
+          expect(Process.runSync('chmod', ['0555', folder.path]).exitCode, 0);
+          final probe = sqlite3.open('$path.screen-usage.sqlite');
+          try {
+            probe.execute('INSERT INTO writable VALUES(1)');
+          } finally {
+            probe.close();
+          }
+        } else {
+          fixture.database.execute('PRAGMA query_only=ON');
+        }
+        for (final line in [first, first, second]) {
+          await expectLater(owner.saveShownScreenLine(
+            () => store.saveShownScreenOriginal(line, displayGrant: grant), original: line, displayGrant: grant,
+          ), throwsA(isA<SqliteException>().having((e) => e.resultCode, 'main write', SqlError.SQLITE_READONLY)));
+        }
+        expect(store.messages(), isEmpty);
+        if (permission == 'directory') {
+          expect(Process.runSync('chmod', [mode.toRadixString(8), folder.path]).exitCode, 0);
+        }
+        final cold = CompanionMemoryStore(sqlite3.open(path), nowMilliseconds: () => _at);
+        try {
+          final rows = cold.messages();
+          expect(rows.map((row) => row['text']), [first.words, second.words]);
+          expect(rows.map((row) => row['id']), [first.id, second.id]);
+          expect(rows.every((row) => row['session_id'] == phoneSession && row['said_at_utc'] == _at &&
+              row['offset_minutes'] == 480 && row['screen_saw'] == '海图' && row['screen_app_label'] == '地图'), isTrue);
+          expect(cold.screenSourceHostMatches(hostKey: 'ssh:second', sourceIds: [first.id, second.id]),
+              {first.id: false, second.id: true});
+        } finally {
+          cold.close();
+        }
+      } finally {
+        if (permission == 'directory') {
+          Process.runSync('chmod', [mode.toRadixString(8), folder.path]);
+        } else {
+          fixture.database.execute('PRAGMA query_only=OFF');
+        }
+        owner.flushShownScreenLines();
+        fixture.disposeOwner();
+        await store.closed.future;
+        side.close();
+        await folder.delete(recursive: true);
+      }
+    }, skip: permission == 'directory' && (Platform.isWindows ||
+        Process.runSync('id', ['-u']).stdout.toString().trim() == '0') ? 'Requires enforced POSIX permissions' : false);
   }
 
   for (final start in ['empty', 'waiting', 'journal available']) {
