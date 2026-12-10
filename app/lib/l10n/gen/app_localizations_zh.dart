@@ -2912,7 +2912,9 @@ class L10nZh extends L10n {
   String get botsFeaturedPlugins => '精选插件';
 
   @override
-  String get botsPluginSource => '插件信息来自 dshfind';
+  String botsPluginSource(String source) {
+    return '插件信息来自 $source';
+  }
 
   @override
   String get botsPromptIdeas => '玩法';
@@ -5326,6 +5328,15 @@ class L10nZh extends L10n {
   String get companionLogHalf => '半屏看记录';
 
   @override
+  String get companionOrbFrameHint => '拖动挪她，双指缩放';
+
+  @override
+  String get companionOrbFrameReset => '复位';
+
+  @override
+  String get companionOrbFrameDone => '完成';
+
+  @override
   String get companionMenuHistory => '查看聊天记录';
 
   @override
@@ -5420,6 +5431,26 @@ class L10nZh extends L10n {
 
   @override
   String get companionGreetStargazer => '哇，看到你给 DSH Go 点亮的那颗星星啦！有你在前面打光，深海一点都不黑了。';
+
+  @override
+  String companionGreetWorkshopLikes(int total) {
+    return '好消息呀！你的工坊作品已经收获 $total 个喜欢啦，大家都挺喜欢的呢。';
+  }
+
+  @override
+  String companionGreetWorkshopLikesWork(String title, int total) {
+    return '好消息呀！你的「$title」已经收获 $total 个喜欢啦，大家都挺喜欢的呢。';
+  }
+
+  @override
+  String companionGreetWorkshopDownloads(int total) {
+    return '哇，你的工坊作品已经被大家装了 $total 次啦，真厉害！';
+  }
+
+  @override
+  String companionGreetWorkshopDownloadsWork(String title, int total) {
+    return '哇，你的「$title」已经被大家装了 $total 次啦，真厉害！';
+  }
 
   @override
   String get companionWake => '嗯……我没睡着，就是眯了一下。';
@@ -5664,7 +5695,7 @@ class L10nZh extends L10n {
   String get companionModelTitle => '她的模型';
 
   @override
-  String get companionModelFullHint => '她这个会话的模型，看屏吐槽和整理记忆也跟着用';
+  String get companionModelFullHint => '看屏吐槽、整理记忆也用它';
 
   @override
   String get companionModelFlash => 'DeepSeek Flash';
@@ -11193,7 +11224,7 @@ class L10nZh extends L10n {
   String get hubPluginDetails => '插件详情';
 
   @override
-  String get hubPluginFeatured => 'dshfind 推荐';
+  String get hubPluginFeatured => '编辑推荐';
 
   @override
   String get hubPluginWebOnly => '仅网页版';
@@ -11604,6 +11635,15 @@ class L10nZh extends L10n {
   String get easterEggBadgeVoyagerHint => '线索：点开上方 chimneys.ai 逛逛，或连接一台远程主机';
 
   @override
+  String get easterEggBadgeWorkshopTitle => '工坊创作者';
+
+  @override
+  String get easterEggBadgeWorkshopDesc => '你的创意工坊作品已上架，分享给更多船长了';
+
+  @override
+  String get easterEggBadgeWorkshopHint => '线索：在「创意工坊」投稿并通过审核，点亮创作者印记';
+
+  @override
   String get stargazerBadgeTitle => '星海同行者';
 
   @override
@@ -11750,7 +11790,7 @@ class L10nZh extends L10n {
   String get whaleIslandCamWhale => '小鲸鱼';
 
   @override
-  String get whaleIslandCamPlaque => '浮雕铭牌';
+  String get whaleIslandCamPlaque => '铭牌';
 
   @override
   String get whaleIslandSyncNumber => '同步鲸屿编号';
@@ -11807,33 +11847,49 @@ class L10nZh extends L10n {
   String get whaleIslandStarPromptPreviewBtn => '先逛 3D 小屋';
 
   @override
-  String get whaleIslandPosterBtn => '海报';
+  String get whaleIslandPosterBtn => '卡片';
 
   @override
-  String get whaleIslandPosterTitle => '鲸屿藏品海报';
+  String get whaleIslandPosterTitle => '鲸屿卡片';
 
   @override
   String get whaleIslandPosterSave => '保存到相册';
 
   @override
-  String get whaleIslandPosterShare => '分享藏品卡片';
+  String get whaleIslandPosterShare => '分享卡片';
 
   @override
-  String get whaleIslandPosterSaved => '已保存藏品海报到相册';
+  String get whaleIslandPosterSaved => '已保存到相册';
 
   @override
   String get whaleIslandPosterSaveFailed => '保存失败，可改用系统分享';
 
   @override
-  String get whaleIslandPosterSubtitle => '829,440 种绝版基因 · 全球唯一顺号藏品';
+  String get whaleIslandPosterUnlitHint => '点亮 Star，领取你的编号';
 
   @override
-  String get whaleIslandPosterUnlitHint => '未点星预览版 · 点亮 GitHub Star 刻上专属编号';
+  String get whaleIslandCardUnnumbered => '鲸屿 · 待编号';
 
   @override
-  String whaleIslandGithubIdTag(int id) {
-    return 'ID #$id';
-  }
+  String get whaleIslandCardPalette => '卡片配色';
+
+  @override
+  String get whaleIslandCardVerseCreamStudio => '午后的光落在画布上，\n什么都不急。';
+
+  @override
+  String get whaleIslandCardVerseMidnightGalaxy => '夜很深的时候，\n星星和灯都还醒着。';
+
+  @override
+  String get whaleIslandCardVerseForestLetter => '信写到一半，\n窗外的树又绿了一些。';
+
+  @override
+  String get whaleIslandCardVerseSunsetAmber => '太阳落下去的时候，\n屋子亮了起来。';
+
+  @override
+  String get whaleIslandCardVerseDeepseaCabin => '舱外是很深的海，\n舱里是很暖的灯。';
+
+  @override
+  String get whaleIslandCardVerseSakuraLoft => '茶凉了一半，\n花还在落。';
 
   @override
   String get iosSaveToFiles => '存到「文件」';
@@ -12880,6 +12936,126 @@ class L10nZh extends L10n {
   String marketCombinedCount(int count) {
     return '$count 个插件';
   }
+
+  @override
+  String get marketViewOfficial => 'DSH Go 市场';
+
+  @override
+  String get marketViewCommunity => '社区目录';
+
+  @override
+  String get marketAllCategories => '全部分类';
+
+  @override
+  String get marketResetFilters => '重置筛选';
+
+  @override
+  String get marketNoFilteredPlugins => '没有符合筛选条件的插件';
+
+  @override
+  String get marketSourcePro => 'DSH Market Pro';
+
+  @override
+  String get marketSourceDshfind => 'dshfind';
+
+  @override
+  String get marketSwitchSource => '切换数据源';
+
+  @override
+  String get marketSourceNotePro => '第三方社区目录由 Bruce Van 以 MIT 协议维护，非 DSH Go 官方服务，收录不代表安全审查。';
+
+  @override
+  String get marketSourceNoteDshfind => '第三方社区目录来自 dshfind，非 DSH Go 官方服务，收录不代表安全审查。';
+
+  @override
+  String get marketOfficialEmpty => '官方目录暂时没有插件';
+
+  @override
+  String get marketTagsTitle => '标签';
+
+  @override
+  String get marketFeaturesTitle => '适配能力';
+
+  @override
+  String get marketFeatureNativeSlots => '原生入口';
+
+  @override
+  String get marketFeatureNativeCards => '原生卡片';
+
+  @override
+  String get marketFeatureMedia => '媒体生成';
+
+  @override
+  String get marketFeatureSettingsPage => '原生设置页';
+
+  @override
+  String get marketGitBadge => 'Git';
+
+  @override
+  String get marketGitInstallNote => '此插件来自 Git 仓库，安装时需要连接 GitHub。';
+
+  @override
+  String get marketSortLabel => '排序';
+
+  @override
+  String get marketSortDefault => '默认';
+
+  @override
+  String get marketSortTrending => '热门';
+
+  @override
+  String get marketSortDownloads => '最多安装';
+
+  @override
+  String get marketSortLikes => '最多赞';
+
+  @override
+  String get marketSortNewest => '最新';
+
+  @override
+  String get marketStatsDownloads => '安装';
+
+  @override
+  String get marketStatsLikes => '赞';
+
+  @override
+  String get marketLikeAction => '赞';
+
+  @override
+  String get marketLikedAction => '已赞';
+
+  @override
+  String get marketLikeRateLimited => '操作太频繁，请稍后再试';
+
+  @override
+  String get marketLikeFailed => '未能保存，请稍后再试';
+
+  @override
+  String get marketReactionsTitle => '大家怎么看';
+
+  @override
+  String get marketReactionsHint => '最多选 2 个';
+
+  @override
+  String get marketReactionsLimitNotice => '最多选择 2 个口碑标签';
+
+  @override
+  String get marketReactionStable => '稳定省心';
+
+  @override
+  String get marketReactionAdapted => '适配极佳';
+
+  @override
+  String get marketReactionUseful => '实用高效';
+
+  @override
+  String get marketReactionCute => '颜值在线';
+
+  @override
+  String get marketReactionPolished => '细节精致';
+
+  @override
+  String get marketReactionFun => '好玩有趣';
 
   @override
   String get mediaGenerateTile => '生成';
@@ -16872,8 +17048,8 @@ class L10nZh extends L10n {
   String get pluginsAll => '全部';
 
   @override
-  String pluginsMarketCount(int count) {
-    return '$count 个插件 · 来自 dshfind';
+  String pluginsMarketCount(int count, String source) {
+    return '$count 个插件 · 来自 $source';
   }
 
   @override
@@ -17779,6 +17955,44 @@ class L10nZh extends L10n {
 
   @override
   String get pluginsLoadRemoteLogs => '请在这台主机上查看引擎日志。';
+
+  @override
+  String get pluginsWorkshopSection => '创意工坊作品';
+
+  @override
+  String pluginsWorkshopCount(int count) {
+    return '$count 件工坊作品';
+  }
+
+  @override
+  String get pluginsWorkshopNotFound => '工坊目录中未找到';
+
+  @override
+  String get pluginsWorkshopUnavailable => '当前无法从工坊安装';
+
+  @override
+  String get pluginsWorkshopNeedHostForPlugins => '需要连接可安装插件的主机';
+
+  @override
+  String get pluginsWorkshopShareTitle => '分享桌搭';
+
+  @override
+  String get pluginsWorkshopShareDefaultName => '我的桌搭';
+
+  @override
+  String get pluginsWorkshopShareNameHint => '合集名称（选填）';
+
+  @override
+  String get pluginsWorkshopKindPet => '像素宠物';
+
+  @override
+  String get pluginsWorkshopKindCompanion => '伙伴';
+
+  @override
+  String get pluginsWorkshopKindTheme => '主题包';
+
+  @override
+  String get pluginsWorkshopInstallFailed => '没能从工坊安装';
 
   @override
   String get plugslotsSurfaceComposerTools => '加号面板';
@@ -20680,6 +20894,12 @@ class L10nZh extends L10n {
   String get searchKwQuickPanel => '左滑,快捷入口,手势,滑动,目录,自定义目录,快捷,常用入口';
 
   @override
+  String get searchNeedsSlimShown => '已在精简模式里收起';
+
+  @override
+  String get searchKwSlimMode => '精简,简洁,收起,隐藏,功能太多,臃肿,伙伴,小屋,酒馆,桌宠,宠物,鲸屿,社区,论坛';
+
+  @override
   String get selfUpdateTransport => '安装路线';
 
   @override
@@ -21910,6 +22130,62 @@ class L10nZh extends L10n {
   String shellQuickPanelHint(String path) {
     return '在「$path」里调整';
   }
+
+  @override
+  String get slimTitle => '精简模式';
+
+  @override
+  String get slimFooter => '开着的才会出现；关掉的会从侧栏、设置和小技巧里收起。数据都留着，再打开就回来。收起伙伴小屋时，「她一直在」会一起关掉。';
+
+  @override
+  String slimInterfaceValue(String mode) {
+    return '$mode · 精简';
+  }
+
+  @override
+  String get slimPets => '桌宠';
+
+  @override
+  String get slimWhaleIsland => '鲸屿卡片';
+
+  @override
+  String get slimCompanionDetail => '陪你聊天、会记得你的她';
+
+  @override
+  String get slimTavernDetail => '导入角色卡，开始一段故事';
+
+  @override
+  String get slimPetsDetail => '聊天页里陪你干活的小宠物';
+
+  @override
+  String get slimWhaleIslandDetail => '独一无二、只属于你的 3D 小岛';
+
+  @override
+  String get slimCommunityDetail => '论坛和交流群';
+
+  @override
+  String get slimStepTitle => '要精简一点吗？';
+
+  @override
+  String get slimStepMessage => 'DSH Go 能做的事不少，用不上的可以先收起来，随时能在 设置 › 界面 里改。';
+
+  @override
+  String get slimStepFull => '完整';
+
+  @override
+  String get slimStepFullDetail => '所有功能都在';
+
+  @override
+  String get slimStepSlimDetail => '挑掉用不上的功能';
+
+  @override
+  String get slimPickTitle => '哪些用不上？';
+
+  @override
+  String get slimPickMessage => '勾上的会先收起来，数据都留着，随时能在 设置 › 界面 里打开。';
+
+  @override
+  String get slimPickConfirm => '收起所选';
 
   @override
   String get porchTab => '门廊';
@@ -24312,13 +24588,13 @@ class L10nZh extends L10n {
   String get tavernNext => '下一个回答';
 
   @override
-  String get tavernErrorNoKey => '先在设置里填 DeepSeek API Key';
+  String get tavernErrorNoKey => '先在酒馆设置里配好模型：填 DeepSeek API Key，或加一个渠道';
 
   @override
-  String get tavernKeyMissing => '还没填 DeepSeek API Key';
+  String get tavernKeyMissing => '还没配模型：填 DeepSeek Key，或加一个渠道';
 
   @override
-  String get tavernKeyMissingAction => '去填写';
+  String get tavernKeyMissingAction => '去配置';
 
   @override
   String get tavernErrorBadKey => 'API Key 不对，去设置里检查一下';
@@ -26142,7 +26418,7 @@ class L10nZh extends L10n {
   }
 
   @override
-  String get tavernComposerNoKey => '填好 Key 就能开始';
+  String get tavernComposerNoKey => '配好模型就能开始';
 
   @override
   String get tavernWriteOwn => '自己写一个角色';
@@ -27246,6 +27522,17 @@ class L10nZh extends L10n {
 
   @override
   String get tavernChannelCopyFromApp => '从 App 的渠道复制';
+
+  @override
+  String get tavernSetupDeepSeek => '填 DeepSeek API Key';
+
+  @override
+  String get tavernSetupChannelNote => '第三方、中转站或自己电脑上的模型';
+
+  @override
+  String tavernChannelFromApp(String name) {
+    return '酒馆改用 App 里的「$name」';
+  }
 
   @override
   String get tavernModelName => '模型名';
@@ -29819,6 +30106,69 @@ class L10nZh extends L10n {
   String get viewPlaybackSpeed => '播放速度';
 
   @override
+  String get visitCalendarTitle => '来过的日子';
+
+  @override
+  String get visitStreakLabel => '连续来了';
+
+  @override
+  String visitDaysUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '天');
+    return '$_temp0';
+  }
+
+  @override
+  String get visitThisMonth => '本月';
+
+  @override
+  String get visitInAll => '一共';
+
+  @override
+  String get visitMonthPrevious => '上个月';
+
+  @override
+  String get visitMonthNext => '下个月';
+
+  @override
+  String visitDayCame(String date) {
+    return '$date，来过';
+  }
+
+  @override
+  String get visitMilestoneFirst => '第一个泡泡，欢迎来海边';
+
+  @override
+  String get visitMilestone3 => '连续 3 天，鲸鱼记住你了';
+
+  @override
+  String get visitMilestone7 => '整整一周，海边多了张熟面孔';
+
+  @override
+  String get visitMilestone14 => '两周没断，浪都认得你了';
+
+  @override
+  String get visitMilestone30 => '连续 30 天，攒满一个月的泡泡';
+
+  @override
+  String get visitMilestone100 => '100 天了，这片海有你一份';
+
+  @override
+  String get visitMilestone365 => '一整年，谢谢你每天都来';
+
+  @override
+  String visitTopLine(int count) {
+    return '来过 $count 天';
+  }
+
+  @override
+  String visitStarsLine(int stars) {
+    final intl.NumberFormat starsNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String starsString = starsNumberFormat.format(stars);
+
+    return '$starsString 人在 GitHub 点了 Star';
+  }
+
+  @override
   String get voiceSettingsTitle => '语音';
 
   @override
@@ -30381,7 +30731,49 @@ class L10nZh extends L10n {
   String get workshopKindCompanion => '伙伴';
 
   @override
-  String get workshopSearchHint => '搜索名称或作者';
+  String get workshopKindTheme => '主题包';
+
+  @override
+  String get workshopSearchHint => '搜索作品、作者或标签';
+
+  @override
+  String get workshopCategoryAll => '全部分类';
+
+  @override
+  String get workshopCategoryAi => 'AI';
+
+  @override
+  String get workshopCategoryGame => '游戏';
+
+  @override
+  String get workshopCategoryAnimal => '动物';
+
+  @override
+  String get workshopCategoryAnime => '动漫';
+
+  @override
+  String get workshopCategoryDsh => 'DSH';
+
+  @override
+  String get workshopCategoryFandom => '同人';
+
+  @override
+  String get workshopCategoryMinimal => '极简';
+
+  @override
+  String get workshopCategoryGlass => '玻璃';
+
+  @override
+  String get workshopCategoryRetro => '复古';
+
+  @override
+  String get workshopCategoryOriginal => '原创';
+
+  @override
+  String get workshopCategoryOther => '其他';
+
+  @override
+  String get workshopResetFilters => '重置筛选';
 
   @override
   String get workshopGet => '获取';
@@ -30404,7 +30796,7 @@ class L10nZh extends L10n {
   String get workshopNoMatchTitle => '没有找到';
 
   @override
-  String get workshopNoMatchMessage => '换个名字或作者再试试。';
+  String get workshopNoMatchMessage => '换个关键词或调整筛选再试试。';
 
   @override
   String get workshopUnavailableTitle => '暂时打不开工坊';
@@ -30431,6 +30823,9 @@ class L10nZh extends L10n {
 
   @override
   String get workshopStatLicense => '许可';
+
+  @override
+  String get workshopStatUpdated => '更新';
 
   @override
   String get workshopAbout => '简介';
@@ -30484,6 +30879,45 @@ class L10nZh extends L10n {
 
   @override
   String get workshopInstallDoneCompanion => '装好了！去「伙伴小屋」就能见到她。';
+
+  @override
+  String get workshopInstallDoneTheme => '装好了！去「外观」页就能换上。';
+
+  @override
+  String get workshopThemePreviewAction => '临时预览';
+
+  @override
+  String get workshopThemePreviewTitle => '主题临时预览';
+
+  @override
+  String get workshopThemePreviewLoading => '正在准备预览…';
+
+  @override
+  String get workshopThemePreviewTabChat => '对话';
+
+  @override
+  String get workshopThemePreviewTabNew => '新对话';
+
+  @override
+  String get workshopThemePreviewLight => '浅色';
+
+  @override
+  String get workshopThemePreviewDark => '深色';
+
+  @override
+  String get workshopThemePreviewApplyApp => '应用到全 App 试看';
+
+  @override
+  String get workshopThemePreviewApplyHint => '仅内存试看，不写入主题库；关闭预览自动还原。';
+
+  @override
+  String get workshopThemePreviewStop => '结束预览';
+
+  @override
+  String get workshopThemePreviewInstall => '直接安装';
+
+  @override
+  String get workshopThemePreviewActiveBanner => '正在全 App 试看，关闭后自动还原';
 
   @override
   String get workshopInstallDoneRefreshIssue => '装好了，但列表没能刷新，重新进来就能看到。';
@@ -30819,10 +31253,28 @@ class L10nZh extends L10n {
   String get workshopInstalledDismissFailure => '知道了';
 
   @override
+  String get workshopInstalledShareSetup => '分享我的桌搭';
+
+  @override
+  String get workshopInstalledShareSetupHint => '把已装工坊作品与插件打包成分享码';
+
+  @override
   String get workshopMinePublish => '投稿';
 
   @override
   String get workshopMinePublishHint => '审核通过后出现在「发现」里';
+
+  @override
+  String get workshopMineCreatorStats => '作品数据';
+
+  @override
+  String get workshopMineCreatorWorks => '已通过作品';
+
+  @override
+  String get workshopMineCreatorDownloads => '总安装';
+
+  @override
+  String get workshopMineCreatorLikes => '总获赞';
 
   @override
   String get workshopMineSignInTitle => '投稿记在 GitHub 账号上';
@@ -31121,10 +31573,19 @@ class L10nZh extends L10n {
   String get workshopPublishSectionAbout => '介绍（选填）';
 
   @override
+  String get workshopPublishCategory => '分类';
+
+  @override
+  String get workshopPublishCategoryHelper => '选填，方便大家按分类找到你的作品';
+
+  @override
   String get workshopPublishTags => '标签';
 
   @override
   String get workshopPublishTagsHelper => '用逗号分开，最多 8 个';
+
+  @override
+  String get workshopPublishRecommendedTags => '推荐标签';
 
   @override
   String get workshopPublishNext => '下一步';
@@ -31152,6 +31613,9 @@ class L10nZh extends L10n {
 
   @override
   String get workshopPublishBadDescription => '简介最多 512 个字';
+
+  @override
+  String get workshopPublishBadCategory => '选一个有效分类';
 
   @override
   String get workshopPublishBadTags => '最多 8 个标签，每个不超过 32 个字，不能重复';

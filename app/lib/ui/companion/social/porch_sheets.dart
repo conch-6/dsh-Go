@@ -289,15 +289,19 @@ class _PairSheetState extends ConsumerState<_PairSheet> {
   Future<void> _accept(String text) async {
     if (_busy || text.trim().isEmpty) return;
     setState(() => _busy = true);
-    final pending = await runPorchAction(
-      context,
-      () => ref.read(companionSocialProvider.notifier).acceptInvite(text.trim()),
-    );
+    SocialPendingPair? pending;
+    try {
+      pending = await runPorchAction<SocialPendingPair?>(
+        context,
+        () => ref.read(companionSocialProvider.notifier).acceptInvite(text.trim()),
+      );
+    } finally {
+      // A raw store error (the database busy) passes through: the sheet can
+      // still be tried again.
+      if (mounted) setState(() => _busy = false);
+    }
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _sentTo = pending?.card.fishId ?? _sentTo;
-    });
+    setState(() => _sentTo = pending?.card.fishId ?? _sentTo);
   }
 
   Future<void> _dismiss({required bool close}) async {
@@ -320,8 +324,9 @@ class _PairSheetState extends ConsumerState<_PairSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final state = ref.watch(companionSocialProvider);
-    final paired = state.neighbors.where((n) => n.card.fishId == _sentTo).firstOrNull;
-    final pending = paired == null ? _pending(state) : null;
+    // A rescan of a saved neighbor (repairing a reinstall) waits for their answer first.
+    final pending = _pending(state);
+    final paired = pending == null ? state.neighbors.where((n) => n.card.fishId == _sentTo).firstOrNull : null;
     final Widget body;
     if (paired != null) {
       body = _Paired(key: const ValueKey('paired'), neighbor: paired);

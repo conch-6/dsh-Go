@@ -84,6 +84,7 @@ Write one visit as 1–4 pairs of spoken lines. Guest knocks first; host answers
 Let the next pair pick up an object or sound from the previous one. Stop when they have something to take home.
 The possible names are optional inspiration; choose a different name if it suits these fish better.
 Choose short names for the guest's gift and the host's return gift (draw the latter from the host's card).
+Connect the return gift to something the guest notices or does during the visit.
 These are the gifts exchanged in the scene. Let the fish refer to them naturally. For empty hands use guestGift: "".
 Each turn is one short spoken line, at most 120 characters. No speaker labels, stage directions or line breaks.
 Return only {"guestGift":"…","hostGift":"…","rounds":[{"guest":"…","host":"…"}]}.''',
@@ -111,7 +112,7 @@ Return only {"guestGift":"…","hostGift":"…","rounds":[{"guest":"…","host":
       system: '''$system
 The quoted scene already fixes guestGift and hostGift. Keep those exact names.
 Write two separate notes in the visiting fish's first person; the visitor came to the host's house.
-At home: 3–4 sentences. Recall a particular sight or sound; name the gifts exactly as in the two short labels.
+Back home, speak to the guest's owner in 3–4 sentences. Recall a particular sight or sound; name the gifts exactly as in the two short labels.
 For an empty-handed visit recall arriving without a parcel and name only the return gift.
 On the postcard left for the host's owner: 2–3 sentences about a moment at their home, as the visitor would write it.
 Let the two notes notice different things. Use ordinary sentence endings, one complete sentence per array item.
@@ -189,10 +190,14 @@ String visitText(Object? value, int? limit, {bool allowEmpty = false}) {
 
 final _lineBreak = RegExp(r'[\r\n\u000b\u000c\u0085\u2028\u2029]+');
 final _metaVoice = RegExp(
-  r'作为\s*(一[个名]\s*)?AI|主人让我|\bas an AI\b'
+  r'作为\s*(一[个名]\s*)?AI\b|主人让我|\bas an AI\b'
   r'|\bmy\s+owner\s+(?:asked|told)\s+me\s+to\b'
   r'|\bi\s+was\s+(?:asked|told)\s+by\s+my\s+owner\s+to\b'
-  r'|\b(?:my\s+owner\s+sent\s+me|i\s+was\s+sent\s+by\s+my\s+owner)\s+to\s+(?:visit|see\s+you)\b',
+  r'|\b(?:my\s+owner\s+sent\s+me|i\s+was\s+sent\s+by\s+my\s+owner)\s+to\s+(?:visit|see\s+you)\b'
+  // Match complete introductions at the start, leaving names, occupations and quoted descriptions alone.
+  r'|^(?:as\s+a\s+(?:large\s+)?language\s+model|i\s+am\s+an\s+AI\s+assistant'
+  r'|作为\s*(?:一[个名]\s*)?(?:大)?语言模型|我是\s*(?:一[个名]\s*)?AI\s*助手)'
+  r'(?=\s*(?:[,.!?;:，。！？；：]|$))',
   caseSensitive: false,
 );
 

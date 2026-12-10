@@ -25,7 +25,7 @@ export const MAX_DNA_ATTEMPTS = 64;
 const GITHUB_API_ORIGIN = 'https://api.github.com';
 const GITHUB_TIMEOUT_MS = 10_000;
 const GITHUB_USER_AGENT = 'dshgo-share (+https://go.chimneys.ai)';
-const BEARER_RE = /^Bearer\s+([A-Za-z0-9_.-]{1,255})$/;
+const BEARER_RE = /^Bearer\s+([A-Za-z0-9_.-]{1,255})$/i;
 
 export type GitHubFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -329,10 +329,44 @@ export class WhaleIslandRegistry {
     return Response.json(answer);
   }
 
+  private lookup(githubIds: number[]): Response {
+    this.ensureSchema();
+    const sql = this.state.storage.sql;
+    const unique = [...new Set(githubIds)];
+    const islands: Record<string, number> = {};
+    for (let offset = 0; offset < unique.length; offset += 500) {
+      const slice = unique.slice(offset, offset + 500);
+      const rows = sql
+        .exec<{ github_id: number; serial_no: number }>(
+          'SELECT github_id, serial_no FROM islands WHERE github_id IN (SELECT value FROM json_each(?))',
+          JSON.stringify(slice),
+        )
+        .toArray();
+      for (const row of rows) islands[String(row.github_id)] = row.serial_no;
+    }
+    return Response.json({ islands, totalClaimed: this.totalClaimed() });
+  }
+
   async fetch(request: Request): Promise<Response> {
     const pathname = new URL(request.url).pathname;
     if (request.method === 'GET' && pathname === '/stats') {
       return this.stats();
+    }
+    if (request.method === 'POST' && pathname === '/lookup') {
+      let body: { githubIds?: unknown };
+      try {
+        body = (await request.json()) as { githubIds?: unknown };
+      } catch {
+        return Response.json({ error: 'bad_request' }, { status: 400 });
+      }
+      if (
+        !Array.isArray(body?.githubIds) ||
+        body.githubIds.length > 2000 ||
+        !body.githubIds.every((id) => typeof id === 'number' && Number.isSafeInteger(id) && id >= 1)
+      ) {
+        return Response.json({ error: 'bad_request' }, { status: 400 });
+      }
+      return this.lookup(body.githubIds as number[]);
     }
     if (request.method === 'POST' && pathname === '/claim') {
       let body: { githubId?: unknown; handle?: unknown };

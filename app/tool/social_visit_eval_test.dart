@@ -10,6 +10,8 @@ import 'package:dsh_app/companion/social/social_card_drafter.dart';
 import 'package:dsh_app/companion/social/social_generation.dart';
 import 'package:dsh_app/companion/social/social_model_transport.dart';
 import 'package:dsh_app/companion/social/social_models.dart';
+import 'package:dsh_app/state/companion_agent_state.dart'
+    show companionAgentMemoryTransportProvider, companionSocialRouteProvider;
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/usage/usage_stats.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,6 +63,11 @@ void main() {
         overrides: [
           settingsProvider.overrideWithBuild((_, _) => AppSettings(apiKey: key, companionLightModel: model)),
           usageStatsProvider.overrideWith(() => usage),
+          // This key-only tool has no personal Host or character state to resolve.
+          companionSocialRouteProvider.overrideWith(
+            (ref) =>
+                () async => ref.read(companionAgentMemoryTransportProvider),
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -127,6 +134,14 @@ void main() {
           section.writeln();
         }
 
+        void showCard(String label, SocialCard card) {
+          show(
+            label,
+            '${card.fishName} · ${card.ownerAlias}\n${card.publicPersona}\n'
+            '${card.tags.join(' · ')}\n${card.greetingLine}',
+          );
+        }
+
         void showVisit(VisitOutcome visit) {
           show('对话', visit.transcript.map((line) => '${line.speaker.name}  ${line.text}').join('\n'));
           show('礼物和回礼', '${visit.guestGift}  /  ${visit.hostGift}');
@@ -142,11 +157,8 @@ void main() {
             persona: row['ownerPersona'] as String,
             variant: 0,
           );
-          show(
-            '外出名片',
-            '${draft.fishName} · ${draft.ownerAlias}\n${draft.publicPersona}\n'
-                '${draft.tags.join(' · ')}\n${draft.greetingLine}',
-          );
+          showCard('外出名片', draft);
+          showCard('对方名片文字（夹具原文；模型请求另经清理和裁剪）', _card(row['host'] as Map<String, dynamic>));
           phase = '串门';
           final gift = VisitGift.values.byName(row['gift'] as String);
           Future<VisitOutcome> run(SocialModel model) => DiplomaticRunner(model, () => locale).run(

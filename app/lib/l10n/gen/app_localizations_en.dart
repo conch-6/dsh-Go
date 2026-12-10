@@ -3073,7 +3073,9 @@ class L10nEn extends L10n {
   String get botsFeaturedPlugins => 'Featured plugins';
 
   @override
-  String get botsPluginSource => 'Plugin info from dshfind';
+  String botsPluginSource(String source) {
+    return 'Plugin info from $source';
+  }
 
   @override
   String get botsPromptIdeas => 'Try this';
@@ -5674,6 +5676,15 @@ class L10nEn extends L10n {
   String get companionLogHalf => 'Half-screen log';
 
   @override
+  String get companionOrbFrameHint => 'Drag to move her, pinch to resize';
+
+  @override
+  String get companionOrbFrameReset => 'Reset';
+
+  @override
+  String get companionOrbFrameDone => 'Done';
+
+  @override
   String get companionMenuHistory => 'View chat history';
 
   @override
@@ -5771,6 +5782,26 @@ class L10nEn extends L10n {
   @override
   String get companionGreetStargazer =>
       'Whoa, I saw the star you lit for DSH Go! With your light ahead, the deep sea isn\'t dark at all.';
+
+  @override
+  String companionGreetWorkshopLikes(int total) {
+    return 'Good news! Your Workshop creations have reached $total likes — people really love them.';
+  }
+
+  @override
+  String companionGreetWorkshopLikesWork(String title, int total) {
+    return 'Good news! Your “$title” has reached $total likes — people really love it.';
+  }
+
+  @override
+  String companionGreetWorkshopDownloads(int total) {
+    return 'Whoa, your Workshop creations have been installed $total times already!';
+  }
+
+  @override
+  String companionGreetWorkshopDownloadsWork(String title, int total) {
+    return 'Whoa, your “$title” has been installed $total times already!';
+  }
 
   @override
   String get companionWake => 'Mm... I wasn\'t asleep. Just resting my eyes.';
@@ -6018,7 +6049,7 @@ class L10nEn extends L10n {
   String get companionModelTitle => 'Her model';
 
   @override
-  String get companionModelFullHint => 'Her conversation\'s model; her screen remarks and memory use it too';
+  String get companionModelFullHint => 'Screen remarks and memory use it too';
 
   @override
   String get companionModelFlash => 'DeepSeek Flash';
@@ -11805,7 +11836,7 @@ class L10nEn extends L10n {
   String get hubPluginDetails => 'Plugin details';
 
   @override
-  String get hubPluginFeatured => 'Featured on dshfind';
+  String get hubPluginFeatured => 'Editor’s pick';
 
   @override
   String get hubPluginWebOnly => 'Web only';
@@ -12259,6 +12290,15 @@ class L10nEn extends L10n {
   String get easterEggBadgeVoyagerHint => 'Clue: Visit chimneys.ai above, or add a remote host';
 
   @override
+  String get easterEggBadgeWorkshopTitle => 'Workshop Creator';
+
+  @override
+  String get easterEggBadgeWorkshopDesc => 'Your creation is live in the Workshop for other captains to enjoy';
+
+  @override
+  String get easterEggBadgeWorkshopHint => 'Clue: Publish an approved creation in the Workshop';
+
+  @override
   String get stargazerBadgeTitle => 'Stargazer';
 
   @override
@@ -12475,33 +12515,50 @@ class L10nEn extends L10n {
   String get whaleIslandStarPromptPreviewBtn => 'Preview 3D';
 
   @override
-  String get whaleIslandPosterBtn => 'Poster';
+  String get whaleIslandPosterBtn => 'Card';
 
   @override
-  String get whaleIslandPosterTitle => 'Whale Island Collector Card';
+  String get whaleIslandPosterTitle => 'Whale Island card';
 
   @override
   String get whaleIslandPosterSave => 'Save to Photos';
 
   @override
-  String get whaleIslandPosterShare => 'Share Card';
+  String get whaleIslandPosterShare => 'Share card';
 
   @override
-  String get whaleIslandPosterSaved => 'Saved collector card to Photos';
+  String get whaleIslandPosterSaved => 'Saved to Photos';
 
   @override
   String get whaleIslandPosterSaveFailed => 'Couldn\'t save—try system share instead';
 
   @override
-  String get whaleIslandPosterSubtitle => '1 of 829,440 unique dioramas · Numbered edition';
+  String get whaleIslandPosterUnlitHint => 'Star DSH Go to get your number';
 
   @override
-  String get whaleIslandPosterUnlitHint => 'Preview edition · Star on GitHub to engrave your number';
+  String get whaleIslandCardUnnumbered => 'Whale Island · unnumbered';
 
   @override
-  String whaleIslandGithubIdTag(int id) {
-    return 'ID #$id';
-  }
+  String get whaleIslandCardPalette => 'Card colours';
+
+  @override
+  String get whaleIslandCardVerseCreamStudio => 'Afternoon light on the canvas.\nNothing is in a hurry.';
+
+  @override
+  String get whaleIslandCardVerseMidnightGalaxy => 'Deep in the night,\nthe stars and the lamp are still awake.';
+
+  @override
+  String get whaleIslandCardVerseForestLetter =>
+      'Halfway through a letter,\nthe trees outside turned a little greener.';
+
+  @override
+  String get whaleIslandCardVerseSunsetAmber => 'As the sun went down,\nthe little house lit up.';
+
+  @override
+  String get whaleIslandCardVerseDeepseaCabin => 'Outside, the deep sea.\nInside, a warm lamp.';
+
+  @override
+  String get whaleIslandCardVerseSakuraLoft => 'The tea half cold,\nthe blossoms still falling.';
 
   @override
   String get iosSaveToFiles => 'Save to Files';
@@ -13588,8 +13645,131 @@ class L10nEn extends L10n {
 
   @override
   String marketCombinedCount(int count) {
-    return '$count plugins';
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count plugins', one: '1 plugin');
+    return '$_temp0';
   }
+
+  @override
+  String get marketViewOfficial => 'DSH Go Market';
+
+  @override
+  String get marketViewCommunity => 'Community';
+
+  @override
+  String get marketAllCategories => 'All categories';
+
+  @override
+  String get marketResetFilters => 'Reset filters';
+
+  @override
+  String get marketNoFilteredPlugins => 'No matching plugins';
+
+  @override
+  String get marketSourcePro => 'DSH Market Pro';
+
+  @override
+  String get marketSourceDshfind => 'dshfind';
+
+  @override
+  String get marketSwitchSource => 'Switch source';
+
+  @override
+  String get marketSourceNotePro =>
+      'Third-party community directory maintained by Bruce Van (MIT). Not an official DSH Go service; listing is not a security review.';
+
+  @override
+  String get marketSourceNoteDshfind =>
+      'Third-party community directory from dshfind. Not an official DSH Go service; listing is not a security review.';
+
+  @override
+  String get marketOfficialEmpty => 'No plugins in the official market yet';
+
+  @override
+  String get marketTagsTitle => 'Tags';
+
+  @override
+  String get marketFeaturesTitle => 'DSH Go features';
+
+  @override
+  String get marketFeatureNativeSlots => 'Native slots';
+
+  @override
+  String get marketFeatureNativeCards => 'Native cards';
+
+  @override
+  String get marketFeatureMedia => 'Media generation';
+
+  @override
+  String get marketFeatureSettingsPage => 'Native settings';
+
+  @override
+  String get marketGitBadge => 'Git';
+
+  @override
+  String get marketGitInstallNote => 'This plugin installs from a Git repository and requires access to GitHub.';
+
+  @override
+  String get marketSortLabel => 'Sort';
+
+  @override
+  String get marketSortDefault => 'Default';
+
+  @override
+  String get marketSortTrending => 'Trending';
+
+  @override
+  String get marketSortDownloads => 'Most installed';
+
+  @override
+  String get marketSortLikes => 'Most liked';
+
+  @override
+  String get marketSortNewest => 'Newest';
+
+  @override
+  String get marketStatsDownloads => 'Installs';
+
+  @override
+  String get marketStatsLikes => 'Likes';
+
+  @override
+  String get marketLikeAction => 'Like';
+
+  @override
+  String get marketLikedAction => 'Liked';
+
+  @override
+  String get marketLikeRateLimited => 'Too many requests. Try again shortly.';
+
+  @override
+  String get marketLikeFailed => 'Couldn\'t save. Try again later.';
+
+  @override
+  String get marketReactionsTitle => 'Community impressions';
+
+  @override
+  String get marketReactionsHint => 'Pick up to 2';
+
+  @override
+  String get marketReactionsLimitNotice => 'You can choose up to 2 tags';
+
+  @override
+  String get marketReactionStable => 'Reliable';
+
+  @override
+  String get marketReactionAdapted => 'Well adapted';
+
+  @override
+  String get marketReactionUseful => 'Useful';
+
+  @override
+  String get marketReactionCute => 'Great look';
+
+  @override
+  String get marketReactionPolished => 'Polished';
+
+  @override
+  String get marketReactionFun => 'Fun';
 
   @override
   String get mediaGenerateTile => 'Create';
@@ -17748,9 +17928,9 @@ class L10nEn extends L10n {
   String get pluginsAll => 'All';
 
   @override
-  String pluginsMarketCount(int count) {
+  String pluginsMarketCount(int count, String source) {
     String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count plugins', one: '1 plugin');
-    return '$_temp0 · from dshfind';
+    return '$_temp0 · from $source';
   }
 
   @override
@@ -18707,6 +18887,50 @@ class L10nEn extends L10n {
 
   @override
   String get pluginsLoadRemoteLogs => 'Check the engine logs on this host.';
+
+  @override
+  String get pluginsWorkshopSection => 'Workshop items';
+
+  @override
+  String pluginsWorkshopCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count workshop items',
+      one: '1 workshop item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pluginsWorkshopNotFound => 'Not found in Workshop';
+
+  @override
+  String get pluginsWorkshopUnavailable => 'Not available from Workshop';
+
+  @override
+  String get pluginsWorkshopNeedHostForPlugins => 'Connect a host that can install plugins';
+
+  @override
+  String get pluginsWorkshopShareTitle => 'Share setup';
+
+  @override
+  String get pluginsWorkshopShareDefaultName => 'My setup';
+
+  @override
+  String get pluginsWorkshopShareNameHint => 'Setup name (optional)';
+
+  @override
+  String get pluginsWorkshopKindPet => 'Pixel pet';
+
+  @override
+  String get pluginsWorkshopKindCompanion => 'Companion';
+
+  @override
+  String get pluginsWorkshopKindTheme => 'Theme';
+
+  @override
+  String get pluginsWorkshopInstallFailed => 'Couldn’t install from Workshop';
 
   @override
   String get plugslotsSurfaceComposerTools => 'Plus panel tools';
@@ -21748,6 +21972,13 @@ class L10nEn extends L10n {
   String get searchKwQuickPanel => 'swipe,left swipe,shortcuts,gesture,quick panel,quick access';
 
   @override
+  String get searchNeedsSlimShown => 'Put away in Simple mode';
+
+  @override
+  String get searchKwSlimMode =>
+      'simple,simplify,hide,declutter,too many features,bloat,companion,room,tavern,pet,whale island,community,forum';
+
+  @override
   String get selfUpdateTransport => 'Installation route';
 
   @override
@@ -23108,6 +23339,65 @@ class L10nEn extends L10n {
   String shellQuickPanelHint(String path) {
     return 'Change these in $path';
   }
+
+  @override
+  String get slimTitle => 'Simple mode';
+
+  @override
+  String get slimFooter =>
+      'Only what\'s on shows up; anything off leaves the drawer, Settings and the tips. Its data stays, and it comes back when you turn it on. Putting the companion room away also turns off Stay with me.';
+
+  @override
+  String slimInterfaceValue(String mode) {
+    return '$mode · Simple';
+  }
+
+  @override
+  String get slimPets => 'Pet';
+
+  @override
+  String get slimWhaleIsland => 'Whale Island card';
+
+  @override
+  String get slimCompanionDetail => 'Someone to talk to who remembers you';
+
+  @override
+  String get slimTavernDetail => 'Import a character card and start a story';
+
+  @override
+  String get slimPetsDetail => 'The little pet keeping you company in chats';
+
+  @override
+  String get slimWhaleIslandDetail => 'A one-of-a-kind 3D island, just yours';
+
+  @override
+  String get slimCommunityDetail => 'The forum and the groups';
+
+  @override
+  String get slimStepTitle => 'Keep it simple?';
+
+  @override
+  String get slimStepMessage =>
+      'DSH Go does a lot. Put away what you won\'t use; change it anytime in Settings › Interface.';
+
+  @override
+  String get slimStepFull => 'Everything';
+
+  @override
+  String get slimStepFullDetail => 'Every feature stays';
+
+  @override
+  String get slimStepSlimDetail => 'Leave out what you won\'t use';
+
+  @override
+  String get slimPickTitle => 'What won\'t you use?';
+
+  @override
+  String get slimPickMessage =>
+      'Ticked ones are put away with their data kept. Bring them back anytime in Settings › Interface.';
+
+  @override
+  String get slimPickConfirm => 'Put these away';
 
   @override
   String get porchTab => 'Porch';
@@ -25618,13 +25908,14 @@ class L10nEn extends L10n {
   String get tavernNext => 'Next reply';
 
   @override
-  String get tavernErrorNoKey => 'Add a DeepSeek API key in Settings first';
+  String get tavernErrorNoKey =>
+      'Set up a model in Tavern settings first: a DeepSeek API key, or a channel of your own';
 
   @override
-  String get tavernKeyMissing => 'No DeepSeek API key yet';
+  String get tavernKeyMissing => 'No model yet: add a DeepSeek key, or a channel';
 
   @override
-  String get tavernKeyMissingAction => 'Add key';
+  String get tavernKeyMissingAction => 'Set up';
 
   @override
   String get tavernErrorBadKey => 'The API key was refused; check it in Settings';
@@ -27552,7 +27843,7 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get tavernComposerNoKey => 'Add a key to begin';
+  String get tavernComposerNoKey => 'Set up a model to begin';
 
   @override
   String get tavernWriteOwn => 'Write your own character';
@@ -28679,6 +28970,17 @@ class L10nEn extends L10n {
 
   @override
   String get tavernChannelCopyFromApp => 'Copy from the app\'s channels';
+
+  @override
+  String get tavernSetupDeepSeek => 'Add a DeepSeek API key';
+
+  @override
+  String get tavernSetupChannelNote => 'A third-party, relay or local model';
+
+  @override
+  String tavernChannelFromApp(String name) {
+    return 'The tavern now uses “$name” from the app';
+  }
 
   @override
   String get tavernModelName => 'Model name';
@@ -31379,6 +31681,70 @@ class L10nEn extends L10n {
   String get viewPlaybackSpeed => 'Playback speed';
 
   @override
+  String get visitCalendarTitle => 'Days you came by';
+
+  @override
+  String get visitStreakLabel => 'In a row';
+
+  @override
+  String visitDaysUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'days', one: 'day');
+    return '$_temp0';
+  }
+
+  @override
+  String get visitThisMonth => 'This month';
+
+  @override
+  String get visitInAll => 'In all';
+
+  @override
+  String get visitMonthPrevious => 'Previous month';
+
+  @override
+  String get visitMonthNext => 'Next month';
+
+  @override
+  String visitDayCame(String date) {
+    return '$date, came by';
+  }
+
+  @override
+  String get visitMilestoneFirst => 'Your first bubble — welcome to the sea';
+
+  @override
+  String get visitMilestone3 => 'Three days in a row — the whale remembers you';
+
+  @override
+  String get visitMilestone7 => 'A whole week — a familiar face by the sea';
+
+  @override
+  String get visitMilestone14 => 'Two weeks straight — even the waves know you';
+
+  @override
+  String get visitMilestone30 => 'Thirty days — a month of bubbles';
+
+  @override
+  String get visitMilestone100 => 'A hundred days — part of this sea is yours';
+
+  @override
+  String get visitMilestone365 => 'A whole year — thank you for every day';
+
+  @override
+  String visitTopLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count days here', one: '$count day here');
+    return '$_temp0';
+  }
+
+  @override
+  String visitStarsLine(int stars) {
+    final intl.NumberFormat starsNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final String starsString = starsNumberFormat.format(stars);
+
+    return '$starsString stars on GitHub';
+  }
+
+  @override
   String get voiceSettingsTitle => 'Voice';
 
   @override
@@ -31950,7 +32316,49 @@ class L10nEn extends L10n {
   String get workshopKindCompanion => 'Companions';
 
   @override
-  String get workshopSearchHint => 'Search by name or author';
+  String get workshopKindTheme => 'Themes';
+
+  @override
+  String get workshopSearchHint => 'Search works, authors, or tags';
+
+  @override
+  String get workshopCategoryAll => 'All categories';
+
+  @override
+  String get workshopCategoryAi => 'AI';
+
+  @override
+  String get workshopCategoryGame => 'Games';
+
+  @override
+  String get workshopCategoryAnimal => 'Animals';
+
+  @override
+  String get workshopCategoryAnime => 'Anime';
+
+  @override
+  String get workshopCategoryDsh => 'DSH';
+
+  @override
+  String get workshopCategoryFandom => 'Fandom';
+
+  @override
+  String get workshopCategoryMinimal => 'Minimal';
+
+  @override
+  String get workshopCategoryGlass => 'Glass';
+
+  @override
+  String get workshopCategoryRetro => 'Retro';
+
+  @override
+  String get workshopCategoryOriginal => 'Original';
+
+  @override
+  String get workshopCategoryOther => 'Other';
+
+  @override
+  String get workshopResetFilters => 'Reset filters';
 
   @override
   String get workshopGet => 'Get';
@@ -31973,7 +32381,7 @@ class L10nEn extends L10n {
   String get workshopNoMatchTitle => 'No matches';
 
   @override
-  String get workshopNoMatchMessage => 'Try another name or author.';
+  String get workshopNoMatchMessage => 'Try another keyword or reset your filters.';
 
   @override
   String get workshopUnavailableTitle => 'The Workshop can\'t be opened right now';
@@ -32000,6 +32408,9 @@ class L10nEn extends L10n {
 
   @override
   String get workshopStatLicense => 'License';
+
+  @override
+  String get workshopStatUpdated => 'Updated';
 
   @override
   String get workshopAbout => 'About';
@@ -32054,6 +32465,45 @@ class L10nEn extends L10n {
 
   @override
   String get workshopInstallDoneCompanion => 'Installed! Meet her in the Companion Room.';
+
+  @override
+  String get workshopInstallDoneTheme => 'Installed! Switch to it under Appearance.';
+
+  @override
+  String get workshopThemePreviewAction => 'Preview theme';
+
+  @override
+  String get workshopThemePreviewTitle => 'Theme preview';
+
+  @override
+  String get workshopThemePreviewLoading => 'Preparing preview…';
+
+  @override
+  String get workshopThemePreviewTabChat => 'Chat';
+
+  @override
+  String get workshopThemePreviewTabNew => 'New chat';
+
+  @override
+  String get workshopThemePreviewLight => 'Light';
+
+  @override
+  String get workshopThemePreviewDark => 'Dark';
+
+  @override
+  String get workshopThemePreviewApplyApp => 'Try across the app';
+
+  @override
+  String get workshopThemePreviewApplyHint => 'In-memory preview only — exiting restores your current theme.';
+
+  @override
+  String get workshopThemePreviewStop => 'Exit preview';
+
+  @override
+  String get workshopThemePreviewInstall => 'Install now';
+
+  @override
+  String get workshopThemePreviewActiveBanner => 'Previewing across the app — closes cleanly on exit';
 
   @override
   String get workshopInstallDoneRefreshIssue =>
@@ -32409,10 +32859,28 @@ class L10nEn extends L10n {
   String get workshopInstalledDismissFailure => 'Got it';
 
   @override
+  String get workshopInstalledShareSetup => 'Share my setup';
+
+  @override
+  String get workshopInstalledShareSetupHint => 'Share installed Workshop items and plugins as one code';
+
+  @override
   String get workshopMinePublish => 'Submit';
 
   @override
   String get workshopMinePublishHint => 'Shows up in Discover once approved';
+
+  @override
+  String get workshopMineCreatorStats => 'Creator stats';
+
+  @override
+  String get workshopMineCreatorWorks => 'Approved works';
+
+  @override
+  String get workshopMineCreatorDownloads => 'Total installs';
+
+  @override
+  String get workshopMineCreatorLikes => 'Total likes';
 
   @override
   String get workshopMineSignInTitle => 'Submissions belong to a GitHub account';
@@ -32720,10 +33188,19 @@ class L10nEn extends L10n {
   String get workshopPublishSectionAbout => 'About (optional)';
 
   @override
+  String get workshopPublishCategory => 'Category';
+
+  @override
+  String get workshopPublishCategoryHelper => 'Optional — helps people browse by category';
+
+  @override
   String get workshopPublishTags => 'Tags';
 
   @override
   String get workshopPublishTagsHelper => 'Separate with commas, up to 8';
+
+  @override
+  String get workshopPublishRecommendedTags => 'Suggested tags';
 
   @override
   String get workshopPublishNext => 'Next';
@@ -32751,6 +33228,9 @@ class L10nEn extends L10n {
 
   @override
   String get workshopPublishBadDescription => 'Up to 512 characters';
+
+  @override
+  String get workshopPublishBadCategory => 'Choose a valid category';
 
   @override
   String get workshopPublishBadTags => 'Up to 8 tags of 32 characters each, with no repeats';

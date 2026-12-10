@@ -63,6 +63,7 @@ import '../../state/safe_mode_state.dart';
 import '../../state/session_modes.dart';
 import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
+import '../../state/slim_mode_state.dart';
 import '../../state/usage_state.dart';
 import '../../state/voice_state.dart';
 import '../../state/voice_model_state.dart';
@@ -2151,6 +2152,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                       suggestions: ref.watch(settingsProvider.select((s) => s.chatSuggestions))
                                           ? defaultSuggestions
                                           : const [],
+                                      tips: defaultTips(hidden: ref.watch(slimModeProvider.select((s) => s.hidden))),
                                       connecting: connAsync.isLoading,
                                       starting: starting,
                                       tidying: tidying,
@@ -2276,21 +2278,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                   // The page's own backdrop again under the composer area: content
                   // scrolled behind the composer and strip fades into it, so the
                   // gaps between them show the background, never a sliver of text.
-                  // Solid from 12 below the column's top; at rest the 20dp fade
-                  // stops inside the list's 8dp bottom padding so the last message
-                  // stays crisp, and widens to 32dp with progressive blur once
-                  // messages extend toward the composer.
+                  // Empty / idle new-chat views pad strictly above the composer and
+                  // omit the veil (matching [ChatHeader]'s [TopFade]) so the
+                  // wallpaper stays one uninterrupted surface. In a conversation,
+                  // the 20dp rest fade stops inside the list's 8dp bottom padding
+                  // and widens to 44dp with progressive blur while scrolled.
                   LayoutId(
                     id: _Slot.veil,
-                    child: ValueListenableBuilder<double>(
-                      valueListenable: _bottomScrolled,
-                      builder: (context, t, _) {
-                        final feather = sessionId == null || idleBlank
-                            ? _ChatLayout.bottomRestFeather
-                            : lerpDouble(_ChatLayout.bottomRestFeather, _ChatLayout.bottomFeather, t)!;
-                        return BackdropVeil(solidHeight: _veilHeight, feather: feather);
-                      },
-                    ),
+                    child: sessionId == null || idleBlank
+                        ? const SizedBox.shrink()
+                        : ValueListenableBuilder<double>(
+                            valueListenable: _bottomScrolled,
+                            builder: (context, t, _) {
+                              final feather = lerpDouble(_ChatLayout.bottomRestFeather, _ChatLayout.bottomFeather, t)!;
+                              return BackdropVeil(solidHeight: _veilHeight, feather: feather);
+                            },
+                          ),
                   ),
                   LayoutId(
                     id: _Slot.header,

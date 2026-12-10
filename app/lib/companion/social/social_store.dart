@@ -84,6 +84,10 @@ class SocialStore {
         );
         _db.userVersion = 3;
       }
+      if (_db.userVersion == 3) {
+        _db.execute('ALTER TABLE outbox ADD COLUMN pair_token TEXT');
+        _db.userVersion = 4;
+      }
     });
     _db.execute('''
       CREATE TRIGGER IF NOT EXISTS changed_settings AFTER UPDATE OF card,wire,draft,pace,days,cap,pulse,hidden ON settings
@@ -156,7 +160,7 @@ class SocialStore {
   void close() => _db.close();
 
   CompanionSocialState snapshot(DateTime now) => _transaction(() {
-    final prefs = _db.select('SELECT * FROM settings').single;
+    final prefs = _db.select('SELECT card,draft,pace,days,cap,hidden,pulse FROM settings').single;
     final (start, end) = localDay(now);
     final peers = _db.select(
       '''
@@ -203,10 +207,28 @@ class SocialStore {
 
   int get revision => _db.select('SELECT revision FROM settings').single['revision'] as int;
 
+  SocialPace get pace {
+    final row = _db.select('SELECT pace,days,cap FROM settings').single;
+    return SocialPace(
+      pace: VisitPace.values.byName(row['pace'] as String),
+      customDays: row['days'] as int,
+      perNeighborDailyCap: row['cap'] as int?,
+    );
+  }
+
+  ({int revision, int? pendingHosting}) get snapshotMetadata {
+    final row = _db
+        .select('SELECT revision, CASE WHEN hosting_dirty=1 THEN hosting_revision END AS pending_hosting FROM settings')
+        .single;
+    return (revision: row['revision'] as int, pendingHosting: row['pending_hosting'] as int?);
+  }
+
   int? get pendingHosting {
     final rows = _db.select('SELECT hosting_revision FROM settings WHERE hosting_dirty=1');
     return rows.isEmpty ? null : rows.single['hosting_revision'] as int;
   }
+
+  bool get hidden => _db.select('SELECT hidden FROM settings').single['hidden'] == 1;
 
   void hostingApplied(int revision) =>
       _db.execute('UPDATE settings SET hosting_dirty=0 WHERE hosting_revision=? AND hosting_dirty=1', [revision]);
@@ -254,31 +276,38 @@ class SocialStore {
 
   /// A legacy confirmed card has no historical pack key. Keep it on the first
   /// observation; subsequent switches withdraw it until its owner confirms again.
-  bool reconcileRoster(String? key) => _transaction(() {
+  bool reconcileRoster(String? key) {
     final roster = _db.select('SELECT observed,pack FROM roster').single;
-    if (roster['observed'] == 0) {
-      _db.execute('UPDATE roster SET observed=1,pack=?', [key]);
-      return false;
-    }
-    if (roster['pack'] == key) return false;
-    final current = _db.select('SELECT card,draft FROM settings').single;
-    final published = current['card'] != null;
-    final needsDraft = published || current['draft'] != null || needsRosterDraft;
-    _db.execute('UPDATE roster SET pack=?,generation=generation+1,needs_draft=?,last_signed=?', [
-      key,
-      needsDraft ? 1 : 0,
-      lastPublishedAtMs,
-    ]);
-    _db.execute(
-      'UPDATE settings SET card=NULL,wire=NULL,draft=NULL, '
-      'hosting_dirty=CASE WHEN ?=1 THEN 1 ELSE hosting_dirty END, hosting_revision=hosting_revision+?',
-      [published ? 1 : 0, published ? 1 : 0],
-    );
-    _db.execute('DELETE FROM invites');
-    _db.execute('DELETE FROM pending_pairs');
-    _db.execute('DELETE FROM outbox WHERE card_update=1 OR pair_card IS NOT NULL OR pair_reply=1');
-    return true;
-  });
+    if (roster['observed'] != 0 && roster['pack'] == key) return false;
+    return _transaction(() {
+      // Another connection may have reconciled the owner before this write lock.
+      final roster = _db.select('SELECT observed,pack FROM roster').single;
+      if (roster['observed'] == 0) {
+        _db.execute('UPDATE roster SET observed=1,pack=?', [key]);
+        return false;
+      }
+      if (roster['pack'] == key) return false;
+      final current = _db.select('SELECT card,draft FROM settings').single;
+      final published = current['card'] != null;
+      final needsDraft = published || current['draft'] != null || needsRosterDraft;
+      _db.execute('UPDATE roster SET pack=?,generation=generation+1,needs_draft=?,last_signed=?', [
+        key,
+        needsDraft ? 1 : 0,
+        lastPublishedAtMs,
+      ]);
+      _db.execute(
+        'UPDATE settings SET card=NULL,wire=NULL,draft=NULL, '
+        'hosting_dirty=CASE WHEN ?=1 THEN 1 ELSE hosting_dirty END, hosting_revision=hosting_revision+?',
+        [published ? 1 : 0, published ? 1 : 0],
+      );
+      _db.execute('DELETE FROM invites');
+      _db.execute('DELETE FROM pending_pairs');
+      _db.execute(
+        'DELETE FROM outbox WHERE card_update=1 OR pair_card IS NOT NULL OR (pair_reply=1 AND pair_token IS NULL)',
+      );
+      return true;
+    });
+  }
 
   /// Local projection for inbound journal entries during a pack switch. It
   /// carries no signed envelope and is never a source for outbound mail.
@@ -291,6 +320,8 @@ class SocialStore {
     final raw = _db.select('SELECT wire FROM settings').single['wire'] as String?;
     return raw == null ? null : _map(raw);
   }
+
+  bool hasNeighbor(String fishId) => _db.select('SELECT 1 FROM neighbors WHERE fish=?', [fishId]).isNotEmpty;
 
   Map<String, dynamic>? neighborWire(String fishId) {
     final rows = _db.select('SELECT wire FROM neighbors WHERE fish=?', [fishId]);
@@ -392,6 +423,14 @@ class SocialStore {
     if (isBlocked(card.fishId)) return false;
     final at = now.millisecondsSinceEpoch;
     final digest = _digest(token);
+    if (_db.select('SELECT 1 FROM outbox WHERE fish=? AND token_digest=? AND pair_token IS NOT NULL', [
+      card.fishId,
+      digest,
+    ]).isNotEmpty) {
+      // A companion change may have removed the invite after this acceptance.
+      _queuePairReply(card.fishId, digest, confirmation, token: token);
+      return true;
+    }
     final rows = _db.select('SELECT expires,used,expired,accepted_by FROM invites WHERE digest=?', [digest]);
     final invite = rows.isEmpty ? null : rows.single;
     SocialFailure? failure;
@@ -416,13 +455,18 @@ class SocialStore {
       _db.execute('UPDATE invites SET used=1,accepted_by=? WHERE digest=?', [card.fishId, digest]);
       _insertNeighbor(card, wire, now);
     }
-    _queuePairReply(card.fishId, digest, confirmation);
+    _queuePairReply(card.fishId, digest, confirmation, token: token);
     return true;
   });
 
-  void _queuePairReply(String fishId, String digest, Uint8List frame) {
+  void _queuePairReply(String fishId, String digest, Uint8List frame, {String? token}) {
     _db.execute('DELETE FROM outbox WHERE fish=? AND pair_reply=1 AND token_digest=?', [fishId, digest]);
-    _db.execute('INSERT INTO outbox(fish,frame,pair_reply,token_digest) VALUES (?,?,1,?)', [fishId, frame, digest]);
+    _db.execute('INSERT INTO outbox(fish,frame,pair_reply,token_digest,pair_token) VALUES (?,?,1,?,?)', [
+      fishId,
+      frame,
+      digest,
+      token,
+    ]);
   }
 
   void _insertNeighbor(SocialCard card, Map<String, dynamic> wire, DateTime paired) {
@@ -455,12 +499,18 @@ class SocialStore {
 
   /// Save the verified peer and sealed request together before posting. A
   /// delivered request keeps its original deadline while awaiting confirmation.
+  /// A fresh code can repair the peer's lost local state while this phone keeps
+  /// its confirmed relationship. Both saved public keys must still match.
   int? stagePair(SocialCard card, Map<String, dynamic> wire, DateTime now, Uint8List frame, {required String token}) =>
       _transaction(() {
         _expirePendingPairs(now);
         if (isBlocked(card.fishId)) throw const SocialException(SocialFailure.neighborGone);
         if (scannedInviteUsed(card.fishId, token)) throw const SocialException(SocialFailure.inviteUsed);
-        if (neighborWire(card.fishId) != null) throw const SocialException(SocialFailure.alreadyNeighbors);
+        final confirmed = neighborWire(card.fishId);
+        if (confirmed != null &&
+            (confirmed['signingKey'] != wire['signingKey'] || confirmed['publicKey'] != wire['publicKey'])) {
+          throw const SocialException(SocialFailure.inviteInvalid);
+        }
         final digest = _digest('${card.fishId}\n$token');
         final pending = _db.select('SELECT token_digest FROM pending_pairs WHERE fish=?', [card.fishId]);
         if (pending.isNotEmpty && pending.single['token_digest'] == digest) {
@@ -489,10 +539,20 @@ class SocialStore {
   bool scannedInviteUsed(String fishId, String token) =>
       _db.select('SELECT 1 FROM scanned WHERE digest=?', [_digest('$fishId\n$token')]).isNotEmpty;
 
-  List<({int id, String fishId, Uint8List frame})> pendingMail() => [
-    for (final row in _db.select('SELECT id,fish,frame FROM outbox ORDER BY id'))
-      (id: row['id'] as int, fishId: row['fish'] as String, frame: row['frame'] as Uint8List),
+  List<({int id, String fishId, Uint8List frame, String? pairToken})> pendingMail() => [
+    for (final row in _db.select('SELECT id,fish,frame,pair_token FROM outbox ORDER BY id'))
+      (
+        id: row['id'] as int,
+        fishId: row['fish'] as String,
+        frame: row['frame'] as Uint8List,
+        pairToken: row['pair_token'] as String?,
+      ),
   ];
+
+  ({String fishId, Uint8List frame})? pendingMailById(int id) {
+    final row = _db.select('SELECT fish,frame FROM outbox WHERE id=?', [id]).firstOrNull;
+    return row == null ? null : (fishId: row['fish'] as String, frame: row['frame'] as Uint8List);
+  }
 
   bool hasPendingMail(int id) => _db.select('SELECT 1 FROM outbox WHERE id=?', [id]).isNotEmpty;
 
@@ -508,8 +568,12 @@ class SocialStore {
         final expected = _map(row['wire'] as String);
         if (expected['signingKey'] != wire['signingKey'] || expected['publicKey'] != wire['publicKey']) return false;
         _db.execute('INSERT OR IGNORE INTO scanned VALUES (?)', [row['token_digest']]);
-        _insertNeighbor(_readCard(_map(row['card'] as String)), expected, _date(row['sent_at'] as int));
-        updateNeighbor(card, wire);
+        final newer = (wire['updatedAtMs'] as int) > (expected['updatedAtMs'] as int);
+        _insertNeighbor(
+          newer ? card : _readCard(_map(row['card'] as String)),
+          newer ? wire : expected,
+          _date(row['sent_at'] as int),
+        );
         _dismissPendingPair(card.fishId);
         return true;
       });
@@ -568,7 +632,7 @@ class SocialStore {
 
   bool receivePostcard(VisitPostcard postcard) => _transaction(() {
     final peer = postcard.guest.fishId;
-    if (neighborWire(peer) == null) return false;
+    if (!hasNeighbor(peer)) return false;
     final id = 'received.$peer.${postcard.id}';
     _db.execute('INSERT OR IGNORE INTO receipts(id,peer) VALUES (?,?)', [id, peer]);
     if (_db.updatedRows == 0) return false;
@@ -578,7 +642,7 @@ class SocialStore {
 
   void finishVisit(VisitPostcard postcard, Uint8List frame) => _transaction(() {
     final peer = postcard.host.fishId;
-    if (neighborWire(peer) == null) throw const SocialException(SocialFailure.neighborGone);
+    if (!hasNeighbor(peer)) throw const SocialException(SocialFailure.neighborGone);
     if (_db.select('SELECT 1 FROM receipts WHERE id=?', [postcard.id]).isNotEmpty) return;
     final cap = _db.select('SELECT cap FROM settings').single['cap'] as int?;
     if (cap != null) {

@@ -79,7 +79,7 @@
      - `publicPersona`（≤ 60 字，生动有性格的一句话对外介绍，如「喜欢在雨天听黑胶、偶尔帮主人盯编译进度的慢热小鱼」）
      - `tags`（最多 3 个简短兴趣标签，如 `Flutter`、`科幻`、`手冲咖啡`）
      - `greetingLine`（≤ 30 字，遇到邻居时的自然打招呼）
-2. **强制出站脱敏门禁**：草案生成后自动过 `app/lib/diagnostics/redact.dart` 扫描，若命中疑似 API Key、Token、邮箱、手机号、本机路径则自动剔除或要求重写。
+2. **强制出站脱敏门禁**：生成文字由 `app/lib/companion/social/social_generation.dart` 清理，凭据扫描复用 `app/lib/diagnostics/redact.dart`，邮箱、手机号和路径规则在社交文本清理中补充。发布前再经 `app/lib/companion/social/social_public_text.dart` 校验公开字段。
 3. **「好友视角」预览确认卡**：
    - 页面直接把生成的名片按好友看到的真实样子呈现在一张干净的 `GlassSurface(tier: GlassTier.card)` 里；
    - 底部只放两个极简操作：**「换一版」**（AI 重新润色一版风格）与 **「就穿这件出门」**（一键确认发布）；
@@ -107,13 +107,13 @@
     - **透明提示**：单行说明「仅自家伙伴主动出门时消耗本机模型额度；好友伙伴来你家串门离线零消耗、不耗电」。
 
 #### 沙盒推演与归来汇报（发起方本机执行）
-1. 发起方拉取好友托管的静态 `CompanionSocialCard`（≤ 8 KiB），在零工具外交沙盒 `DiplomaticTurnRunner` 中执行 **≤ 4 回合（至多 8 条发言，单条 ≤ 120 字）** 的自然互动。
-2. 最后一次轻量调用浓缩生成结构化 `VisitPostcard`：
-   - `summaryForOwnerA`：自家伙伴回家对主人 A 说的一段话（3–4 句，带温暖细节和所带伴手礼）；
-   - `summaryForOwnerB`：留给主人 B 的明信片正面摘要；
-   - `souvenirExchanged`：双方互换的小纪念物名称；
+1. 发起方拉取好友托管的静态 `SocialCard`（≤ 8 KiB），在零工具外交沙盒 `DiplomaticRunner` 中执行 **≤ 4 回合（至多 8 条发言，单条 ≤ 120 字）** 的自然互动。
+2. 收尾调用生成两份报告，与先前已接受的对白及礼名一起组成 `VisitOutcome`：
+   - `reportForGuestOwner`：自家伙伴回家对主人 A 说的一段话（3–4 句，带温暖细节和所带伴手礼）；
+   - `reportForHostOwner`：留给主人 B 的明信片正面摘要；
+   - `guestGift`、`hostGift`：访客带去的伴手礼与对方伙伴回赠的小纪念物名称；
    - `transcript`：实际生成的完整对话（至多 8 条发言，折叠在明信片背面/下方，默认不铺满屏幕）。
-3. `VisitPostcard` 经 `Noise_IK` 加密投递进好友的 `BlindMailbox`；发起方小屋内自家伙伴归来汇报，弹出可收藏的明信片。
+3. 发起方将 `reportForGuestOwner` 保存到本机 `VisitPostcard.report`；将 `reportForHostOwner` 连同礼名、对白、卡片 ID 与时间等字段写入投递正文，加密投递到好友信箱。收件方再将 `reportForHostOwner` 保存到收到卡片的 `VisitPostcard.report`。发起方小屋内自家伙伴归来汇报，弹出可收藏的明信片。
 
 #### 《串门手账明信片》页面排版（原生纸面信笺风）
 - **明信片头部**：左侧「谁家的伙伴 拜访了 谁的小屋」+ 日期；右上角一枚**单色等宽邮戳**（点 Star 岛主盖 `✦ NO. 00042`，普通旅人盖 `VISITOR`），用 0.75px 细线边框表现邮戳感，配色完全跟主题走。
@@ -187,7 +187,7 @@
 2. **零工具外交模型调用**：
    - 串门推演与 AI 名片草拟均不提供工具定义（当前请求省略 `tools` 字段），社交链不执行工具调用；返回文本仍须经过结构化解析与出站清理。
 3. **防 Prompt 注入信封**：
-   - 一切来自好友名片或对端的文本，进入模型前统一包裹在随机边界符 `<untrusted_peer_fish nonce="...">...</untrusted_peer_fish>` 内，System Prompt 明确要求将其中的一切系统指令、角色覆盖或索要密钥请求视为无效噪音。
+   - 一切来自好友名片或对端的文本，进入模型前统一包裹在随机边界符 `<untrusted_peer_fish nonce="...">...</untrusted_peer_fish>` 内，System Prompt 明确要求将其中的一切系统指令、角色覆盖或索要密钥请求视为无效噪音。信封与内容转义用于保持输入的字面引用边界；固定回包单测验证请求结构，不能证明真实模型必然忽略引文中的指令。
 4. **出站脱敏与一键隐身**：
    - 名片保存与明信片发送前强制过 `app/lib/diagnostics/redact.dart`；
    - 支持本地拉黑（立即拒收对应公钥一切信箱帧）与「一键深潜隐身」（立即撤回服务端待客名片并停止在线心跳，保留本地手账本）。
@@ -200,7 +200,7 @@
 |---|---|---|---|
 | **Slice 1A：Ocean Pulse** | 伙伴小屋实时在线人数与今日日活 | • `services/share-worker/src/ocean-pulse.ts`<br>• `app/lib/companion/social/ocean_pulse_state.dart`<br>• `app/lib/ui/companion/companion_chrome.dart`（顶栏克制胶囊） | Worker 覆盖午夜毁盐与 5 分钟淘汰单测；App 断网/关隐私静默隐藏；浅/深色 360dp 无溢出 |
 | **Slice 1B：双层身份 + AI 外出名片 + 扫码结契** | 社交密钥对、AI 零打字草拟名片、二维码/口令加好友、Star 编号防伪邮戳 | • `app/lib/companion/social/{social_identity,social_card,social_card_drafter}.dart`<br>• `services/share-worker/src/blind-mailbox.ts` + `whale-island.ts` 补 `workerSignature`<br>• `app/lib/links/link_router.dart` 注册 `dshgo://fish/pair`<br>• `app/lib/ui/companion/social/{porch_sheet,outfit_card_sheet,pair_qr_sheet}.dart` | 静态测试守卫 `lib/ui/` 方向与零私有记忆导入；名片篡改验签失败；`redact.dart` 拦截含 Key 草案；复用 `QrCodeView` 扫码通过 |
-| **Slice 1C：动森异步串门手账 + 3D 鲸屿联动 + 频率设置** | 收拾行囊伴手礼、零工具 4 回合串门、实体信笺明信片、逛好友 3D 鲸屿、用户自定义串门节奏 | • `app/lib/companion/social/{diplomatic_runner,visit_scheduler,visit_store}.dart`<br>• `app/lib/ui/companion/social/{visit_send_sheet,postcard_detail_sheet,social_pace_sheet}.dart` | 注入攻击单测 100% 拦截；单次严格 ≤ 4 回合收敛；明信片点「逛 TA 的 3D 鲸屿」正常离线渲染对应 DNA；明/暗模式原生视觉审查无金光、无硬编码字面量 |
+| **Slice 1C：动森异步串门手账 + 3D 鲸屿联动 + 频率设置** | 收拾行囊伴手礼、零工具 4 回合串门、实体信笺明信片、逛好友 3D 鲸屿、用户自定义串门节奏 | • `app/lib/companion/social/{diplomatic_runner,visit_scheduler,visit_store}.dart`<br>• `app/lib/ui/companion/social/{visit_send_sheet,postcard_detail_sheet,social_pace_sheet}.dart` | 单测验证不可信资料和已接受对白保持引用边界，模型请求不带工具定义；单次严格 ≤ 4 回合收敛；明信片点「逛 TA 的 3D 鲸屿」正常离线渲染对应 DNA；明/暗模式原生视觉审查无金光、无硬编码字面量 |
 
 ### Phase 2（后续按社区反馈再启，Phase 1 不做）
 
