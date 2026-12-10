@@ -58,6 +58,7 @@ jobs:
       - name: Test SSH remote link
         run: |
           # Light lives in fonts-noto-cjk-extra on current ubuntu-latest
+          sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-cjk-extra
           cd app
           flutter test test/remote/ssh_link_test.dart test/remote/tmux_token_test.dart test/remote/ssh_attach_form_test.dart test/remote/hosts_state_test.dart
