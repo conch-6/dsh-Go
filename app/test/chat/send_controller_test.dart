@@ -480,10 +480,19 @@ void main() {
     expect(state().error, '模型未声明识图。请换模型，或将其输入设为「文本和图片」后再发');
   });
 
-
   test('P179 iOS same-named replacement image is a new request', () async {
-    final before = DraftAttachment.sniff('photo.png', base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAFUlEQVR4nGO8IyfHwMDAwMDAxAADABSqARxxpky/AAAAAElFTkSuQmCC'));
-    final after = DraftAttachment.sniff('photo.png', base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAFUlEQVR4nGMUMbrDwMDAwMDAxAADABPYASZj9RzdAAAAAElFTkSuQmCC'));
+    final before = DraftAttachment.sniff(
+      'photo.png',
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAFUlEQVR4nGO8IyfHwMDAwMDAxAADABSqARxxpky/AAAAAElFTkSuQmCC',
+      ),
+    );
+    final after = DraftAttachment.sniff(
+      'photo.png',
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAFUlEQVR4nGMUMbrDwMDAwMDAxAADABPYASZj9RzdAAAAAElFTkSuQmCC',
+      ),
+    );
     expect(before.bytes, isNot(orderedEquals(after.bytes)));
     expect(before.mediaType, 'image/png');
     expect(after.mediaType, 'image/png');
@@ -1420,7 +1429,8 @@ void main() {
       client.events.add(const SessionStatusEvent('s1', false));
       expect(await sending, isEmpty);
       expect(client.calls, ['remove:i-用中文', 'cancel', 'prompt:steer:用中文']);
-      expect(client.prompts.last.requestId, ids.single);
+      // Back in under a new request id: the Host would only acknowledge the old one.
+      expect(client.prompts.last.requestId, isNot(ids.single));
       expect(state().stopping, isFalse);
     });
 
@@ -1438,11 +1448,16 @@ void main() {
       expect(out.mode, SendMode.now);
       // Back before the inbox says so: still there.
       client.events.add(const SessionStatusEvent('s1', false));
-      client.promptResult!.complete(ids.single);
+      await settle();
+      // Back in under a new request id: the Host would only acknowledge the old one.
+      final reissued = client.prompts.last.requestId!;
+      expect(reissued, isNot(ids.single));
+      client.promptResult!.complete(reissued);
       expect(await sending, isEmpty);
       await settle();
-      expect(state().pending.single.requestId, ids.single);
-      splice('next-step', inserted: [msg('i2', '用中文', ids.single)]);
+      // The bubble follows it, and its echo lands there.
+      expect(state().pending.single.requestId, reissued);
+      splice('next-step', inserted: [msg('i2', '用中文', reissued)]);
       await settle();
       expect(state().pending.single.inboxId, 'i2');
       expect(state().pending.single.slot, InboxSlot.nextStep);
@@ -1471,7 +1486,8 @@ void main() {
       expect(client.calls, ['remove:i1', 'cancel', 'upload:notes.md', 'prompt:steer:看看这个']);
       expect(client.prompts.last.receipts, ['receipt-notes.md']);
       expect(client.prompts.last.images, 1);
-      expect(client.prompts.last.requestId, id);
+      // Back in under a new request id: the Host would only acknowledge the old one.
+      expect(client.prompts.last.requestId, isNot(id));
     });
 
     test('立即发送: the queue behind it goes back after it', () async {
@@ -1575,9 +1591,12 @@ void main() {
       final ids = await waiting(['用中文']);
       client.promptError = const DshCarrierLostException('gone');
       expect(await sendNowAfterStop(bubble('用中文')), hasLength(1));
+      // It went back in under a new id; that one may have landed, so the retry keeps it.
+      final reissued = client.prompts.last.requestId;
+      expect(reissued, isNot(ids.single));
       client.promptError = null;
       await chat().send('用中文');
-      expect(client.prompts.last.requestId, ids.single);
+      expect(client.prompts.last.requestId, reissued);
     });
 
     testWidgets('plain text from elsewhere can go now; attachments cannot', (tester) async {
@@ -1608,7 +1627,8 @@ void main() {
       client.promptResult!.complete('other');
       await sending;
       expect(client.calls, ['remove:i1', 'cancel', 'prompt:queue:电脑上发的']);
-      expect(client.prompts.last.requestId, 'other');
+      // Back in under a new request id: the Host would only acknowledge the old one.
+      expect(client.prompts.last.requestId, isNot('other'));
       // testWidgets checks pending timers before the outer tearDown runs.
       container.dispose();
     });
@@ -1625,7 +1645,8 @@ void main() {
       final ids = await waiting(['插话一', '插话二'], ['排队一', '排队二']);
       expect(await chat().cancel(), isEmpty);
       expect(client.calls, ['cancel', 'remove:i-排队二', 'prompt:queue:排队二']);
-      expect(client.prompts.last.requestId, ids.last);
+      // Back in under a new request id: the Host would only acknowledge the old one.
+      expect(client.prompts.last.requestId, isNot(ids.last));
     });
 
     test('stop: interjections only, the last one goes back as one', () async {

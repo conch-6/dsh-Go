@@ -307,7 +307,7 @@ void main() {
         } else {
           final Uint8List bytes;
           final Map<String, Object?> value;
-          if (endpoint == 'officeToPdf/render') {
+          if (endpoint == 'officeKit/render' || endpoint == 'officeToPdf/render') {
             bytes = Uint8List.fromList(utf8.encode('%PDF-1.7 fake'));
             value = {
               ...stat,

@@ -201,6 +201,10 @@ class ChatTranscript {
   DshConnectionState? connectionState;
 
   String? get title => _title ?? projections.title;
+
+  /// Continuation eligibility carried by the latest complete follow snapshot.
+  /// Live eligibility changes arrive separately on `session/control`.
+  int? get conversationContinuation => projections.conversationContinuation;
   int? get oldestSeq => _log.isEmpty ? null : _log.firstKey();
   int? get newestSeq => _log.isEmpty ? null : _log.lastKey();
 

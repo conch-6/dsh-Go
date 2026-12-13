@@ -76,6 +76,8 @@ class _Host {
       'value': {'sessionId': 'fork-S'},
     };
     h.server.onOpen = (socket, id, endpoint, _) {
+      // The chat's panels follow session/control too; this host sends none.
+      if (endpoint == 'session/control') return;
       if (endpoint != 'session/follow') throw StateError(endpoint);
       final snapshot = syncSnapshot(1);
       snapshot['cursor'] = 4;

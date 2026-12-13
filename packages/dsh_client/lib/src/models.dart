@@ -562,6 +562,12 @@ class SessionProjections {
   String? get title => asString(values['title']);
   String? get agentPreset => asString(values['agentPreset']);
 
+  /// Eligible failed turn/end sequence, or null on Hosts without the capability.
+  int? get conversationContinuation {
+    final ending = asInt(values['conversationContinuation']);
+    return ending != null && ending >= 0 ? ending : null;
+  }
+
   /// Current permission preset (`read-only`, `workspace-write`,
   /// `danger-full-access`, `auto`, or `custom`).
   String? get permissionPreset => asString(asMap(values['permissions'])?['currentValue']);
@@ -780,7 +786,7 @@ class ProviderGroup {
   final List<ModelInfo> models;
 }
 
-/// `session/modelCatalog`.
+/// `models/catalog` (older Hosts: `session/modelCatalog`).
 ///
 /// 0.2.1-rc.2 only lists providers that have a usable credential: with no
 /// DeepSeek key both [ModelCatalog] lists are empty (0.2.0-rc.2 still listed

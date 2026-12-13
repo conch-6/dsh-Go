@@ -634,6 +634,7 @@
   "chatChanges": "改动",
   "chatContent": "内容",
   "chatNoOutput": "没有输出",
+  "chatSearchIncomplete": "部分目录读不了，结果可能不全",
   "chatToolDeclined": "已拒绝这次调用",
   "chatToolRunning": "正在执行…",
   "chatNoDetails": "暂无详情",
@@ -778,6 +779,139 @@
         "type": "String"
       },
       "description": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimeline": "时间线",
+  "chatTimelineSemantics": "时间线：{title}，完成 {percent}",
+  "@chatTimelineSemantics": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimelineTasks": "任务",
+  "chatTimelineReports": "报告",
+  "chatTimelineEmpty": "还没有任务树",
+  "chatTimelineBlockedBy": "受阻：{reason}",
+  "@chatTimelineBlockedBy": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimelineUncertain": "还不确定的",
+  "chatTimelineForYou": "需要你做的",
+  "chatTimelineDone": "已完成",
+  "chatTimelineActive": "进行中",
+  "chatTimelinePending": "待开始",
+  "chatTimelineBlocked": "受阻",
+  "chatTimelineReportMinutes": "{minutes} 分钟",
+  "@chatTimelineReportMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTimelineReportHours": "{hours} 小时",
+  "@chatTimelineReportHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTimelineNow": "正在做",
+  "chatTimelineUpdated": "{when}更新",
+  "@chatTimelineUpdated": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimelineShare": "占上一级 {percent}",
+  "@chatTimelineShare": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimelineTaskCount": "{count} 项任务",
+  "@chatTimelineTaskCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTimelineAsk": "待你处理",
+  "chatTimelinePaused": "已暂停",
+  "chatTimelinePause": "暂停",
+  "chatTimelineResume": "继续",
+  "chatTimelinePausePlan": "暂停整个计划",
+  "chatTimelineResumePlan": "继续整个计划",
+  "chatTimelinePauseHint": "DSH 会在安全的节点停下，已做的进度都保留",
+  "chatTimelineResumeHint": "DSH 会从停下的地方接着做",
+  "chatTimelineDiscuss": "留言",
+  "chatTimelineDiscussHint": "留言存进时间线，DSH 会在安全的节点看并回复",
+  "chatTimelinePriority": "优先级",
+  "chatTimelinePriorityNone": "无",
+  "chatTimelineActions": "更多操作",
+  "chatTimelineAbout": "关于「{title}」",
+  "chatTimelineNoteHint": "想让 DSH 知道什么…",
+  "chatTimelineNoteSend": "发送",
+  "chatTimelineYou": "你",
+  "chatTimelineAsked": "已告诉 DSH，它会在安全的节点处理",
+  "chatTimelineNoted": "留言已发给 DSH",
+  "chatTimelineSavedOnly": "已存进时间线，但没能告诉 DSH，稍后可以再说一次",
+  "chatTimelineUnavailable": "这台主机不能在手机上改时间线",
+  "chatTimelineEditFailed": "没改成，请重试",
+  "chatTimelineReceiptWaiting": "等 DSH 处理",
+  "chatTimelineReceiptSending": "发送中",
+  "chatTimelineReceiptUnknown": "可能没送达",
+  "chatTimelineOutcomeApplied": "已处理",
+  "chatTimelineOutcomeCompleted": "已完成",
+  "chatTimelineOutcomeAnswered": "已回复",
+  "chatTimelineOutcomeUnavailable": "没法处理",
+  "chatTimelineOutcomeSuperseded": "已被新请求替代",
+  "chatTimelineMsgControls": "工作控制",
+  "chatTimelineMsgNotes": "讨论",
+  "chatTimelineMsgTask": "任务",
+  "chatTimelineMsgPlan": "计划",
+  "chatTimelineMsgLatest": "最近进展",
+  "chatTimelineMsgDetails": "详情",
+  "chatTimelineMsgReference": "回复引用",
+  "chatTimelineMsgPause": "请在安全节点暂停此范围内进行中或待开始的任务，并记录原因。保留已保存的进度和现有阻塞状态。如果还有用户要求的其他工作，请继续处理，否则结束本轮。",
+  "chatTimelineMsgResume": "继续所选范围内的任务，保留进度。先检查阻塞依赖，再将可执行叶任务设为进行中。",
+  "chatTimelineMsgControlReply": "记录任务状态的变化，再使用回复引用通过 timeline_reply 说明结果或阻碍。",
+  "chatTimelineMsgNoteRequest": "请在安全节点处理用户留言，使用回复引用通过 timeline_reply 保存结果，然后继续当前工作。",
+  "chatTimelineMsgUserNote": "用户留言",
+  "@chatTimelineAbout": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chatRetrying": "正在重试…",
+  "chatContinuing": "正在继续…",
+  "chatHtmlPage": "网页",
+  "chatHtmlFixMessage": "网页「{title}」运行出错：\n{errors}\n请修复后重新给出完整的 HTML。",
+  "@chatHtmlFixMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "errors": {
         "type": "String"
       }
     }

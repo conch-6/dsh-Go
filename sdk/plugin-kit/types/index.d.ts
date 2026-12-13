@@ -216,7 +216,7 @@ export function appAtLeast(caps: Partial<Caps> | undefined, min: string): boolea
 /** `{ zh, en }` → the string for the app's locale (exact, language, en, zh, first). */
 export function localize(capsOrLocale: Partial<Caps> | string | undefined, text: ManifestText): string
 export type Fallback = (node: any, caps: Partial<Caps> | undefined) => ViewNode | null
-export const DEFAULT_FALLBACKS: Readonly<Record<'list' | 'keyValue' | 'progress' | 'table' | 'actions' | 'image', Fallback>>
+export const DEFAULT_FALLBACKS: Readonly<Record<"list" | "keyValue" | "progress" | "table" | "actions" | "image" | "textField" | "number" | "stepper" | "toggle" | "slider" | "select" | "segmented" | "chips" | "date" | "time" | "rating" | "form" | "collapsible" | "grid" | "tabs" | "accordion" | "carousel" | "timeline" | "badge" | "tag" | "codeBlock" | "avatar" | "divider" | "spacer" | "emptyState" | "gallery", Fallback>>
 /** Replace components the app does not draw with stand-ins; null removes the node. */
 export function adaptView<T extends ViewNode>(view: T, caps: Partial<Caps> | undefined, fallbacks?: Record<string, Fallback>): ViewNode | null
 

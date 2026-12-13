@@ -102,6 +102,8 @@ void main() {
       final client = DshClient.withCarrier(carrier);
       final catalog = (await client.speechCatalog())!;
       expect(catalog.selected?.usable, isTrue);
+      expect(catalog.selectionMode, isNull);
+      expect(catalog.selected?.preparation.reason, isNull);
       expect(catalog.maxSeconds, 120);
       final wav = Uint8List.fromList([1, 2, 3, 4]);
       final transcript = await client.transcribe(wav, providerId: 'sensevoice-local', language: 'auto');
@@ -110,6 +112,32 @@ void main() {
       expect(carrier.calls.last.$2, {
         'request': {'audioBase64': base64Encode(wav), 'providerId': 'sensevoice-local', 'language': 'auto'},
       });
+    });
+
+    test('speech preserves automatic selection and the sign-in requirement', () async {
+      final carrier = _Carrier({
+        'speech/catalog': (_) => {
+          'providers': [
+            {
+              'id': 'deepseek',
+              'name': 'DeepSeek',
+              'location': 'cloud',
+              'languages': ['auto'],
+              'preparation': {'phase': 'unavailable', 'reason': 'sign-in-required'},
+            },
+          ],
+          'selection': {'mode': 'auto', 'providerId': 'deepseek', 'language': 'auto'},
+          'maxAudioBytes': 4194304,
+          'maxDurationSeconds': 120,
+        },
+      });
+      final client = DshClient.withCarrier(carrier);
+      addTearDown(client.close);
+      final catalog = (await client.speechCatalog())!;
+      expect(catalog.selectionMode, 'auto');
+      expect(catalog.selected?.usable, isFalse);
+      expect(catalog.selected?.preparation.reason, 'sign-in-required');
+      expect(catalog.selected?.preparation.failure, isNull);
     });
 
     test('speech preparation: download progress, failure details, prepare / cancel / configure args', () async {

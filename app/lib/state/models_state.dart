@@ -9,7 +9,7 @@ import 'read_list_cache.dart';
 import 'read_list_identity.dart';
 import 'settings_state.dart';
 
-/// `session/modelCatalog` of the active host (null while disconnected).
+/// `models/catalog` of the active host (null while disconnected).
 ///
 /// DSH 0.2.1 lists no models until a provider credential exists, so the
 /// catalog is re-read when the key saved in the app changes and again when

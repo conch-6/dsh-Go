@@ -66,7 +66,7 @@ class SwitchWorkspacePrefs extends WorkspacePrefsController {
 class ListHost {
   ListHost(this.label) {
     carrier.handlers['pluginManager/listBundles'] = (_) => request('plugins', bundles(label));
-    carrier.handlers['session/modelCatalog'] = (_) => request('models', models(label));
+    carrier.handlers['models/catalog'] = (_) => request('models', models(label));
     carrier.handlers['session/list'] = (_) => request('sessions', sessions(label));
     client = DshClient.withCarrier(carrier);
   }

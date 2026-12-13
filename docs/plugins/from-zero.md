@@ -8,9 +8,9 @@
 
 ## 1. 准备开发环境
 
-示例基于 **DSH / dsh-tools 0.2.1-rc.4**，需要 Node 22.19 或以上（本文在 Node 24 上验证）。DSH Go 现在内置 0.2.2-rc.1（要求 Node 24.9 或以上），仓库里的示例插件也在它上面跑测试。
+示例以 **DSH / dsh-tools 0.3.0-rc.1** 为开发基线，宿主要求 Node `^24.22.3 || >=26.13.1`。清单保留 0.2.1-rc.2 起的旧 0.2.x 范围；这是插件声明的兼容范围，不能替代目标主机的实际服务验证。鸿蒙本机不支持在手机内安装/卸载第三方插件包，可在电脑或 Android 主机开发测试。
 
-`engines.dsh` 和 dsh-tools 的依赖写**验证过的版本范围**，和仓库里的示例插件一样：`">=0.2.1-rc.2 <0.3.0-0"`。DSH 安装时按 semver 比较，写成一个精确版本，引擎一升级（例如 rc.2 → rc.4）插件就会被拒装，哪怕代码一行没变。下限写你测过的最低版本；上限停在下一个次版本之前，因为 0.x 的次版本可以有破坏性改动。要支持范围以外的版本，先在那个版本上跑一遍同样的测试，再放宽。
+`engines.dsh` 和 dsh-tools 的依赖写**准备支持并验证的版本范围**，和仓库里的示例插件一样：`">=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0"`。DSH 安装时按 semver 比较，写成一个精确版本，引擎一升级（例如 rc.2 → rc.4）插件就会被拒装，哪怕代码一行没变。下限写你测过的最低版本；每一段的上限停在下一个次版本之前，因为 0.x 的次版本可以有破坏性改动；预发布版本单独写明下限。要支持范围以外的版本，先在那个版本上跑一遍同样的测试，再放宽。
 
 需要一个已安装的 `dsh` CLI，以及一份包含 `sdk/plugin-kit/` 的 dsh-go 开发源码。SDK 目前随仓库分发，没有发布到 npm；不要把示例中的名称 `@dsh-go/plugin-kit` 当成可直接安装的公共包。本文直接调用源码中的检查器，插件运行时只依赖 DSH 提供的 `dsh-tools`。
 
@@ -52,9 +52,9 @@ cd dsh-text-metrics-demo
   },
   "files": ["lib", "cordis.patch.yml", "README.md"],
   "scripts": { "test": "node --test test/*.test.js" },
-  "engines": { "node": ">=22.19", "dsh": ">=0.2.1-rc.2 <0.3.0-0" },
-  "peerDependencies": { "@deepseek-ai/dsh-tools": ">=0.2.1-rc.2 <0.3.0-0" },
-  "devDependencies": { "@deepseek-ai/dsh-tools": ">=0.2.1-rc.2 <0.3.0-0" },
+  "engines": { "node": ">=22.19", "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0" },
+  "peerDependencies": { "@deepseek-ai/dsh-tools": ">=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0" },
+  "devDependencies": { "@deepseek-ai/dsh-tools": "0.3.0-rc.1" },
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
 }
 ```
@@ -219,7 +219,7 @@ card; the DSH web client keeps the ordinary text result.
 `text_metrics` 统计码点、UTF-8 字节和行数，不保存输入、不发网络请求。
 码点不是字形；空文本为0行。输入上限8000个UTF-16码元。
 
-Development baseline: DSH and dsh-tools 0.2.1-rc.4, Node 22.19+. Supports DSH >=0.2.1-rc.2 <0.3.0-0.
+Development baseline: DSH and dsh-tools 0.3.0-rc.1; host Node ^24.22.3 || >=26.13.1. Supports DSH >=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0.
 Run `npm install --ignore-scripts` and `npm test` before installing this local bundle.
 This tutorial package is private; choose a unique name and a license before publishing.
 ```

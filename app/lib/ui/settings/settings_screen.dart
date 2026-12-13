@@ -55,6 +55,7 @@ import '../update/update_tiles.dart' show UpdateBadge;
 import 'about_page.dart';
 import 'appearance/appearance_page.dart';
 import 'background_guide_page.dart';
+import 'chat_text_size_tile.dart';
 import 'diagnostics_page.dart';
 import 'interface_page.dart';
 import 'language_tile.dart';
@@ -80,7 +81,7 @@ abstract final class SettingsHues {
 
 /// Settings hub: search, the overview card (account, balance, engine), then
 /// six groups by what people come to do — AI, 能力, 外观, 通用, 主机, 帮助与
-/// 关于 (docs/design/settings-ia.md §4.2). Every row that opens a page says
+/// 关于. Every row that opens a page says
 /// where it stands; nothing here loosens a safeguard or deletes anything:
 /// those live on their own pages.
 class SettingsScreen extends ConsumerWidget {
@@ -225,14 +226,7 @@ class SettingsScreen extends ConsumerWidget {
           title: l10n.hubSettingsAppearance,
           children: [
             const AppearanceEntryTile(tint: SettingsHues.appearance),
-            SettingsSegmentTile<double>(
-              icon: AppIcons.textSize,
-              tint: SettingsHues.appearance,
-              spot: Spots.chatTextSize,
-              segments: [for (final (scale, label) in chatTextScales) PillSegment(scale, label)],
-              selected: settings.chatTextScale,
-              onChanged: (scale) => unawaited(notifier.setChatTextScale(scale)),
-            ),
+            const ChatTextSizeTile(tint: SettingsHues.appearance),
             SettingsSwitchTile(
               icon: AppIcons.foldTurns,
               tint: SettingsHues.appearance,

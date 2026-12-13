@@ -1,5 +1,4 @@
-// Shared fakes for the set-up-while-unpacking tests
-// (docs/design/onboarding-parallel-setup.md): a runtime that unpacks on
+// Shared fakes for the set-up-while-unpacking tests: a runtime that unpacks on
 // command, an account that records sign-in requests, and the root gate on a
 // phone without the runtime.
 
@@ -139,7 +138,7 @@ Future<void> frames(WidgetTester tester, [int n = 10]) async {
 Future<GateRig> pumpGate(
   WidgetTester tester, {
   LocalRuntimeState runtime = const LocalRuntimeState(loaded: true, status: missingStatus),
-  OnboardingPrefs prefs = const OnboardingPrefs(loaded: true, welcomeSeen: true),
+  OnboardingPrefs prefs = const OnboardingPrefs(loaded: true, welcomeSeen: true, officialChannelsSeen: true),
   AppSettings settings = const AppSettings(loaded: true),
   List<Override> overrides = const [],
 }) async {

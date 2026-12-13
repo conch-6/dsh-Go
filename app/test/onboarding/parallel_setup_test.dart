@@ -1,5 +1,4 @@
-// First run on this phone sets up while the runtime unpacks
-// (docs/design/onboarding-parallel-setup.md): 本机 starts the unpack once and
+// First run on this phone sets up while the runtime unpacks: 本机 starts the unpack once and
 // moves on; 精简模式, 外观 and 连接 DeepSeek follow with the unpack in a capsule; done
 // early waits on its own page; a sign-in waits for the runtime; failures,
 // resuming after the app went away, and the remote way.
@@ -31,7 +30,7 @@ import 'local_optional_support.dart';
 import 'parallel_setup_support.dart';
 
 const _capsule = ValueKey('setup-capsule');
-const _seen = OnboardingPrefs(loaded: true, welcomeSeen: true);
+const _seen = OnboardingPrefs(loaded: true, welcomeSeen: true, officialChannelsSeen: true);
 
 Finder _capsuleText(String text) => find.descendant(of: find.byKey(_capsule), matching: find.text(text));
 
@@ -48,7 +47,7 @@ void main() {
   setUp(useSavedHost);
 
   group('where a launch resumes', () {
-    const fresh = OnboardingPrefs(loaded: true, welcomeSeen: true);
+    const fresh = OnboardingPrefs(loaded: true, welcomeSeen: true, officialChannelsSeen: true);
     OnboardingStep? at(SetupStep step, RuntimeStatus status, {bool key = false, bool skipped = false}) =>
         initialOnboardingStep(
           status: status,

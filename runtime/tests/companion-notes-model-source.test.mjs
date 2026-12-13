@@ -4,12 +4,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createServer} from 'node:http';
-import {join} from 'node:path';
-import {chatSourceFixture} from './fixtures/companion-chat-usage-source.mjs';
+import {createTaskModel} from './fixtures/companion-task-model.mjs';
 import {fixture, proposal, harness} from './fixtures/companion-notes-runner-fixture.mjs';
 import {notesSystem, notesModelInput, notesInputEstimate, NOTES_LIMITS} from '../bridge/dsh-go-bridge/lib/companion/notes-content.js';
 
-const modelRoot = join(harness, 'model-source');
 const finalUsage = {output_tokens: 13, cache_read_input_tokens: 7, vendor_field: 'actual-cumulative-final'};
 async function source(t, contextWindow = 64000) {
   const requests = [];
@@ -29,12 +27,8 @@ async function source(t, contextWindow = 64000) {
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {server.closeAllConnections(); await new Promise(resolve => server.close(resolve));});
-  const model = await chatSourceFixture(modelRoot, {lookupWindow: true, transport(url, init) {
-    assert.equal(new URL(url).hostname, '127.0.0.1');
-    return globalThis.fetch(url, init);
-  }});
+  const model = await createTaskModel(harness, {baseURL: `http://127.0.0.1:${server.address().port}/anthropic`});
   t.after(() => model.dispose());
-  model.connection.baseURL = `http://127.0.0.1:${server.address().port}/anthropic`;
   model.connection.models[0].contextWindow = contextWindow;
   const f = await fixture(t, {selected: model.config, llm: model.llm});
   const run = async () => {const runner = f.start(); await f.store.create(f.body); await runner.wake(f.body.taskId);};
@@ -72,7 +66,7 @@ test('SOURCE_HTTP_IO final serialized request enforces the same prepared window 
   const f = await source(t, window); await f.run();
   const snapshot = f.store.snapshot(f.body.taskId);
   assert.equal(snapshot.state, 'waiting'); assert.equal(snapshot.waitReason, 'model_input_limit');
-  assert.equal(f.requests.length, 0); assert.equal(f.model.requests.length, 0); assert.equal(f.counters.links, 0);
+  assert.equal(f.requests.length, 0); assert.equal(f.counters.links, 0);
   const step = snapshot.steps.find(step => step.stepKey === 'model');
   assert.equal(step.result.completion.preflightDispatched, false);
   const observed = step.result.observations.find(event => event.type === 'model-finish');

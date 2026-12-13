@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../companion/companion_state.dart';
 import '../diagnostics/app_error_log.dart';
 import '../l10n/l10n.dart';
 import '../usage/usage_stats.dart';
@@ -16,6 +17,8 @@ import 'models_state.dart';
 import 'notify_state.dart' show appForegroundProvider, callChatProvider;
 import 'run_pulse.dart';
 import 'sessions_state.dart';
+import 'session_detail_state.dart';
+import 'talk_days_state.dart';
 
 /// How a message sent while a turn is running reaches the agent.
 enum SendMode {
@@ -139,6 +142,21 @@ class PendingPrompt {
   bool get queued => slot == InboxSlot.nextTurn || (slot == null && mode == SendMode.queue);
 
   PendingPrompt withMode(SendMode mode) => PendingPrompt(
+    requestId: requestId,
+    text: text,
+    time: time,
+    mode: mode,
+    attachments: attachments,
+    inboxId: inboxId,
+    slot: slot,
+    resendable: resendable,
+    sourceKind: sourceKind,
+    sourceForm: sourceForm,
+    failureSeq: failureSeq,
+  );
+
+  /// The same input under another request id: sent again, it is a new one.
+  PendingPrompt withRequestId(String requestId) => PendingPrompt(
     requestId: requestId,
     text: text,
     time: time,
@@ -291,6 +309,7 @@ class ChatState {
     this.turns = const [],
     this.todos,
     this.goal,
+    this.conversationContinuation,
     this.clockSkew = Duration.zero,
   });
 
@@ -360,6 +379,9 @@ class ChatState {
   /// none.
   final GoalProjection? goal;
 
+  /// Live Host eligibility for continuing a failed turn; absent while syncing.
+  final int? conversationContinuation;
+
   /// Device clock minus Host clock, estimated from live events (zero on the
   /// on-device engine). Live timers subtract it from `DateTime.now()`.
   final Duration clockSkew;
@@ -399,6 +421,8 @@ class ChatState {
     bool? autoApprove,
     Set<String>? autoAnswered,
     List<CommandNotice>? commands,
+    int? conversationContinuation,
+    bool clearConversationContinuation = false,
   }) => ChatState(
     items: items,
     running: running,
@@ -425,6 +449,9 @@ class ChatState {
     turns: turns,
     todos: todos,
     goal: goal,
+    conversationContinuation: clearConversationContinuation
+        ? null
+        : (conversationContinuation ?? this.conversationContinuation),
     clockSkew: clockSkew,
   );
 }
@@ -480,6 +507,7 @@ class ChatController extends Notifier<ChatState> {
   ModelSelection? _model;
   Object? _modelChange;
   bool _defaultModelSaveFailed = false;
+  int? _conversationContinuation;
   Object? _historyRead;
   List<PendingPrompt> _pending = const [];
 
@@ -600,6 +628,7 @@ class ChatController extends Notifier<ChatState> {
     }
     // Async continuations from the previous build no longer own these marks.
     _modelChange = null;
+    _conversationContinuation = null;
     _historyRead = null;
     _moving.clear();
     _delivering.clear();
@@ -644,6 +673,17 @@ class ChatController extends Notifier<ChatState> {
     // Not connected is a screen state (the composer explains it), not an
     // error. What was loaded stays until a new snapshot replaces it.
     if (client == null) return _retained(loading: false);
+    final continuation = sessionPanelsProvider(sessionId).select((panels) => panels.conversationContinuation);
+    final continuationOwner = ref;
+    ref.listen(continuation, (_, ending) {
+      if (!continuationOwner.mounted || !identical(client, _client)) return;
+      _conversationContinuation = ending;
+      state = state.copyWith(
+        conversationContinuation: _canControl ? ending : null,
+        clearConversationContinuation: !_canControl || ending == null,
+      );
+    });
+    _conversationContinuation = ref.read(continuation);
     _sameClock = ref.read(activeConnectionProvider).value!.isLocal;
     if (_sameClock) {
       _quiet = false;
@@ -721,6 +761,7 @@ class ChatController extends Notifier<ChatState> {
     turns: _transcript.turns,
     todos: _transcript.todos,
     goal: _transcript.goal,
+    conversationContinuation: null,
     hasMoreHistory: _transcript.hasMoreHistory,
     loading: loading,
     syncing: true,
@@ -744,7 +785,13 @@ class ChatController extends Notifier<ChatState> {
     _stopTimeout?.cancel();
     _stoppingOperation = null;
     if (!building) {
-      state = state.copyWith(syncing: true, stopping: false, loadingOlder: false, clearSyncError: epoch != null);
+      state = state.copyWith(
+        syncing: true,
+        stopping: false,
+        loadingOlder: false,
+        clearSyncError: epoch != null,
+        clearConversationContinuation: true,
+      );
     }
   }
 
@@ -1264,6 +1311,7 @@ class ChatController extends Notifier<ChatState> {
       turns: _transcript.turns,
       todos: _transcript.todos,
       goal: _transcript.goal,
+      conversationContinuation: _canControl ? _conversationContinuation : null,
       clockSkew: _skew ?? Duration.zero,
     );
   }
@@ -1489,6 +1537,29 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
+  /// Has the Host run again, in place and with no new message, the failed
+  /// turn it offered as [ChatState.conversationContinuation]. False when it
+  /// refused; the turn stays as it was and the error says why. A second press
+  /// while the first is on its way does nothing.
+  Future<bool> continueFailedTurn() async {
+    final client = _client;
+    if (client == null || state.conversationContinuation == null || _continuing) return false;
+    _continuing = true;
+    try {
+      await client.continueConversation(sessionId);
+      return true;
+    } catch (e) {
+      if (ref.mounted && identical(client, _client)) {
+        state = state.copyWith(error: chatErrorText(e, action: appL10n.stateSendFailed));
+      }
+      return false;
+    } finally {
+      _continuing = false;
+    }
+  }
+
+  bool _continuing = false;
+
   /// Explicit recovery for an older Host that lost a claimed input. It never
   /// writes into the composer, and rechecks identity after the editor/sync wait.
   Future<bool> retryFailed(PendingPrompt prompt, String text) async {
@@ -1550,9 +1621,14 @@ class ChatController extends Notifier<ChatState> {
   }
 
   /// A message went out: one more turn in the usage statistics (only how
-  /// many).
+  /// many), and in today's square of 过去一年的对话 — unless it was to her in
+  /// the companion room, which counts her lines itself.
   void _sent() {
-    if (ref.mounted) ref.read(usageStatsProvider.notifier).count(UsageCount.turns);
+    if (!ref.mounted) return;
+    ref.read(usageStatsProvider.notifier).count(UsageCount.turns);
+    if (!ref.read(companionSessionFilterProvider)(ref.read(activeHostProvider), sessionId)) {
+      ref.read(talkDaysProvider.notifier).count();
+    }
   }
 
   void _finishUsageTurn(UsageOutcome outcome) {
@@ -1822,6 +1898,7 @@ class ChatController extends Notifier<ChatState> {
     void done() {
       if (!settled.isCompleted) settled.complete();
     }
+
     final unlisten = listenSelf((_, next) {
       if (!next.stopping) done();
     });
@@ -1880,6 +1957,7 @@ class ChatController extends Notifier<ChatState> {
       undispose();
       lease.close();
     }
+
     void check() {
       scheduled = false;
       if (closed) return;
@@ -1888,13 +1966,14 @@ class ChatController extends Notifier<ChatState> {
         return;
       }
       if (!state.controlReady) return;
-      final echo = events.whereType<UserMessageEvent>().where(
-        (e) => e.isHumanPrompt && !e.message.source.raw.containsKey('principal') && e.requestId == requestId,
-      ).firstOrNull;
+      final echo = events
+          .whereType<UserMessageEvent>()
+          .where((e) => e.isHumanPrompt && !e.message.source.raw.containsKey('principal') && e.requestId == requestId)
+          .firstOrNull;
       if (echo != null) {
-        final turn = state.turns.reversed.where(
-          (t) => t.startSeq <= echo.seq && (t.endSeq == null || echo.seq <= t.endSeq!),
-        ).firstOrNull;
+        final turn = state.turns.reversed
+            .where((t) => t.startSeq <= echo.seq && (t.endSeq == null || echo.seq <= t.endSeq!))
+            .firstOrNull;
         if (turn == null) return;
         if (turn.running && state.runningTurn?.turn == turn.turn && !state.stopping) {
           unawaited(_stop(_ChatOperation(owner, client, _syncScope), failure: appL10n.stateChatStopFailed));
@@ -1909,11 +1988,14 @@ class ChatController extends Notifier<ChatState> {
       }
       if (pending != null && pending.inboxId != null && pending.inboxId != lastSlot) {
         lastSlot = pending.inboxId;
-        unawaited(withdrawQueued(pending).then((ok) {
-          if (ok) close(); // A concurrent claim will instead arrive as an echo.
-        }));
+        unawaited(
+          withdrawQueued(pending).then((ok) {
+            if (ok) close(); // A concurrent claim will instead arrive as an echo.
+          }),
+        );
       }
     }
+
     unlisten = listenSelf((_, _) {
       if (!scheduled && !closed) {
         scheduled = true;
@@ -2039,17 +2121,20 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// Sends [prompts] again, in order, after [_takeOut]: each under its own
-  /// request id (DSH dedups those against the inbox and the log only, so the
-  /// echo still lands on its bubble), files staged anew (taking a prompt out
-  /// retired their receipts), an interjection as one again. The first to
-  /// arrive after a stop starts the next turn. Resolves to the ones that did
-  /// not make it back; their bubbles go and the banner says why.
+  /// Sends [prompts] again, in order, after [_takeOut]: each under a new
+  /// request id (the Host keeps every id it took, even once the input left
+  /// its queue, and would only acknowledge the old one again), its bubble
+  /// following it; files staged anew (taking a prompt out retired their
+  /// receipts), an interjection as one again. The first to arrive after a
+  /// stop starts the next turn. Resolves to the ones that did not make it
+  /// back; their bubbles go and the banner says why.
   Future<List<PendingPrompt>> _putBack(_ChatOperation operation, List<PendingPrompt> prompts) async {
     final lost = <PendingPrompt>[];
     Object? failure;
-    for (final prompt in prompts) {
-      if (!_currentOperation(operation)) return _retireTaken([...lost, prompt]);
+    for (final taken in prompts) {
+      if (!_currentOperation(operation)) return _retireTaken([...lost, taken]);
+      // A retry after an unclear answer keeps this id ([_unsettled]).
+      final prompt = _reissue(taken);
       try {
         await _deliver(
           operation,
@@ -2084,6 +2169,14 @@ class ChatController extends Notifier<ChatState> {
     }
     _publish();
     return lost;
+  }
+
+  /// [prompt]'s bubble and move under a new request id, for [_putBack].
+  PendingPrompt _reissue(PendingPrompt prompt) {
+    final id = _requestId();
+    _pending = List.unmodifiable([for (final p in _pending) p.requestId == prompt.requestId ? p.withRequestId(id) : p]);
+    if (_moving.remove(prompt.requestId) case final operation?) _moving[id] = operation;
+    return prompt.withRequestId(id);
   }
 
   /// Moves a queued prompt into the running turn (`session/updateQueue` steer).
@@ -2252,6 +2345,7 @@ class ChatController extends Notifier<ChatState> {
         turns: state.turns,
         todos: state.todos,
         goal: state.goal,
+        conversationContinuation: state.conversationContinuation,
         clockSkew: state.clockSkew,
       );
       return false;

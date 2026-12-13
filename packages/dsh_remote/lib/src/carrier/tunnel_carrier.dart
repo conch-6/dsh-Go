@@ -27,11 +27,15 @@ const Set<String> harnessRemoteAllowlist = {
   'agentPresets/list',
   'agentPresets/read',
   'agentPresets/select',
+  'agentTeams/setEnabled',
   'commands/execute',
   'commands/list',
   'credentials/describe',
   'credentials/set',
   'credentials/unset',
+  'deviceHub/list',
+  'deviceHub/requestLogout',
+  'deviceHub/presence',
   'directoryPicker/list',
   DsBotRpcTransport.callEndpoint,
   DsBotRpcTransport.feedEndpoint,
@@ -50,6 +54,8 @@ const Set<String> harnessRemoteAllowlist = {
   'messageFeedback/delete',
   'messageFeedback/list',
   'messageFeedback/put',
+  'models/catalog',
+  'models/initializeDefaultModel',
   'pluginInventory/list',
   'pluginManager/listBundles',
   'pluginManager/listPlugins',
@@ -87,6 +93,7 @@ const Set<String> harnessRemoteAllowlist = {
   'settings/update',
   'skills/list',
   'subagents/interruptByParent',
+  'subagents/interruptByUser',
   'subagents/list',
   'subagents/prompt',
   'userQuestions/answer',
@@ -102,6 +109,8 @@ const Set<String> harnessRemoteAllowlist = {
   'workspaceFiles/changes',
   'officeToPdf/render',
   'officeToPdf/generation',
+  'officeKit/render',
+  'officeKit/generation',
   'workspace/archiveSession',
   'workspace/create',
   'workspace/delete',
@@ -128,7 +137,21 @@ const Set<String> harnessRemoteAllowlist = {
 
 /// Endpoints whose binary results arrive as a base64 `data` string over the
 /// tunnel (locally they are multipart, which the HTTP carrier rejects).
-const Set<String> base64ResultEndpoints = {'workspaceFiles/readBytes', 'officeToPdf/render'};
+const Set<String> base64ResultEndpoints = {'workspaceFiles/readBytes', 'officeToPdf/render', 'officeKit/render'};
+
+String _hostEndpoint(String endpoint, String? version) {
+  final relocation = switch (endpoint) {
+    'models/catalog' => ('0.2.3-alpha.4', 'session/modelCatalog'),
+    'models/initializeDefaultModel' => ('0.2.3-alpha.4', 'session/initializeDefaultModel'),
+    'officeKit/render' => ('0.2.2-rc.2', 'officeToPdf/render'),
+    'officeKit/generation' => ('0.2.2-rc.2', 'officeToPdf/generation'),
+    _ => null,
+  };
+  // Old Host plugins reject unknown names before the Gateway can report a
+  // missing endpoint. Use this connection's authenticated descriptor first.
+  if (relocation == null || (version != null && compareSemver(version, relocation.$1) >= 0)) return endpoint;
+  return relocation.$2;
+}
 
 /// Requests above this go through `harness.remote.transfer.*`.
 const int directRemoteCallBytes = 2 * 1024 * 1024;
@@ -460,6 +483,7 @@ class RemoteTunnelCarrier extends DshCarrier implements WorkspaceUploadCarrier {
       );
     }
     final session = await _ensureSession();
+    endpoint = _hostEndpoint(endpoint, session.harnessVersion);
     final request = <String, Object?>{
       'endpoint': endpoint,
       'payload': {'args': args},
@@ -489,6 +513,8 @@ class RemoteTunnelCarrier extends DshCarrier implements WorkspaceUploadCarrier {
               endpoint == 'settings/mutate' ||
               endpoint == 'settings/update' ||
               endpoint == 'settings/replace' ||
+              endpoint == 'deviceHub/requestLogout' ||
+              endpoint == 'agentTeams/setEnabled' ||
               isDsBotCall) {
             rethrow;
           }
@@ -987,6 +1013,7 @@ class _TunnelLink implements DshMuxLink {
       return;
     }
     _streams.add(streamId);
+    endpoint = _hostEndpoint(endpoint, _session.harnessVersion);
     _rpc
         .call('harness.remote.stream.open', {
           'streamId': streamId,

@@ -1,0 +1,7 @@
+# Retain otel-stable-attributes-imports: existing behavior pending 0.3 validation; regression not rerun.
+--- a/node_modules/@opentelemetry/semantic-conventions/package.json
++++ b/node_modules/@opentelemetry/semantic-conventions/package.json
+@@ -7 +7,2 @@
+-  "exports": {
++  "exports": {
++    "./stable-attributes": "./dist/stable_attributes.cjs",

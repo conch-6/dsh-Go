@@ -445,7 +445,7 @@ test('declares a local function and replays its matching call and result', async
   const second = JSON.parse(requests[1].body)
   assert.deepEqual(second.input.slice(0, first.input.length), first.input)
   assert.deepEqual(second.input.slice(first.input.length), [
-    { type: 'function_call', call_id: 'call_1', name: 'echo', arguments: '{"value":7}' },
+    { type: 'function_call', call_id: 'call_1', name: 'echo', status: 'completed', arguments: '{"value":7}' },
     { type: 'function_call_output', call_id: 'call_1', output: '7' },
   ])
 })
@@ -475,7 +475,7 @@ test('the prepared vision model sends user and tool images as Responses data URL
   }))
   assert.deepEqual(chunks.at(-1), { type: 'finish', reason: { kind: 'stop' } })
   assert.deepEqual(reads, [userImage, toolImage].map((ref) => ({
-    ref, target: { width: ref.width, height: ref.height, maxBytes: ref.bytes },
+    ref, target: { width: ref.width, height: ref.height, maxImageBytes: ref.bytes, imageTargetBytes: ref.bytes },
   })))
   assert.deepEqual(requests.map(({ url, method }) => [url, method]), [
     [base + '/models', 'GET'], [base + '/responses', 'POST'],
@@ -488,7 +488,7 @@ test('the prepared vision model sends user and tool images as Responses data URL
       { type: 'input_text', text: 'Compare this image.' },
       { type: 'input_image', detail: 'auto', image_url: 'data:image/png;base64,iVBORw==' },
     ] },
-    { type: 'function_call', call_id: 'call_1', name: 'echo', arguments: '{"value":7}' },
+    { type: 'function_call', call_id: 'call_1', name: 'echo', status: 'completed', arguments: '{"value":7}' },
     { type: 'function_call_output', call_id: 'call_1', output: [
       { type: 'input_text', text: 'Tool preview.' },
       { type: 'input_image', detail: 'auto', image_url: 'data:image/jpeg;base64,/9j/4A==' },

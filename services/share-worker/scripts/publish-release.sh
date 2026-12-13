@@ -742,7 +742,8 @@ if [[ $GITHUB == 1 && $LATEST == 1 ]]; then
   if [[ $DRY == 1 ]]; then plan "GET bytes 0-0 of $GITHUB_DOWNLOAD_BASE/$TAG/$ARM64 (following redirects): of ${SIZE[$ARM64]}"
   else
     for attempt in 1 2 3 4 5 6; do
-      read -r code range < <({ curl -sS -L -r 0-0 -o /dev/null --retry 3 -w '%{http_code} %header{content-range}\n' "$GITHUB_DOWNLOAD_BASE/$TAG/$ARM64" || echo "000 -"; } | tr -d '\r')
+      checked=$(curl -sS -L -r 0-0 -o /dev/null --retry 3 -w '%{http_code} %header{content-range}\n' "$GITHUB_DOWNLOAD_BASE/$TAG/$ARM64" | tr -d '\r') || checked='000 -'
+      read -r code range <<<"$checked"
       [[ "$code" == 206 && "${range##*/}" == "${SIZE[$ARM64]}" ]] && break
       [[ $attempt == 6 ]] && die "$GITHUB_DOWNLOAD_BASE/$TAG/$ARM64 answers $code ($range)"
       sleep 5
@@ -803,7 +804,7 @@ if [[ $MODE == public ]]; then
       cn) want="$CN_URL" ;;
       github) want="$GH_URL" ;;
     esac
-    grep -qF "href=\"/download/get?via=$r&amp;v=$VERSION\"" "$TMP/page.html" || die "the page has no $r button for $VERSION"
+    grep -qF "href=\"/download/get?via=$r&amp;v=$VERSION&amp;lang=zh\"" "$TMP/page.html" || die "the page has no $r button for $VERSION"
     got=$(curl -sS -o /dev/null -I -w '%header{location}' "$ORIGIN/download/get?via=$r&v=$VERSION" || true)
     [[ "$got" == "$want" ]] || die "the $r button leads to '$got', not $want (are the Worker's CN_BASE_URL and DL_BASE_URL the same?)"
   done

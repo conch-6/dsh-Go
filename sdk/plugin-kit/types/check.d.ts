@@ -37,11 +37,11 @@ export function checkManifest(pkgJson: Record<string, unknown>, options?: {
   dir?: string
   lang?: 'zh' | 'en'
   app?: string
-  registrations?: { panels: string[]; strips: string[]; handlers: string[]; dataPanels: string[] }
+  registrations?: { panels: string[]; strips: string[]; notes?: string[]; handlers: string[]; dataPanels: string[] }
 }): null | {
   state: ContributionsPlugin['state']
   title: string
-  counts: Record<'composer.actions' | 'message.actions' | 'composer.strip' | 'panels', number>
+  counts: { [K in keyof ContributionsPlugin['contributes']]: number }
   contributes: ContributionsPlugin['contributes']
   issues: Array<ContributionsIssue | { path: string; code: string; severity: 'error' | 'warn'; message: string }>
 }
@@ -55,7 +55,10 @@ export interface PluginReport {
   package?: Array<{ path: string; code: string; severity: 'error' | 'warn'; message: string }>
   manifest?: ReturnType<typeof checkManifest>
   load?: null | { ok: false; error: string } | { ok: true; notes: unknown[]; tools: string[]; registered: number; row: ContributionsPlugin }
-  views: Array<ViewCheck & { where: string }>
+  views?: Array<
+    (ViewCheck & { where: string }) |
+    { where: string; unreadable: string }
+  >
 }
 
 /** Package basics, manifest, static views; `load: true` also runs the host half in a test host. */

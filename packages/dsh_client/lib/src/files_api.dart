@@ -9,8 +9,8 @@
 ///   the HTTP carrier falls back to the authenticated
 ///   `GET /api/file?path=<absolute>` route (whole file, capped by the Host's
 ///   image byte limit, 20 MiB by default).
-/// * `officeToPdf/render`: the official Web client's Office preview (the Host
-///   converts DOC/DOCX/XLS/XLSX/PPT/PPTX with LibreOffice).
+/// * `officeKit/render` (older Hosts: `officeToPdf/render`): Office preview
+///   (the Host converts DOC/DOCX/XLS/XLSX/PPT/PPTX with LibreOffice).
 library;
 
 import 'dart:async';
@@ -19,6 +19,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'carrier.dart';
+import 'endpoint_compat.dart';
 import 'errors.dart';
 import 'json.dart';
 import 'session_api.dart';
@@ -199,22 +200,34 @@ extension DshFilesApi on DshClient {
     }
   }
 
-  /// `officeToPdf/render`: the Host converts an Office file
-  /// (DOC/DOCX/XLS/XLSX/PPT/PPTX) to PDF for a foreground preview; returns
-  /// the PDF and the fonts the document wanted but the Host lacks.
+  /// `officeKit/render` (older Hosts: `officeToPdf/render`): Office to PDF
+  /// for a foreground preview, including unavailable font names.
   Future<({Uint8List pdf, List<String> missingFonts})> renderOfficePdf(String sessionId, String path) async {
-    if (!supportsEndpoint('officeToPdf/render')) {
+    const current = 'officeKit/render';
+    const legacy = 'officeToPdf/render';
+    if (!supportsEndpoint(current) && !supportsEndpoint(legacy)) {
       throw DshRemoteException('workspace-file/unsupported', 'this connection cannot convert Office files', {
         'path': path,
       });
     }
-    final value = asMapOrEmpty(
-      await rpc.call('officeToPdf/render', {
-        'workspaceFileScopeId': sessionId,
-        'path': path,
-        'priority': 'foreground',
-      }, const Duration(minutes: 3)),
-    );
+    Future<Object?> render(String endpoint) => rpc.call(endpoint, {
+      'workspaceFileScopeId': sessionId,
+      'path': path,
+      'priority': 'foreground',
+    }, const Duration(minutes: 3));
+
+    Object? result;
+    if (!supportsEndpoint(current)) {
+      result = await render(legacy);
+    } else {
+      try {
+        result = await render(current);
+      } catch (error) {
+        if (!isRemoteEndpointAbsent(error, current) || !supportsEndpoint(legacy)) rethrow;
+        result = await render(legacy);
+      }
+    }
+    final value = asMapOrEmpty(result);
     return (
       pdf: _bytesOf(value['data']),
       missingFonts: [for (final font in asListOrEmpty(value['missingFonts'])) ?asString(font)],

@@ -52,7 +52,7 @@ class SpeechProviderView {
   final List<String> languages;
 
   /// `unprepared`, `ready`, `standby`, `downloading`, `checking`, `loading`,
-  /// `waking`, `cancelling`, `cancelled` or `failed`.
+  /// `waking`, `cancelling`, `cancelled`, `unavailable` or `failed`.
   final String phase;
 
   /// The Host-owned preparation state behind [phase].
@@ -75,6 +75,7 @@ class SpeechPreparation {
     this.totalBytes,
     this.message,
     this.failure,
+    this.reason,
   });
 
   factory SpeechPreparation.fromJson(Object? json) {
@@ -87,10 +88,14 @@ class SpeechPreparation {
       totalBytes: asInt(map?['totalBytes']),
       message: asString(map?['message']),
       failure: SpeechDownloadFailure.fromJson(map?['download']),
+      reason: asString(map?['reason']),
     );
   }
 
   final String phase;
+
+  /// `sign-in-required` for an unavailable DeepSeek provider, not a download failure.
+  final String? reason;
 
   /// `check`, `model`, `vad`, `verify` or `load`.
   final String? step;
@@ -143,6 +148,7 @@ class SpeechCatalog {
     required this.language,
     required this.maxAudioBytes,
     required this.maxDurationSeconds,
+    this.selectionMode,
   });
 
   static SpeechCatalog? fromJson(Object? json) {
@@ -153,6 +159,7 @@ class SpeechCatalog {
       providers: [for (final p in asListOrEmpty(map['providers'])) ?SpeechProviderView.fromJson(p)],
       providerId: asString(selection?['providerId']),
       language: asString(selection?['language']),
+      selectionMode: asString(selection?['mode']),
       maxAudioBytes: asInt(map['maxAudioBytes']) ?? 4 * 1024 * 1024,
       maxDurationSeconds: asNum(map['maxDurationSeconds'])?.toDouble() ?? 120,
     );
@@ -161,6 +168,9 @@ class SpeechCatalog {
   final List<SpeechProviderView> providers;
   final String? providerId;
   final String? language;
+
+  /// `auto` or `explicit`; null on Hosts predating automatic provider choice.
+  final String? selectionMode;
   final int maxAudioBytes;
   final double maxDurationSeconds;
 
