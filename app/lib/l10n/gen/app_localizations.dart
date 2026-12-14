@@ -5618,6 +5618,18 @@ abstract class L10n {
   /// **'一直显示'**
   String get botsPetAlways;
 
+  /// No description provided for @botsPetFadeIdle.
+  ///
+  /// In zh, this message translates to:
+  /// **'闲着时变淡'**
+  String get botsPetFadeIdle;
+
+  /// No description provided for @botsPetFadeIdleHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'没事时宠物和伙伴会淡一些，少挡屏幕'**
+  String get botsPetFadeIdleHint;
+
   /// No description provided for @botsPetOverlayShows.
   ///
   /// In zh, this message translates to:
@@ -7388,6 +7400,12 @@ abstract class L10n {
   /// **'正在重新回答'**
   String get chatRegeneratedInNewChat;
 
+  /// No description provided for @chatRegenerateQueueUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'没能确认新对话里有没有带过来的排队消息，问题已放回输入框，确认后再发'**
+  String get chatRegenerateQueueUnknown;
+
   /// No description provided for @chatOpenedInNewChatReattach.
   ///
   /// In zh, this message translates to:
@@ -8456,6 +8474,48 @@ abstract class L10n {
   /// **'已取消压缩'**
   String get chatCommandCompactionCancelled;
 
+  /// No description provided for @chatCommandCompactionRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在压缩上下文…'**
+  String get chatCommandCompactionRunning;
+
+  /// No description provided for @chatCommandCompactionCancelling.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在取消压缩，等待主机确认…'**
+  String get chatCommandCompactionCancelling;
+
+  /// No description provided for @chatCommandCompactionUnconfirmed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法确认压缩状态'**
+  String get chatCommandCompactionUnconfirmed;
+
+  /// No description provided for @chatCommandCompactionPrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次结果未确认，请先查看对话'**
+  String get chatCommandCompactionPrevious;
+
+  /// No description provided for @chatCommandCompactionCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'查询状态'**
+  String get chatCommandCompactionCheck;
+
+  /// No description provided for @chatCommandCompactionResume.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复'**
+  String get chatCommandCompactionResume;
+
+  /// No description provided for @chatCommandCompactionStorage.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存压缩请求，未提交'**
+  String get chatCommandCompactionStorage;
+
   /// No description provided for @chatCommandCompactionBusy.
   ///
   /// In zh, this message translates to:
@@ -9523,6 +9583,288 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'用户留言'**
   String get chatTimelineMsgUserNote;
+
+  /// No description provided for @chatTimelineChronicle.
+  ///
+  /// In zh, this message translates to:
+  /// **'时间脉络'**
+  String get chatTimelineChronicle;
+
+  /// No description provided for @chatTimelineChronicleAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get chatTimelineChronicleAll;
+
+  /// No description provided for @chatTimelineChronicleReports.
+  ///
+  /// In zh, this message translates to:
+  /// **'周期报告'**
+  String get chatTimelineChronicleReports;
+
+  /// No description provided for @chatTimelineChronicleMilestones.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务演进'**
+  String get chatTimelineChronicleMilestones;
+
+  /// No description provided for @chatTimelineChronicleDiscussions.
+  ///
+  /// In zh, this message translates to:
+  /// **'讨论'**
+  String get chatTimelineChronicleDiscussions;
+
+  /// No description provided for @chatTimelineChronicleEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'这里还没有记录'**
+  String get chatTimelineChronicleEmpty;
+
+  /// No description provided for @chatTimelineCalls.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 次调用'**
+  String chatTimelineCalls(int count);
+
+  /// No description provided for @chatTimelineMoved.
+  ///
+  /// In zh, this message translates to:
+  /// **'推进 {count} 项任务'**
+  String chatTimelineMoved(int count);
+
+  /// No description provided for @chatTimelineHiatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'休止 {span}'**
+  String chatTimelineHiatus(String span);
+
+  /// No description provided for @chatTimelineShowMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开其余 {count} 项'**
+  String chatTimelineShowMore(int count);
+
+  /// No description provided for @chatTimelineShowLess.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起'**
+  String get chatTimelineShowLess;
+
+  /// No description provided for @chatTimelineReadMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开全文'**
+  String get chatTimelineReadMore;
+
+  /// No description provided for @chatTimelineChildReports.
+  ///
+  /// In zh, this message translates to:
+  /// **'下级汇总'**
+  String get chatTimelineChildReports;
+
+  /// No description provided for @chatTimelineInspectRollup.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看下级汇总（{levels}）'**
+  String chatTimelineInspectRollup(String levels);
+
+  /// No description provided for @chatTimelineAwaitingReply.
+  ///
+  /// In zh, this message translates to:
+  /// **'等 DSH 回复'**
+  String get chatTimelineAwaitingReply;
+
+  /// No description provided for @chatTimelineOpenDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'详情'**
+  String get chatTimelineOpenDetails;
+
+  /// No description provided for @chatTimelineHistory.
+  ///
+  /// In zh, this message translates to:
+  /// **'演进记录'**
+  String get chatTimelineHistory;
+
+  /// No description provided for @chatTimelineRelatedReports.
+  ///
+  /// In zh, this message translates to:
+  /// **'相关报告'**
+  String get chatTimelineRelatedReports;
+
+  /// No description provided for @chatTimelineSubtasks.
+  ///
+  /// In zh, this message translates to:
+  /// **'子任务'**
+  String get chatTimelineSubtasks;
+
+  /// No description provided for @chatTimelineDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'说明'**
+  String get chatTimelineDescription;
+
+  /// No description provided for @chatTimelineDetailsText.
+  ///
+  /// In zh, this message translates to:
+  /// **'详细记录'**
+  String get chatTimelineDetailsText;
+
+  /// No description provided for @chatTimelineLatestNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'最新备注'**
+  String get chatTimelineLatestNote;
+
+  /// No description provided for @chatTimelineUnits.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成量'**
+  String get chatTimelineUnits;
+
+  /// No description provided for @chatTimelineWeight.
+  ///
+  /// In zh, this message translates to:
+  /// **'权重'**
+  String get chatTimelineWeight;
+
+  /// No description provided for @chatTimelineMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'执行方式'**
+  String get chatTimelineMode;
+
+  /// No description provided for @chatTimelineSerial.
+  ///
+  /// In zh, this message translates to:
+  /// **'依次进行'**
+  String get chatTimelineSerial;
+
+  /// No description provided for @chatTimelineParallel.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时进行'**
+  String get chatTimelineParallel;
+
+  /// No description provided for @chatTimelineCreated.
+  ///
+  /// In zh, this message translates to:
+  /// **'创建于'**
+  String get chatTimelineCreated;
+
+  /// No description provided for @chatTimelineLastUpdate.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新于'**
+  String get chatTimelineLastUpdate;
+
+  /// No description provided for @chatTimelineActiveWindow.
+  ///
+  /// In zh, this message translates to:
+  /// **'活跃时段'**
+  String get chatTimelineActiveWindow;
+
+  /// No description provided for @chatTimelineCoverage.
+  ///
+  /// In zh, this message translates to:
+  /// **'覆盖时段'**
+  String get chatTimelineCoverage;
+
+  /// No description provided for @chatTimelineWorked.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作时长'**
+  String get chatTimelineWorked;
+
+  /// No description provided for @chatTimelineWorkedFor.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作 {span}'**
+  String chatTimelineWorkedFor(String span);
+
+  /// No description provided for @chatTimelineToolCalls.
+  ///
+  /// In zh, this message translates to:
+  /// **'工具调用'**
+  String get chatTimelineToolCalls;
+
+  /// No description provided for @chatTimelineCadence.
+  ///
+  /// In zh, this message translates to:
+  /// **'周期'**
+  String get chatTimelineCadence;
+
+  /// No description provided for @chatTimelineProgressLines.
+  ///
+  /// In zh, this message translates to:
+  /// **'进展'**
+  String get chatTimelineProgressLines;
+
+  /// No description provided for @chatTimelineWindowTasks.
+  ///
+  /// In zh, this message translates to:
+  /// **'这段时间推进的任务'**
+  String get chatTimelineWindowTasks;
+
+  /// No description provided for @chatTimelineAllNotes.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部 {count} 条讨论'**
+  String chatTimelineAllNotes(int count);
+
+  /// No description provided for @chatTimelineReportError.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近一份报告没写成：{error}'**
+  String chatTimelineReportError(String error);
+
+  /// No description provided for @chatTimelineGone.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一项已不在时间线里'**
+  String get chatTimelineGone;
+
+  /// No description provided for @chatTimelineRenamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'当时叫「{title}」'**
+  String chatTimelineRenamed(String title);
+
+  /// No description provided for @chatTimelineMsgReport.
+  ///
+  /// In zh, this message translates to:
+  /// **'报告'**
+  String get chatTimelineMsgReport;
+
+  /// No description provided for @chatTimelineMsgProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'进度'**
+  String get chatTimelineMsgProgress;
+
+  /// No description provided for @chatTimelineMsgUncertain.
+  ///
+  /// In zh, this message translates to:
+  /// **'待定事项'**
+  String get chatTimelineMsgUncertain;
+
+  /// No description provided for @chatTimelineMsgUserActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'你可以做的事'**
+  String get chatTimelineMsgUserActions;
+
+  /// No description provided for @chatTimelineSpanDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'{days} 天 {hours} 小时'**
+  String chatTimelineSpanDays(int days, int hours);
+
+  /// No description provided for @chatTimelineSpanDaysOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'{days} 天'**
+  String chatTimelineSpanDaysOnly(int days);
 
   /// No description provided for @chatRetrying.
   ///
@@ -17592,6 +17934,66 @@ abstract class L10n {
   /// **'{count} 项'**
   String engineSettingsGroupCount(int count);
 
+  /// No description provided for @engineGeneralFoldedReplies.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起后显示的回复'**
+  String get engineGeneralFoldedReplies;
+
+  /// No description provided for @engineGeneralFoldedAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部回复'**
+  String get engineGeneralFoldedAll;
+
+  /// No description provided for @engineGeneralFoldedFinal.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅最终回答'**
+  String get engineGeneralFoldedFinal;
+
+  /// No description provided for @engineGeneralParallelUploads.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时上传的文件数'**
+  String get engineGeneralParallelUploads;
+
+  /// No description provided for @enginePersonaTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'人设'**
+  String get enginePersonaTitle;
+
+  /// No description provided for @enginePersonaPrefix.
+  ///
+  /// In zh, this message translates to:
+  /// **'人设前缀'**
+  String get enginePersonaPrefix;
+
+  /// No description provided for @enginePersonaSuffix.
+  ///
+  /// In zh, this message translates to:
+  /// **'人设后缀'**
+  String get enginePersonaSuffix;
+
+  /// No description provided for @enginePersonaFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'加在系统提示词的最前和最后，下一轮对话生效。可以用双花括号引用变量，变量名写错这一轮会失败。'**
+  String get enginePersonaFooter;
+
+  /// No description provided for @engineActionCards.
+  ///
+  /// In zh, this message translates to:
+  /// **'个性化推荐'**
+  String get engineActionCards;
+
+  /// No description provided for @engineActionCardsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'回答下方给出推荐卡片'**
+  String get engineActionCardsHint;
+
   /// No description provided for @featuresCordisSubtitle.
   ///
   /// In zh, this message translates to:
@@ -19877,6 +20279,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'回复出来时跟着轻震：文字很轻，新段落稍重，代码更脆，工具开始和返回各一下'**
   String get feelStreamHapticsHint;
+
+  /// No description provided for @feelStreamHapticsCoarse.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台手机的振动马达不够细腻，连着的轻震会糊成一片嗡嗡声，所以只保留点按、切换和完成这类震动'**
+  String get feelStreamHapticsCoarse;
 
   /// No description provided for @feelSounds.
   ///
@@ -24792,6 +25200,756 @@ abstract class L10n {
   /// **'好玩有趣'**
   String get marketReactionFun;
 
+  /// No description provided for @mcpAddTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加 MCP 服务器'**
+  String get mcpAddTitle;
+
+  /// No description provided for @mcpImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'从 Codex / Claude Code 导入'**
+  String get mcpImport;
+
+  /// No description provided for @mcpOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'已关闭'**
+  String get mcpOff;
+
+  /// No description provided for @mcpUnrecognized.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法识别的配置，只能在主机上改'**
+  String get mcpUnrecognized;
+
+  /// No description provided for @mcpNotEditable.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个服务器由连接器提供，不能在这里改'**
+  String get mcpNotEditable;
+
+  /// No description provided for @mcpEnableFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没能打开连接器插件'**
+  String get mcpEnableFailed;
+
+  /// No description provided for @mcpUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台主机的 DSH 不能在这里管理 MCP 服务器'**
+  String get mcpUnsupported;
+
+  /// No description provided for @mcpChangedElsewhere.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个服务器刚在别处改过，关掉重新打开再改'**
+  String get mcpChangedElsewhere;
+
+  /// No description provided for @mcpConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器列表刚变过，请再试一次'**
+  String get mcpConflict;
+
+  /// No description provided for @mcpSignIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录'**
+  String get mcpSignIn;
+
+  /// No description provided for @mcpNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'字母、数字、- 或 _，最多 32 个字符'**
+  String get mcpNameHint;
+
+  /// No description provided for @mcpNameFixed.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称保存后不能改'**
+  String get mcpNameFixed;
+
+  /// No description provided for @mcpNameRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请填写名称'**
+  String get mcpNameRequired;
+
+  /// No description provided for @mcpTransport.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接方式'**
+  String get mcpTransport;
+
+  /// No description provided for @mcpTransportHttp.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程地址'**
+  String get mcpTransportHttp;
+
+  /// No description provided for @mcpTransportStdio.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地命令'**
+  String get mcpTransportStdio;
+
+  /// No description provided for @mcpCommandHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'命令以你的权限在主机上运行，不在沙箱里'**
+  String get mcpCommandHelp;
+
+  /// No description provided for @mcpUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'地址'**
+  String get mcpUrl;
+
+  /// No description provided for @mcpUrlRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请填写服务器地址'**
+  String get mcpUrlRequired;
+
+  /// No description provided for @mcpHeaders.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求头'**
+  String get mcpHeaders;
+
+  /// No description provided for @mcpHeaderAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加请求头'**
+  String get mcpHeaderAdd;
+
+  /// No description provided for @mcpCommand.
+  ///
+  /// In zh, this message translates to:
+  /// **'命令'**
+  String get mcpCommand;
+
+  /// No description provided for @mcpCommandRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请填写命令'**
+  String get mcpCommandRequired;
+
+  /// No description provided for @mcpArg.
+  ///
+  /// In zh, this message translates to:
+  /// **'参数 {index}'**
+  String mcpArg(int index);
+
+  /// No description provided for @mcpArgAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加参数'**
+  String get mcpArgAdd;
+
+  /// No description provided for @mcpEnv.
+  ///
+  /// In zh, this message translates to:
+  /// **'环境变量'**
+  String get mcpEnv;
+
+  /// No description provided for @mcpEnvAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加环境变量'**
+  String get mcpEnvAdd;
+
+  /// No description provided for @mcpCwd.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作目录'**
+  String get mcpCwd;
+
+  /// No description provided for @mcpCwdHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'不填就用主机的默认目录'**
+  String get mcpCwdHint;
+
+  /// No description provided for @mcpRowValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'值'**
+  String get mcpRowValue;
+
+  /// No description provided for @mcpRowSecret.
+  ///
+  /// In zh, this message translates to:
+  /// **'密钥'**
+  String get mcpRowSecret;
+
+  /// No description provided for @mcpRowSecretHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'标为密钥的值存进主机的凭据，配置里只留引用'**
+  String get mcpRowSecretHelp;
+
+  /// No description provided for @mcpSecretKept.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存，留空就不变'**
+  String get mcpSecretKept;
+
+  /// No description provided for @mcpAuth.
+  ///
+  /// In zh, this message translates to:
+  /// **'认证'**
+  String get mcpAuth;
+
+  /// No description provided for @mcpAuthNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'无'**
+  String get mcpAuthNone;
+
+  /// No description provided for @mcpAuthToken.
+  ///
+  /// In zh, this message translates to:
+  /// **'令牌'**
+  String get mcpAuthToken;
+
+  /// No description provided for @mcpToken.
+  ///
+  /// In zh, this message translates to:
+  /// **'Bearer 令牌'**
+  String get mcpToken;
+
+  /// No description provided for @mcpTokenRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请填写令牌'**
+  String get mcpTokenRequired;
+
+  /// No description provided for @mcpClientId.
+  ///
+  /// In zh, this message translates to:
+  /// **'Client ID（可选）'**
+  String get mcpClientId;
+
+  /// No description provided for @mcpScope.
+  ///
+  /// In zh, this message translates to:
+  /// **'Scope（可选）'**
+  String get mcpScope;
+
+  /// No description provided for @mcpOAuthHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存并打开后，就在这一页登录'**
+  String get mcpOAuthHelp;
+
+  /// No description provided for @mcpInheritedNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个服务器由插件加进来，可以改或关掉，不能删'**
+  String get mcpInheritedNote;
+
+  /// No description provided for @mcpDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除服务器'**
+  String get mcpDelete;
+
+  /// No description provided for @mcpDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除「{name}」？'**
+  String mcpDeleteTitle(String name);
+
+  /// No description provided for @mcpDeleteBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'它保存的密钥和 OAuth 授权会一起删掉'**
+  String get mcpDeleteBody;
+
+  /// No description provided for @mcpProblemNameInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称只能用字母、数字、- 和 _，最多 32 个字符'**
+  String get mcpProblemNameInvalid;
+
+  /// No description provided for @mcpProblemNameTaken.
+  ///
+  /// In zh, this message translates to:
+  /// **'已经有同名的服务器（大小写、- 和 _ 不算区别）'**
+  String get mcpProblemNameTaken;
+
+  /// No description provided for @mcpProblemUrlInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'地址要以 http:// 或 https:// 开头'**
+  String get mcpProblemUrlInvalid;
+
+  /// No description provided for @mcpProblemRowKeyMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'每一行都要有名称'**
+  String get mcpProblemRowKeyMissing;
+
+  /// No description provided for @mcpProblemRowKeyReserved.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称不能是 __jsExpr'**
+  String get mcpProblemRowKeyReserved;
+
+  /// No description provided for @mcpProblemRowKeyDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'有名称重复的行（大小写、- 和 _ 不算区别）'**
+  String get mcpProblemRowKeyDuplicate;
+
+  /// No description provided for @mcpProblemRowSecretMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'标为密钥的行要填值'**
+  String get mcpProblemRowSecretMissing;
+
+  /// No description provided for @mcpProblemAuthorizationHeader.
+  ///
+  /// In zh, this message translates to:
+  /// **'用令牌或 OAuth 时，不要再加 Authorization 请求头'**
+  String get mcpProblemAuthorizationHeader;
+
+  /// No description provided for @mcpProblemNameOAuth.
+  ///
+  /// In zh, this message translates to:
+  /// **'用 OAuth 时，名称只能用小写字母、数字和 -，并以字母开头'**
+  String get mcpProblemNameOAuth;
+
+  /// No description provided for @mcpImportTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入 MCP 服务器'**
+  String get mcpImportTitle;
+
+  /// No description provided for @mcpImportNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'只带上名称和地址或命令；请求头、令牌、OAuth 和环境变量导入后再到服务器里设置'**
+  String get mcpImportNote;
+
+  /// No description provided for @mcpImportMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有这个文件：{path}'**
+  String mcpImportMissing(String path);
+
+  /// No description provided for @mcpImportUnreadable.
+  ///
+  /// In zh, this message translates to:
+  /// **'读不了这个文件：{path}'**
+  String mcpImportUnreadable(String path);
+
+  /// No description provided for @mcpImportEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'里面没有 MCP 服务器'**
+  String get mcpImportEmpty;
+
+  /// No description provided for @mcpImportAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入 {count} 个'**
+  String mcpImportAction(int count);
+
+  /// No description provided for @mcpImportDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入了 {count} 个服务器'**
+  String mcpImportDone(int count);
+
+  /// No description provided for @mcpImportDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'在原工具里是关着的'**
+  String get mcpImportDisabled;
+
+  /// No description provided for @mcpImportProject.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅项目 {project}'**
+  String mcpImportProject(String project);
+
+  /// No description provided for @mcpImportImported.
+  ///
+  /// In zh, this message translates to:
+  /// **'已导入'**
+  String get mcpImportImported;
+
+  /// No description provided for @mcpImportSkipped.
+  ///
+  /// In zh, this message translates to:
+  /// **'没导入：读完之后配置又变了'**
+  String get mcpImportSkipped;
+
+  /// No description provided for @mcpImportFailedItem.
+  ///
+  /// In zh, this message translates to:
+  /// **'没完成：{message}'**
+  String mcpImportFailedItem(String message);
+
+  /// No description provided for @mcpBlockedAppEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'由 Codex 应用提供，只能在 Codex 里运行'**
+  String get mcpBlockedAppEntry;
+
+  /// No description provided for @mcpBlockedTemplate.
+  ///
+  /// In zh, this message translates to:
+  /// **'含有 DSH 留不住的 \${…} 表达式'**
+  String get mcpBlockedTemplate;
+
+  /// No description provided for @mcpBlockedDirectory.
+  ///
+  /// In zh, this message translates to:
+  /// **'所属的项目文件夹已经不在了'**
+  String get mcpBlockedDirectory;
+
+  /// No description provided for @mcpBlockedTransport.
+  ///
+  /// In zh, this message translates to:
+  /// **'不支持 {detail} 连接方式'**
+  String mcpBlockedTransport(String detail);
+
+  /// No description provided for @mcpBlockedEnvironment.
+  ///
+  /// In zh, this message translates to:
+  /// **'在 Codex 环境 {detail} 里运行，不在这台主机上'**
+  String mcpBlockedEnvironment(String detail);
+
+  /// No description provided for @mcpBlockedEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置项 {detail} 缺失或用不了'**
+  String mcpBlockedEntry(String detail);
+
+  /// No description provided for @mcpBlockedNameTaken.
+  ///
+  /// In zh, this message translates to:
+  /// **'和已有的服务器「{detail}」重名'**
+  String mcpBlockedNameTaken(String detail);
+
+  /// No description provided for @mcpBlockedDraft.
+  ///
+  /// In zh, this message translates to:
+  /// **'DSH 不接受这项配置：'**
+  String get mcpBlockedDraft;
+
+  /// No description provided for @connectorsOfficial.
+  ///
+  /// In zh, this message translates to:
+  /// **'官方连接器'**
+  String get connectorsOfficial;
+
+  /// No description provided for @connectorFeishu.
+  ///
+  /// In zh, this message translates to:
+  /// **'飞书'**
+  String get connectorFeishu;
+
+  /// No description provided for @connectorWecom.
+  ///
+  /// In zh, this message translates to:
+  /// **'企业微信'**
+  String get connectorWecom;
+
+  /// No description provided for @connectorDingtalk.
+  ///
+  /// In zh, this message translates to:
+  /// **'钉钉'**
+  String get connectorDingtalk;
+
+  /// No description provided for @connectorTencentMeeting.
+  ///
+  /// In zh, this message translates to:
+  /// **'腾讯会议'**
+  String get connectorTencentMeeting;
+
+  /// No description provided for @connectorTencentDocs.
+  ///
+  /// In zh, this message translates to:
+  /// **'腾讯文档'**
+  String get connectorTencentDocs;
+
+  /// No description provided for @connectorFeishuHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在对话中使用飞书文档、消息及其他已授权的功能'**
+  String get connectorFeishuHint;
+
+  /// No description provided for @connectorWecomHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在对话中使用企业微信的文档、日程、会议、待办和消息'**
+  String get connectorWecomHint;
+
+  /// No description provided for @connectorDingtalkHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在对话中使用钉钉的日程、待办、文档、AI 表格、群聊和通讯录'**
+  String get connectorDingtalkHint;
+
+  /// No description provided for @connectorTencentMeetingHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在对话中使用腾讯会议的会议、录制、纪要和会议报告'**
+  String get connectorTencentMeetingHint;
+
+  /// No description provided for @connectorNotionHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在对话中使用 Notion 页面、数据库及其他已授权的内容'**
+  String get connectorNotionHint;
+
+  /// No description provided for @connectorTencentDocsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在对话中使用有权限的腾讯文档内容'**
+  String get connectorTencentDocsHint;
+
+  /// No description provided for @connectorLinearHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在对话中使用 Linear 的问题、项目和评论'**
+  String get connectorLinearHint;
+
+  /// No description provided for @connectorStillRemoving.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{title}」还在卸载，等它卸完再装'**
+  String connectorStillRemoving(String title);
+
+  /// No description provided for @mcpHostAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加到主机设置'**
+  String get mcpHostAdd;
+
+  /// No description provided for @mcpHostAddHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'能设工具怎么加载、超时和断线重连'**
+  String get mcpHostAddHint;
+
+  /// No description provided for @mcpHostHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'写在主机设置里的 MCP 服务器，改动立刻生效。'**
+  String get mcpHostHint;
+
+  /// No description provided for @mcpHostPlainValues.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求头和环境变量按原样存在主机设置里，不进密钥库；令牌请用「添加 MCP 服务器」。'**
+  String get mcpHostPlainValues;
+
+  /// No description provided for @mcpHeaderLines.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行一个，名称: 值'**
+  String get mcpHeaderLines;
+
+  /// No description provided for @mcpArgs.
+  ///
+  /// In zh, this message translates to:
+  /// **'参数'**
+  String get mcpArgs;
+
+  /// No description provided for @mcpArgLines.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行一个参数'**
+  String get mcpArgLines;
+
+  /// No description provided for @mcpEnvLines.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行一个，名称=值'**
+  String get mcpEnvLines;
+
+  /// No description provided for @mcpToolLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载工具'**
+  String get mcpToolLoading;
+
+  /// No description provided for @mcpToolLoadingEager.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动时全部加载'**
+  String get mcpToolLoadingEager;
+
+  /// No description provided for @mcpToolLoadingOnDemand.
+  ///
+  /// In zh, this message translates to:
+  /// **'用到时再加载'**
+  String get mcpToolLoadingOnDemand;
+
+  /// No description provided for @mcpToolLoadingHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'工具很多的服务器适合「用到时再加载」：模型先只看到目录，要用时再取。'**
+  String get mcpToolLoadingHint;
+
+  /// No description provided for @mcpTimeouts.
+  ///
+  /// In zh, this message translates to:
+  /// **'超时（秒）'**
+  String get mcpTimeouts;
+
+  /// No description provided for @mcpDefaultsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'不填就用框里浅色的值。'**
+  String get mcpDefaultsHint;
+
+  /// No description provided for @mcpTimeoutToolCall.
+  ///
+  /// In zh, this message translates to:
+  /// **'每次工具调用'**
+  String get mcpTimeoutToolCall;
+
+  /// No description provided for @mcpTimeoutStartup.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动'**
+  String get mcpTimeoutStartup;
+
+  /// No description provided for @mcpTimeoutClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get mcpTimeoutClose;
+
+  /// No description provided for @mcpReconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'断线重连'**
+  String get mcpReconnect;
+
+  /// No description provided for @mcpReconnectOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'断线后自动重连'**
+  String get mcpReconnectOn;
+
+  /// No description provided for @mcpReconnectAttempts.
+  ///
+  /// In zh, this message translates to:
+  /// **'最多重试次数'**
+  String get mcpReconnectAttempts;
+
+  /// No description provided for @mcpReconnectFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'第一次等待（秒）'**
+  String get mcpReconnectFirst;
+
+  /// No description provided for @mcpReconnectLongest.
+  ///
+  /// In zh, this message translates to:
+  /// **'最长等待（秒）'**
+  String get mcpReconnectLongest;
+
+  /// No description provided for @mcpUseOAuth.
+  ///
+  /// In zh, this message translates to:
+  /// **'用 OAuth 登录'**
+  String get mcpUseOAuth;
+
+  /// No description provided for @mcpHostOAuthHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'这里只改 OAuth 选项。要在 App 里登录，请用「添加 MCP 服务器」添加这个服务器'**
+  String get mcpHostOAuthHelp;
+
+  /// No description provided for @mcpOAuthRequestTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求超时（秒）'**
+  String get mcpOAuthRequestTimeout;
+
+  /// No description provided for @mcpOAuthWait.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待授权（秒）'**
+  String get mcpOAuthWait;
+
+  /// No description provided for @mcpOpenAuthorization.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开授权页'**
+  String get mcpOpenAuthorization;
+
+  /// No description provided for @mcpHostInherited.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个服务器来自主机的默认配置，可以改或关掉，不能删'**
+  String get mcpHostInherited;
+
+  /// No description provided for @mcpHostDeleteBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'它会从主机设置里删掉，已保存的 OAuth 授权不受影响'**
+  String get mcpHostDeleteBody;
+
+  /// No description provided for @mcpWholeNumber.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试次数要填正整数'**
+  String get mcpWholeNumber;
+
+  /// No description provided for @mcpPositiveSeconds.
+  ///
+  /// In zh, this message translates to:
+  /// **'时间要填大于 0 的秒数'**
+  String get mcpPositiveSeconds;
+
+  /// No description provided for @mcpSecondsTooLong.
+  ///
+  /// In zh, this message translates to:
+  /// **'时间太长了，最多约 24 天'**
+  String get mcpSecondsTooLong;
+
+  /// No description provided for @mcpAdvanced.
+  ///
+  /// In zh, this message translates to:
+  /// **'高级'**
+  String get mcpAdvanced;
+
+  /// No description provided for @mcpAdvancedHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'工具加载、超时和断线重连'**
+  String get mcpAdvancedHint;
+
+  /// No description provided for @mcpAdvancedUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'现在改不了这些：服务器没有在运行，或者这台主机还不支持。'**
+  String get mcpAdvancedUnavailable;
+
+  /// No description provided for @mcpAdvancedReadOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台主机上，这些设置只能看，不能在 App 里改。'**
+  String get mcpAdvancedReadOnly;
+
+  /// No description provided for @mcpReconnectOrder.
+  ///
+  /// In zh, this message translates to:
+  /// **'第一次等待不能比最长等待还长'**
+  String get mcpReconnectOrder;
+
   /// No description provided for @mediaGenerateTile.
   ///
   /// In zh, this message translates to:
@@ -28194,6 +29352,12 @@ abstract class L10n {
   /// **'恢复配置'**
   String get phoneFailureRestore;
 
+  /// No description provided for @phoneFailureDisableThirdParty.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用第三方插件'**
+  String get phoneFailureDisableThirdParty;
+
   /// No description provided for @phoneFailureEnterSafe.
   ///
   /// In zh, this message translates to:
@@ -28313,6 +29477,60 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'不卸载插件、无需联网，停用的插件随时可再开。'**
   String get phoneSafeRestoreNote;
+
+  /// No description provided for @phoneSafeDisableThirdPartyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用第三方插件并正常重启？'**
+  String get phoneSafeDisableThirdPartyTitle;
+
+  /// No description provided for @phoneSafeDisableThirdPartyStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用并重启'**
+  String get phoneSafeDisableThirdPartyStart;
+
+  /// No description provided for @phoneSafeDisableThirdPartyNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前没有已启用的第三方插件'**
+  String get phoneSafeDisableThirdPartyNone;
+
+  /// No description provided for @phoneSafeDisableThirdPartyIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'会从启用列表里移出这些第三方插件，再以正常模式重启：'**
+  String get phoneSafeDisableThirdPartyIntro;
+
+  /// No description provided for @phoneSafeDisableThirdPartyNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'不会卸载插件、不删对话和设置，随时可在插件管理里重新启用。'**
+  String get phoneSafeDisableThirdPartyNote;
+
+  /// No description provided for @phoneSafeDisableThirdPartyStarting.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停用第三方插件，正在正常启动…'**
+  String get phoneSafeDisableThirdPartyStarting;
+
+  /// No description provided for @phoneSafeDisableThirdPartyReopening.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停用第三方插件，正在重新打开应用以生效…'**
+  String get phoneSafeDisableThirdPartyReopening;
+
+  /// No description provided for @phoneSafeDisableThirdPartyFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没能停用第三方插件'**
+  String get phoneSafeDisableThirdPartyFailed;
+
+  /// No description provided for @phoneSafeDisableThirdPartySettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用第三方插件并重启'**
+  String get phoneSafeDisableThirdPartySettings;
 
   /// No description provided for @phoneSafeLeaveTitle.
   ///
@@ -28505,6 +29723,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'{count} 行'**
   String phoneLogLineCount(int count);
+
+  /// No description provided for @phoneSafeDisableThirdPartySettingsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用已启用的 {count} 个第三方插件并正常重启，不卸载、不删对话'**
+  String phoneSafeDisableThirdPartySettingsHint(int count);
 
   /// No description provided for @phoneLogCopiedLines.
   ///
@@ -29388,16 +30612,28 @@ abstract class L10n {
   /// **'重建记录'**
   String get phoneInterruptionRebuild;
 
+  /// No description provided for @phoneInterruptionNoticeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次手机任务中途中断'**
+  String get phoneInterruptionNoticeTitle;
+
+  /// No description provided for @phoneInterruptionUnknownAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'未记录具体操作'**
+  String get phoneInterruptionUnknownAction;
+
   /// No description provided for @phoneInterruptionHint.
   ///
   /// In zh, this message translates to:
-  /// **'{count} 个任务中断或未保存结束状态，操作可能已生效，请先核对。\n\n点确认仅表示已知悉，不会恢复操作，也不证明后台资源已清理。'**
+  /// **'{count, plural, =1{App 退出时这个任务还没做完，操作结果可能已经发生，请到对应应用里看一眼。} other{App 退出时有 {count} 个任务没做完（上面是最近一个），操作结果可能已经发生，请到对应应用里看一眼。}}\n手机操控照常可用；清掉这条记录不会重做任何操作。'**
   String phoneInterruptionHint(int count);
 
   /// No description provided for @phoneInterruptionAcknowledge.
   ///
   /// In zh, this message translates to:
-  /// **'已核对中断提示'**
+  /// **'我已核对，继续使用'**
   String get phoneInterruptionAcknowledge;
 
   /// No description provided for @phoneInterruptionRetry.
@@ -33747,7 +34983,7 @@ abstract class L10n {
   /// No description provided for @connectorsHint.
   ///
   /// In zh, this message translates to:
-  /// **'官方连接器登录的账号，和主机上运行的 MCP 服务器。连接器的开关在「DSH 官方」插件里。'**
+  /// **'飞书、钉钉这些官方连接器，和主机上运行的 MCP 服务器。点开一个连接器登录它的账号。'**
   String get connectorsHint;
 
   /// No description provided for @connectorsAccounts.
@@ -38043,7 +39279,7 @@ abstract class L10n {
   /// No description provided for @execHostHint.
   ///
   /// In zh, this message translates to:
-  /// **'这个会话的命令和文件读写在哪台机器上进行。远程主机通过 SSH 连接，选好主机再选目录。'**
+  /// **'这个会话的命令和文件读写在哪台机器上进行。其他电脑通过 SSH 连接，选好电脑再选目录。'**
   String get execHostHint;
 
   /// No description provided for @execHostPickFolder.
@@ -38061,7 +39297,7 @@ abstract class L10n {
   /// No description provided for @execHostListFailed.
   ///
   /// In zh, this message translates to:
-  /// **'读不了这台主机的目录'**
+  /// **'读不了这台电脑的目录'**
   String get execHostListFailed;
 
   /// No description provided for @execHostNoFolders.
@@ -38087,6 +39323,144 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'在这里执行'**
   String get execHostRunHereEmpty;
+
+  /// No description provided for @execHostLocalPhone.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台手机'**
+  String get execHostLocalPhone;
+
+  /// No description provided for @execHostLocalPhoneHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'命令和文件读写都在这台手机上'**
+  String get execHostLocalPhoneHint;
+
+  /// No description provided for @execHostEmptyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有可以用来执行的电脑'**
+  String get execHostEmptyTitle;
+
+  /// No description provided for @execHostEmptyRemote.
+  ///
+  /// In zh, this message translates to:
+  /// **'在 DSH 所在电脑的 ~/.ssh/config 里写一个 Host，它就会出现在这里。'**
+  String get execHostEmptyRemote;
+
+  /// No description provided for @execHostEmptyLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'在「远程」里添加的电脑会出现在这里。选中之后，命令在那台电脑上跑，对话还留在手机上。'**
+  String get execHostEmptyLocal;
+
+  /// No description provided for @execHostAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加电脑'**
+  String get execHostAdd;
+
+  /// No description provided for @execHostConnecting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在连接 {host}…'**
+  String execHostConnecting(String host);
+
+  /// No description provided for @execHostPreparing.
+  ///
+  /// In zh, this message translates to:
+  /// **'第一次连接要在这台电脑上准备执行环境，可能要半分钟'**
+  String get execHostPreparing;
+
+  /// No description provided for @execHostHome.
+  ///
+  /// In zh, this message translates to:
+  /// **'主目录'**
+  String get execHostHome;
+
+  /// No description provided for @execHostEnterPath.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入路径'**
+  String get execHostEnterPath;
+
+  /// No description provided for @execHostPathHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'完整路径'**
+  String get execHostPathHint;
+
+  /// No description provided for @execHostHiddenCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'还有 {count} 个隐藏文件夹'**
+  String execHostHiddenCount(int count);
+
+  /// No description provided for @execHostShowHidden.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示'**
+  String get execHostShowHidden;
+
+  /// No description provided for @execHostErrNoFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台电脑上没有这个目录'**
+  String get execHostErrNoFolder;
+
+  /// No description provided for @execHostErrUnknownHost.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台电脑已经不在可选列表里了'**
+  String get execHostErrUnknownHost;
+
+  /// No description provided for @execHostErrRefused.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个会话现在不能换执行的地方'**
+  String get execHostErrRefused;
+
+  /// No description provided for @execHostErrHostKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台电脑的主机指纹和记下的对不上，没有连接'**
+  String get execHostErrHostKey;
+
+  /// No description provided for @execHostErrAuth.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录被拒绝，检查用户名和密钥'**
+  String get execHostErrAuth;
+
+  /// No description provided for @execHostErrNoHost.
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到这台电脑，检查地址'**
+  String get execHostErrNoHost;
+
+  /// No description provided for @execHostErrConnRefused.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台电脑拒绝了连接，确认 SSH 服务开着'**
+  String get execHostErrConnRefused;
+
+  /// No description provided for @execHostErrNetwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上这台电脑，检查网络'**
+  String get execHostErrNetwork;
+
+  /// No description provided for @execHostErrPrepare.
+  ///
+  /// In zh, this message translates to:
+  /// **'没能在这台电脑上准备好执行环境'**
+  String get execHostErrPrepare;
+
+  /// No description provided for @execHostErrUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上这台电脑'**
+  String get execHostErrUnavailable;
 
   /// No description provided for @remotePairEntry.
   ///
@@ -39132,6 +40506,12 @@ abstract class L10n {
   /// **'宠物显示,显示时机'**
   String get searchKwPetDisplayWhen;
 
+  /// No description provided for @searchKwPetFade.
+  ///
+  /// In zh, this message translates to:
+  /// **'变淡,渐隐,透明,一直清晰'**
+  String get searchKwPetFade;
+
   /// No description provided for @searchKwPetOverlayShows.
   ///
   /// In zh, this message translates to:
@@ -39701,6 +41081,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'恢复结果未知，不会自动重导。请连回目标主机查询，或直接去目标端确认。'**
   String get backupUnknown;
+
+  /// No description provided for @backupPartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标主机已创建对话（ID：{id}），但历史可能不完整。请先核对，别重复导入。'**
+  String backupPartial(String id);
 
   /// No description provided for @backupFailed.
   ///
@@ -57494,6 +58880,42 @@ abstract class L10n {
   /// **'用引擎里的语音模型识别'**
   String get voiceModeEngineHint;
 
+  /// No description provided for @voiceRemoteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'录音会发到当前远程主机，由主机上的模型或云端服务识别'**
+  String get voiceRemoteHint;
+
+  /// No description provided for @voiceRemoteNotReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程主机的语音识别尚未就绪，请检查语音设置或更换识别方式'**
+  String get voiceRemoteNotReady;
+
+  /// No description provided for @voiceRemoteUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台主机不支持或尚未启用语音识别'**
+  String get voiceRemoteUnavailable;
+
+  /// No description provided for @voiceRemoteFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'在主机上下载模型或更改默认识别服务，不会切换上面的识别方式。'**
+  String get voiceRemoteFooter;
+
+  /// No description provided for @voiceRemoteCloud.
+  ///
+  /// In zh, this message translates to:
+  /// **'云端服务'**
+  String get voiceRemoteCloud;
+
+  /// No description provided for @voiceRemoteUse.
+  ///
+  /// In zh, this message translates to:
+  /// **'设为默认'**
+  String get voiceRemoteUse;
+
   /// No description provided for @voiceFallbackStarted.
   ///
   /// In zh, this message translates to:
@@ -58477,6 +59899,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'还没连上「{name}」，连上后再打开网页版'**
   String webConnectHostFirst(String name);
+
+  /// No description provided for @webTargetTabMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'没找到这个标签页，可能它的插件没开'**
+  String get webTargetTabMissing;
 
   /// No description provided for @workshopTitle.
   ///

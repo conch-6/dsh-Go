@@ -3202,6 +3202,12 @@ class L10nEn extends L10n {
   String get botsPetAlways => 'Always';
 
   @override
+  String get botsPetFadeIdle => 'Fade when idle';
+
+  @override
+  String get botsPetFadeIdleHint => 'With nothing going on, the pet and your companion fade back a little';
+
+  @override
   String get botsPetOverlayShows => 'Show in the floating window';
 
   @override
@@ -4170,6 +4176,10 @@ class L10nEn extends L10n {
   String get chatRegeneratedInNewChat => 'Regenerating reply';
 
   @override
+  String get chatRegenerateQueueUnknown =>
+      'Couldn’t check the new chat for carried-over queued messages, so your prompt is back in the box to send when ready';
+
+  @override
   String get chatOpenedInNewChatReattach => 'Sending saves a new version. Add attachments again.';
 
   @override
@@ -4860,6 +4870,27 @@ class L10nEn extends L10n {
   String get chatCommandCompactionCancelled => 'Compaction cancelled';
 
   @override
+  String get chatCommandCompactionRunning => 'Compacting context…';
+
+  @override
+  String get chatCommandCompactionCancelling => 'Cancelling compaction. Waiting for the host…';
+
+  @override
+  String get chatCommandCompactionUnconfirmed => 'Can’t confirm compaction status right now.';
+
+  @override
+  String get chatCommandCompactionPrevious => 'Last result unconfirmed. Check the chat first.';
+
+  @override
+  String get chatCommandCompactionCheck => 'Check status';
+
+  @override
+  String get chatCommandCompactionResume => 'Resume';
+
+  @override
+  String get chatCommandCompactionStorage => 'Couldn’t save the compaction request. Nothing was submitted.';
+
+  @override
   String get chatCommandCompactionBusy => 'Busy. Try compacting later.';
 
   @override
@@ -5490,6 +5521,172 @@ class L10nEn extends L10n {
 
   @override
   String get chatTimelineMsgUserNote => 'User message';
+
+  @override
+  String get chatTimelineChronicle => 'Chronicle';
+
+  @override
+  String get chatTimelineChronicleAll => 'All';
+
+  @override
+  String get chatTimelineChronicleReports => 'Reports';
+
+  @override
+  String get chatTimelineChronicleMilestones => 'Task updates';
+
+  @override
+  String get chatTimelineChronicleDiscussions => 'Discussions';
+
+  @override
+  String get chatTimelineChronicleEmpty => 'Nothing here yet';
+
+  @override
+  String chatTimelineCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count calls', one: '1 call');
+    return '$_temp0';
+  }
+
+  @override
+  String chatTimelineMoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count tasks moved', one: '1 task moved');
+    return '$_temp0';
+  }
+
+  @override
+  String chatTimelineHiatus(String span) {
+    return 'Idle $span';
+  }
+
+  @override
+  String chatTimelineShowMore(int count) {
+    return '$count more';
+  }
+
+  @override
+  String get chatTimelineShowLess => 'Show less';
+
+  @override
+  String get chatTimelineReadMore => 'Read all';
+
+  @override
+  String get chatTimelineChildReports => 'Child reports';
+
+  @override
+  String chatTimelineInspectRollup(String levels) {
+    return 'Child reports ($levels)';
+  }
+
+  @override
+  String get chatTimelineAwaitingReply => 'Waiting for DSH';
+
+  @override
+  String get chatTimelineOpenDetails => 'Details';
+
+  @override
+  String get chatTimelineHistory => 'History';
+
+  @override
+  String get chatTimelineRelatedReports => 'Related reports';
+
+  @override
+  String get chatTimelineSubtasks => 'Subtasks';
+
+  @override
+  String get chatTimelineDescription => 'Description';
+
+  @override
+  String get chatTimelineDetailsText => 'Details';
+
+  @override
+  String get chatTimelineLatestNote => 'Latest note';
+
+  @override
+  String get chatTimelineUnits => 'Done';
+
+  @override
+  String get chatTimelineWeight => 'Weight';
+
+  @override
+  String get chatTimelineMode => 'Order';
+
+  @override
+  String get chatTimelineSerial => 'One by one';
+
+  @override
+  String get chatTimelineParallel => 'In parallel';
+
+  @override
+  String get chatTimelineCreated => 'Created';
+
+  @override
+  String get chatTimelineLastUpdate => 'Updated';
+
+  @override
+  String get chatTimelineActiveWindow => 'Active';
+
+  @override
+  String get chatTimelineCoverage => 'Covers';
+
+  @override
+  String get chatTimelineWorked => 'Worked';
+
+  @override
+  String chatTimelineWorkedFor(String span) {
+    return 'worked $span';
+  }
+
+  @override
+  String get chatTimelineToolCalls => 'Tool calls';
+
+  @override
+  String get chatTimelineCadence => 'Cadence';
+
+  @override
+  String get chatTimelineProgressLines => 'Progress';
+
+  @override
+  String get chatTimelineWindowTasks => 'Tasks moved in this period';
+
+  @override
+  String chatTimelineAllNotes(int count) {
+    return 'All $count discussions';
+  }
+
+  @override
+  String chatTimelineReportError(String error) {
+    return 'The latest report failed: $error';
+  }
+
+  @override
+  String get chatTimelineGone => 'This is no longer in the Timeline';
+
+  @override
+  String chatTimelineRenamed(String title) {
+    return 'Then called “$title”';
+  }
+
+  @override
+  String get chatTimelineMsgReport => 'Report';
+
+  @override
+  String get chatTimelineMsgProgress => 'Progress';
+
+  @override
+  String get chatTimelineMsgUncertain => 'Open questions';
+
+  @override
+  String get chatTimelineMsgUserActions => 'Things you can do';
+
+  @override
+  String chatTimelineSpanDays(int days, int hours) {
+    return '${days}d ${hours}h';
+  }
+
+  @override
+  String chatTimelineSpanDaysOnly(int days) {
+    String _temp0 = intl.Intl.pluralLogic(days, locale: localeName, other: '$days days', one: '1 day');
+    return '$_temp0';
+  }
 
   @override
   String get chatRetrying => 'Retrying…';
@@ -9986,6 +10183,37 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get engineGeneralFoldedReplies => 'Replies after collapse';
+
+  @override
+  String get engineGeneralFoldedAll => 'All replies';
+
+  @override
+  String get engineGeneralFoldedFinal => 'Final answer only';
+
+  @override
+  String get engineGeneralParallelUploads => 'Files uploaded at once';
+
+  @override
+  String get enginePersonaTitle => 'Persona';
+
+  @override
+  String get enginePersonaPrefix => 'Persona prefix';
+
+  @override
+  String get enginePersonaSuffix => 'Persona suffix';
+
+  @override
+  String get enginePersonaFooter =>
+      'Added at the very start and end of the system prompt, from the next turn. Double braces reference a variable; a misspelt one fails the turn.';
+
+  @override
+  String get engineActionCards => 'Personalized recommendations';
+
+  @override
+  String get engineActionCardsHint => 'Cards below answers';
+
+  @override
   String get featuresCordisSubtitle => 'Dynamic plugins · Cleared when the engine restarts';
 
   @override
@@ -11318,6 +11546,10 @@ class L10nEn extends L10n {
   @override
   String get feelStreamHapticsHint =>
       'Felt as a reply comes in: words faintly, a new paragraph a little firmer, code crisper, a tap as each tool starts and returns';
+
+  @override
+  String get feelStreamHapticsCoarse =>
+      'This phone\'s vibration motor can\'t play faint beats in quick succession without them blurring into a buzz, so it keeps to taps, switches and outcomes';
 
   @override
   String get feelSounds => 'UI sounds';
@@ -14045,6 +14277,429 @@ class L10nEn extends L10n {
   String get marketReactionFun => 'Fun';
 
   @override
+  String get mcpAddTitle => 'Add MCP server';
+
+  @override
+  String get mcpImport => 'Import from Codex / Claude Code';
+
+  @override
+  String get mcpOff => 'Off';
+
+  @override
+  String get mcpUnrecognized => 'Unrecognized entry; edit it on the host';
+
+  @override
+  String get mcpNotEditable => 'A connector provides this server, so it can’t be edited here';
+
+  @override
+  String get mcpEnableFailed => 'Couldn’t switch on the Connectors plugin';
+
+  @override
+  String get mcpUnsupported => 'This host’s DSH can’t manage MCP servers here';
+
+  @override
+  String get mcpChangedElsewhere => 'This server was just changed elsewhere. Close it and open it again';
+
+  @override
+  String get mcpConflict => 'The server list just changed. Try again';
+
+  @override
+  String get mcpSignIn => 'Sign-in';
+
+  @override
+  String get mcpNameHint => 'Letters, digits, - or _, up to 32 characters';
+
+  @override
+  String get mcpNameFixed => 'The name can’t change after saving';
+
+  @override
+  String get mcpNameRequired => 'Enter a name';
+
+  @override
+  String get mcpTransport => 'Connection';
+
+  @override
+  String get mcpTransportHttp => 'Remote URL';
+
+  @override
+  String get mcpTransportStdio => 'Local command';
+
+  @override
+  String get mcpCommandHelp => 'The command runs on the host with your permissions, outside the sandbox';
+
+  @override
+  String get mcpUrl => 'URL';
+
+  @override
+  String get mcpUrlRequired => 'Enter the server URL';
+
+  @override
+  String get mcpHeaders => 'Headers';
+
+  @override
+  String get mcpHeaderAdd => 'Add header';
+
+  @override
+  String get mcpCommand => 'Command';
+
+  @override
+  String get mcpCommandRequired => 'Enter a command';
+
+  @override
+  String mcpArg(int index) {
+    return 'Argument $index';
+  }
+
+  @override
+  String get mcpArgAdd => 'Add argument';
+
+  @override
+  String get mcpEnv => 'Environment variables';
+
+  @override
+  String get mcpEnvAdd => 'Add variable';
+
+  @override
+  String get mcpCwd => 'Working directory';
+
+  @override
+  String get mcpCwdHint => 'Blank: the host’s default';
+
+  @override
+  String get mcpRowValue => 'Value';
+
+  @override
+  String get mcpRowSecret => 'Secret';
+
+  @override
+  String get mcpRowSecretHelp => 'Values marked secret go to the host’s credentials; the config keeps only a reference';
+
+  @override
+  String get mcpSecretKept => 'Saved. Leave blank to keep it';
+
+  @override
+  String get mcpAuth => 'Authentication';
+
+  @override
+  String get mcpAuthNone => 'None';
+
+  @override
+  String get mcpAuthToken => 'Token';
+
+  @override
+  String get mcpToken => 'Bearer token';
+
+  @override
+  String get mcpTokenRequired => 'Enter a token';
+
+  @override
+  String get mcpClientId => 'Client ID (optional)';
+
+  @override
+  String get mcpScope => 'Scope (optional)';
+
+  @override
+  String get mcpOAuthHelp => 'Once it’s saved and on, sign in right on this page';
+
+  @override
+  String get mcpInheritedNote => 'A plugin adds this server: it can be edited or switched off, not deleted';
+
+  @override
+  String get mcpDelete => 'Delete server';
+
+  @override
+  String mcpDeleteTitle(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String get mcpDeleteBody => 'Its stored secrets and OAuth grant go with it';
+
+  @override
+  String get mcpProblemNameInvalid => 'Use letters, digits, - and _ only, up to 32 characters';
+
+  @override
+  String get mcpProblemNameTaken => 'A server with this name already exists (case, - and _ don’t count)';
+
+  @override
+  String get mcpProblemUrlInvalid => 'The URL must start with http:// or https://';
+
+  @override
+  String get mcpProblemRowKeyMissing => 'Every row needs a name';
+
+  @override
+  String get mcpProblemRowKeyReserved => 'A row can’t be named __jsExpr';
+
+  @override
+  String get mcpProblemRowKeyDuplicate => 'Two rows share a name (case, - and _ don’t count)';
+
+  @override
+  String get mcpProblemRowSecretMissing => 'A row marked secret needs a value';
+
+  @override
+  String get mcpProblemAuthorizationHeader => 'With a token or OAuth, leave out the Authorization header';
+
+  @override
+  String get mcpProblemNameOAuth =>
+      'With OAuth, the name uses lowercase letters, digits and - and starts with a letter';
+
+  @override
+  String get mcpImportTitle => 'Import MCP servers';
+
+  @override
+  String get mcpImportNote =>
+      'Only the name and the URL or command come along; set headers, tokens, OAuth and environment variables on the server afterwards';
+
+  @override
+  String mcpImportMissing(String path) {
+    return 'No file at $path';
+  }
+
+  @override
+  String mcpImportUnreadable(String path) {
+    return 'Couldn’t read $path';
+  }
+
+  @override
+  String get mcpImportEmpty => 'It holds no MCP servers';
+
+  @override
+  String mcpImportAction(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Import $count',
+      one: 'Import 1',
+      zero: 'Import',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mcpImportDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Imported $count servers',
+      one: 'Imported 1 server',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mcpImportDisabled => 'Off in its source';
+
+  @override
+  String mcpImportProject(String project) {
+    return 'Project $project only';
+  }
+
+  @override
+  String get mcpImportImported => 'Imported';
+
+  @override
+  String get mcpImportSkipped => 'Not imported: it changed after it was read';
+
+  @override
+  String mcpImportFailedItem(String message) {
+    return 'Not finished: $message';
+  }
+
+  @override
+  String get mcpBlockedAppEntry => 'The Codex app provides it, and it runs only in Codex';
+
+  @override
+  String get mcpBlockedTemplate => 'It holds a \${…} expression DSH can’t keep';
+
+  @override
+  String get mcpBlockedDirectory => 'Its project folder no longer exists';
+
+  @override
+  String mcpBlockedTransport(String detail) {
+    return 'The $detail connection type isn’t supported';
+  }
+
+  @override
+  String mcpBlockedEnvironment(String detail) {
+    return 'It runs in the Codex environment $detail, not on this host';
+  }
+
+  @override
+  String mcpBlockedEntry(String detail) {
+    return 'The $detail setting is missing or unusable';
+  }
+
+  @override
+  String mcpBlockedNameTaken(String detail) {
+    return 'Its name clashes with the server “$detail”';
+  }
+
+  @override
+  String get mcpBlockedDraft => 'DSH doesn’t accept this configuration:';
+
+  @override
+  String get connectorsOfficial => 'Official connectors';
+
+  @override
+  String get connectorFeishu => 'Feishu';
+
+  @override
+  String get connectorWecom => 'WeCom';
+
+  @override
+  String get connectorDingtalk => 'DingTalk';
+
+  @override
+  String get connectorTencentMeeting => 'Tencent Meeting';
+
+  @override
+  String get connectorTencentDocs => 'Tencent Docs';
+
+  @override
+  String get connectorFeishuHint => 'Use Feishu documents, messages and other authorized features in conversations';
+
+  @override
+  String get connectorWecomHint => 'Use WeCom docs, calendar, meetings, to-dos and messages in conversations';
+
+  @override
+  String get connectorDingtalkHint =>
+      'Use DingTalk calendar, to-dos, docs, AI tables, group chats and contacts in conversations';
+
+  @override
+  String get connectorTencentMeetingHint =>
+      'Use Tencent Meeting meetings, recordings, minutes and reports in conversations';
+
+  @override
+  String get connectorNotionHint => 'Use Notion pages, databases and other authorized content in conversations';
+
+  @override
+  String get connectorTencentDocsHint => 'Use the Tencent Docs content you can access in conversations';
+
+  @override
+  String get connectorLinearHint => 'Use Linear issues, projects and comments in conversations';
+
+  @override
+  String connectorStillRemoving(String title) {
+    return '$title is still being removed. Install it once that finishes';
+  }
+
+  @override
+  String get mcpHostAdd => 'Add to host settings';
+
+  @override
+  String get mcpHostAddHint => 'Set how tools load, timeouts and reconnecting';
+
+  @override
+  String get mcpHostHint => 'An MCP server written in the host\'s settings. Changes apply at once.';
+
+  @override
+  String get mcpHostPlainValues =>
+      'Headers and environment variables are stored as is in the host settings, not in the credential store. For tokens, use Add MCP server.';
+
+  @override
+  String get mcpHeaderLines => 'One per line, Name: value';
+
+  @override
+  String get mcpArgs => 'Arguments';
+
+  @override
+  String get mcpArgLines => 'One argument per line';
+
+  @override
+  String get mcpEnvLines => 'One per line, NAME=value';
+
+  @override
+  String get mcpToolLoading => 'Tool loading';
+
+  @override
+  String get mcpToolLoadingEager => 'All at start';
+
+  @override
+  String get mcpToolLoadingOnDemand => 'When needed';
+
+  @override
+  String get mcpToolLoadingHint =>
+      'For servers with many tools, load them when needed: the model sees a catalog first and fetches a tool when it uses it.';
+
+  @override
+  String get mcpTimeouts => 'Timeouts (seconds)';
+
+  @override
+  String get mcpDefaultsHint => 'Leave a field empty to use the value shown faintly in it.';
+
+  @override
+  String get mcpTimeoutToolCall => 'Each tool call';
+
+  @override
+  String get mcpTimeoutStartup => 'Startup';
+
+  @override
+  String get mcpTimeoutClose => 'Shutdown';
+
+  @override
+  String get mcpReconnect => 'Reconnecting';
+
+  @override
+  String get mcpReconnectOn => 'Reconnect when the connection drops';
+
+  @override
+  String get mcpReconnectAttempts => 'Most attempts';
+
+  @override
+  String get mcpReconnectFirst => 'First wait (seconds)';
+
+  @override
+  String get mcpReconnectLongest => 'Longest wait (seconds)';
+
+  @override
+  String get mcpUseOAuth => 'Sign in with OAuth';
+
+  @override
+  String get mcpHostOAuthHelp =>
+      'Only the OAuth options are set here. To sign in from the app, add the server with Add MCP server';
+
+  @override
+  String get mcpOAuthRequestTimeout => 'Request timeout (seconds)';
+
+  @override
+  String get mcpOAuthWait => 'Authorization wait (seconds)';
+
+  @override
+  String get mcpOpenAuthorization => 'Open the authorization page';
+
+  @override
+  String get mcpHostInherited =>
+      'This server comes from the host\'s defaults: it can be changed or switched off, not deleted';
+
+  @override
+  String get mcpHostDeleteBody => 'It is removed from the host settings. A saved OAuth authorization stays';
+
+  @override
+  String get mcpWholeNumber => 'Attempts must be a whole number above 0';
+
+  @override
+  String get mcpPositiveSeconds => 'Times must be seconds above 0';
+
+  @override
+  String get mcpSecondsTooLong => 'That is too long: about 24 days at most';
+
+  @override
+  String get mcpAdvanced => 'Advanced';
+
+  @override
+  String get mcpAdvancedHint => 'How tools load, timeouts and reconnecting';
+
+  @override
+  String get mcpAdvancedUnavailable =>
+      'These can\'t be changed now: the server isn\'t running, or this host doesn\'t support it yet.';
+
+  @override
+  String get mcpAdvancedReadOnly => 'On this host these can only be viewed, not changed from the app.';
+
+  @override
+  String get mcpReconnectOrder => 'The first wait can\'t be longer than the longest wait';
+
+  @override
   String get mediaGenerateTile => 'Create';
 
   @override
@@ -15846,6 +16501,9 @@ class L10nEn extends L10n {
   String get phoneFailureRestore => 'Restore configuration';
 
   @override
+  String get phoneFailureDisableThirdParty => 'Disable third-party plugins';
+
+  @override
   String get phoneFailureEnterSafe => 'Enter Safe mode';
 
   @override
@@ -15908,6 +16566,35 @@ class L10nEn extends L10n {
   @override
   String get phoneSafeRestoreNote =>
       'No plugins are uninstalled and no internet is needed. Re-enable disabled plugins anytime.';
+
+  @override
+  String get phoneSafeDisableThirdPartyTitle => 'Disable third-party plugins and restart normally?';
+
+  @override
+  String get phoneSafeDisableThirdPartyStart => 'Disable and restart';
+
+  @override
+  String get phoneSafeDisableThirdPartyNone => 'No third-party plugins are currently enabled';
+
+  @override
+  String get phoneSafeDisableThirdPartyIntro =>
+      'These third-party plugins will be disabled before restarting in normal mode:';
+
+  @override
+  String get phoneSafeDisableThirdPartyNote =>
+      'No plugins are uninstalled and your chats and settings stay intact. Re-enable them anytime in Plugin Manager.';
+
+  @override
+  String get phoneSafeDisableThirdPartyStarting => 'Third-party plugins disabled. Starting normally…';
+
+  @override
+  String get phoneSafeDisableThirdPartyReopening => 'Third-party plugins disabled. Reopening the app to apply…';
+
+  @override
+  String get phoneSafeDisableThirdPartyFailed => 'Couldn’t disable third-party plugins';
+
+  @override
+  String get phoneSafeDisableThirdPartySettings => 'Disable third-party plugins and restart';
 
   @override
   String get phoneSafeLeaveTitle => 'Return to normal mode?';
@@ -16011,6 +16698,17 @@ class L10nEn extends L10n {
   @override
   String phoneLogLineCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count lines', one: '1 line');
+    return '$_temp0';
+  }
+
+  @override
+  String phoneSafeDisableThirdPartySettingsHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Disable $count enabled third-party plugins and restart normally without uninstalling or deleting chats',
+      one: 'Disable 1 enabled third-party plugin and restart normally without uninstalling or deleting chats',
+    );
     return '$_temp0';
   }
 
@@ -16673,12 +17371,25 @@ class L10nEn extends L10n {
   String get phoneInterruptionRebuild => 'Rebuild record';
 
   @override
+  String get phoneInterruptionNoticeTitle => 'Last phone task was cut off';
+
+  @override
+  String get phoneInterruptionUnknownAction => 'Action not recorded';
+
+  @override
   String phoneInterruptionHint(int count) {
-    return '$count tasks were interrupted or failed to save completion—actions may already have taken effect. Check first.\n\nAcknowledging only confirms you saw this; it neither resumes actions nor proves background resources were freed.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count tasks hadn’t finished when the app closed (the latest is shown above), so their actions may already have happened. Check the apps they were using.',
+      one: 'This task hadn’t finished when the app closed, so its action may already have happened. Check the app it was using.',
+    );
+    return '$_temp0\nPhone control still works. Clearing this record doesn’t redo anything.';
   }
 
   @override
-  String get phoneInterruptionAcknowledge => 'I checked the interruption notice';
+  String get phoneInterruptionAcknowledge => 'Checked, keep using';
 
   @override
   String get phoneInterruptionRetry => 'Retry saving or reading';
@@ -19213,7 +19924,7 @@ class L10nEn extends L10n {
 
   @override
   String get connectorsHint =>
-      'Accounts official connectors sign in to, and the MCP servers the host runs. Connectors are switched on in DSH Official plugins.';
+      'Official connectors such as Feishu and DingTalk, and the MCP servers the host runs. Open a connector to sign in to its account.';
 
   @override
   String get connectorsAccounts => 'Accounts';
@@ -21790,7 +22501,7 @@ class L10nEn extends L10n {
 
   @override
   String get execHostHint =>
-      'Where this session’s commands and file reads and writes happen. Remote hosts connect over SSH: pick a host, then a folder.';
+      'Where this session’s commands and file reads and writes happen. Other computers connect over SSH: pick one, then a folder.';
 
   @override
   String get execHostPickFolder => 'Pick a folder';
@@ -21799,7 +22510,7 @@ class L10nEn extends L10n {
   String get execHostFailed => 'That didn’t change. Try again';
 
   @override
-  String get execHostListFailed => 'Couldn’t read this host’s folders';
+  String get execHostListFailed => 'Couldn’t read this computer’s folders';
 
   @override
   String get execHostNoFolders => 'No folders in here';
@@ -21814,6 +22525,87 @@ class L10nEn extends L10n {
 
   @override
   String get execHostRunHereEmpty => 'Run here';
+
+  @override
+  String get execHostLocalPhone => 'This phone';
+
+  @override
+  String get execHostLocalPhoneHint => 'Commands and files stay on this phone';
+
+  @override
+  String get execHostEmptyTitle => 'No computers to run on yet';
+
+  @override
+  String get execHostEmptyRemote => 'Add a Host to ~/.ssh/config on the computer DSH runs on, and it shows up here.';
+
+  @override
+  String get execHostEmptyLocal =>
+      'Computers you add under Remote show up here. Pick one and commands run there while the conversation stays on your phone.';
+
+  @override
+  String get execHostAdd => 'Add a computer';
+
+  @override
+  String execHostConnecting(String host) {
+    return 'Connecting to $host…';
+  }
+
+  @override
+  String get execHostPreparing =>
+      'The first connection sets up a place to run on this computer. It can take half a minute';
+
+  @override
+  String get execHostHome => 'Home';
+
+  @override
+  String get execHostEnterPath => 'Enter a path';
+
+  @override
+  String get execHostPathHint => 'Full path';
+
+  @override
+  String execHostHiddenCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more hidden folders',
+      one: '1 more hidden folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get execHostShowHidden => 'Show';
+
+  @override
+  String get execHostErrNoFolder => 'That folder isn’t on this computer';
+
+  @override
+  String get execHostErrUnknownHost => 'This computer is no longer on the list';
+
+  @override
+  String get execHostErrRefused => 'This session can’t change where it runs right now';
+
+  @override
+  String get execHostErrHostKey => 'This computer’s host key doesn’t match the one on record, so it wasn’t connected';
+
+  @override
+  String get execHostErrAuth => 'Sign-in was refused. Check the user name and key';
+
+  @override
+  String get execHostErrNoHost => 'Couldn’t find this computer. Check the address';
+
+  @override
+  String get execHostErrConnRefused => 'This computer refused the connection. Make sure SSH is on';
+
+  @override
+  String get execHostErrNetwork => 'Couldn’t reach this computer. Check the network';
+
+  @override
+  String get execHostErrPrepare => 'Couldn’t set up a place to run on this computer';
+
+  @override
+  String get execHostErrUnavailable => 'Couldn’t reach this computer';
 
   @override
   String get remotePairEntry => 'Pair a computer by scanning';
@@ -22380,6 +23172,9 @@ class L10nEn extends L10n {
   String get searchKwPetDisplayWhen => 'pet display,when to show';
 
   @override
+  String get searchKwPetFade => 'fade,dim,transparent,always visible';
+
+  @override
   String get searchKwPetOverlayShows => 'floating companion,room companion,pixel pet,live2d';
 
   @override
@@ -22685,6 +23480,11 @@ class L10nEn extends L10n {
   @override
   String get backupUnknown =>
       'Restore outcome unknown (won’t auto-retry). Reconnect to the target host to check, or verify there directly.';
+
+  @override
+  String backupPartial(String id) {
+    return 'The host created a chat (ID: $id), but its history may be incomplete. Check it before importing again.';
+  }
 
   @override
   String backupFailed(String code) {
@@ -33264,6 +34064,27 @@ class L10nEn extends L10n {
   String get voiceModeEngineHint => 'Recognizes speech with the engine’s voice model';
 
   @override
+  String get voiceRemoteHint =>
+      'Send recordings to the current remote host for recognition by its model or cloud service';
+
+  @override
+  String get voiceRemoteNotReady =>
+      'Speech recognition isn’t ready on this host. Check voice settings or choose another method.';
+
+  @override
+  String get voiceRemoteUnavailable => 'Speech recognition isn’t supported or enabled on this host';
+
+  @override
+  String get voiceRemoteFooter =>
+      'Downloading a model or changing the host’s default service won’t change the recognition method above.';
+
+  @override
+  String get voiceRemoteCloud => 'Cloud service';
+
+  @override
+  String get voiceRemoteUse => 'Set default';
+
+  @override
   String get voiceFallbackStarted => 'Switched to the voice model. Please speak again.';
 
   @override
@@ -33787,6 +34608,9 @@ class L10nEn extends L10n {
   String webConnectHostFirst(String name) {
     return 'Connect to “$name” to open DSH Web';
   }
+
+  @override
+  String get webTargetTabMissing => 'Couldn’t find this tab. Its plugin may be off.';
 
   @override
   String get workshopTitle => 'Workshop';

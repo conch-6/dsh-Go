@@ -22,6 +22,7 @@
   "chatReadOriginalImageFailed": "Couldn’t read the original image. Try again.",
   "chatRegenerateFailed": "Couldn’t regenerate",
   "chatRegeneratedInNewChat": "Regenerating reply",
+  "chatRegenerateQueueUnknown": "Couldn’t check the new chat for carried-over queued messages, so your prompt is back in the box to send when ready",
   "chatOpenedInNewChatReattach": "Sending saves a new version. Add attachments again.",
   "chatOpenedInNewChat": "Editing. Send to save a new version.",
   "chatForkQueuedLeft": "{left, plural, =1{{message} (1 queued message stayed behind)} other{{message} ({left} queued messages stayed behind)}}",
@@ -207,6 +208,13 @@
   "chatCommandFeedbackSubmitted": "Feedback submitted",
   "chatCommandNothingToCompact": "Nothing to compact yet",
   "chatCommandCompactionCancelled": "Compaction cancelled",
+  "chatCommandCompactionRunning": "Compacting context…",
+  "chatCommandCompactionCancelling": "Cancelling compaction. Waiting for the host…",
+  "chatCommandCompactionUnconfirmed": "Can’t confirm compaction status right now.",
+  "chatCommandCompactionPrevious": "Last result unconfirmed. Check the chat first.",
+  "chatCommandCompactionCheck": "Check status",
+  "chatCommandCompactionResume": "Resume",
+  "chatCommandCompactionStorage": "Couldn’t save the compaction request. Nothing was submitted.",
   "chatCommandCompactionBusy": "Busy. Try compacting later.",
   "chatCommandCompactedSaveFailed": "Compacted, but couldn’t save",
   "chatCommandCompactUsage": "/compact takes no arguments",
@@ -437,6 +445,133 @@
   "chatTimelineMsgControlReply": "Record any task state changes. Use the reply reference with timeline_reply to report the outcome or blocker.",
   "chatTimelineMsgNoteRequest": "At a safe checkpoint, address the user’s message. Save the outcome with timeline_reply using the reply reference, then continue ongoing work.",
   "chatTimelineMsgUserNote": "User message",
+  "chatTimelineChronicle": "Chronicle",
+  "chatTimelineChronicleAll": "All",
+  "chatTimelineChronicleReports": "Reports",
+  "chatTimelineChronicleMilestones": "Task updates",
+  "chatTimelineChronicleDiscussions": "Discussions",
+  "chatTimelineChronicleEmpty": "Nothing here yet",
+  "chatTimelineCalls": "{count, plural, =1{1 call} other{{count} calls}}",
+  "@chatTimelineCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTimelineMoved": "{count, plural, =1{1 task moved} other{{count} tasks moved}}",
+  "@chatTimelineMoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTimelineHiatus": "Idle {span}",
+  "@chatTimelineHiatus": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimelineShowMore": "{count} more",
+  "@chatTimelineShowMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTimelineShowLess": "Show less",
+  "chatTimelineReadMore": "Read all",
+  "chatTimelineChildReports": "Child reports",
+  "chatTimelineInspectRollup": "Child reports ({levels})",
+  "@chatTimelineInspectRollup": {
+    "placeholders": {
+      "levels": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimelineAwaitingReply": "Waiting for DSH",
+  "chatTimelineOpenDetails": "Details",
+  "chatTimelineHistory": "History",
+  "chatTimelineRelatedReports": "Related reports",
+  "chatTimelineSubtasks": "Subtasks",
+  "chatTimelineDescription": "Description",
+  "chatTimelineDetailsText": "Details",
+  "chatTimelineLatestNote": "Latest note",
+  "chatTimelineUnits": "Done",
+  "chatTimelineWeight": "Weight",
+  "chatTimelineMode": "Order",
+  "chatTimelineSerial": "One by one",
+  "chatTimelineParallel": "In parallel",
+  "chatTimelineCreated": "Created",
+  "chatTimelineLastUpdate": "Updated",
+  "chatTimelineActiveWindow": "Active",
+  "chatTimelineCoverage": "Covers",
+  "chatTimelineWorked": "Worked",
+  "chatTimelineWorkedFor": "worked {span}",
+  "@chatTimelineWorkedFor": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimelineToolCalls": "Tool calls",
+  "chatTimelineCadence": "Cadence",
+  "chatTimelineProgressLines": "Progress",
+  "chatTimelineWindowTasks": "Tasks moved in this period",
+  "chatTimelineAllNotes": "All {count} discussions",
+  "@chatTimelineAllNotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTimelineReportError": "The latest report failed: {error}",
+  "@chatTimelineReportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimelineGone": "This is no longer in the Timeline",
+  "chatTimelineRenamed": "Then called “{title}”",
+  "@chatTimelineRenamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimelineMsgReport": "Report",
+  "chatTimelineMsgProgress": "Progress",
+  "chatTimelineMsgUncertain": "Open questions",
+  "chatTimelineMsgUserActions": "Things you can do",
+  "chatTimelineSpanDays": "{days}d {hours}h",
+  "@chatTimelineSpanDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTimelineSpanDaysOnly": "{days, plural, =1{1 day} other{{days} days}}",
+  "@chatTimelineSpanDaysOnly": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "@chatTimelineAbout": {
     "placeholders": {
       "title": {
