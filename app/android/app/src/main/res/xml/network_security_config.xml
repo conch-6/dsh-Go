@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cleartext only for the local DSH server on loopback; everything else stays HTTPS-only. -->
+<!-- Cleartext permitted app-wide: the DSH web host is a plain http://IP:port
+     server with no TLS, and this fork always reaches it directly (not only the
+     loopback tunnel upstream assumes). A browser like Via allows cleartext, so
+     the same page works there; the WebView must be allowed the same. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">localhost</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>
