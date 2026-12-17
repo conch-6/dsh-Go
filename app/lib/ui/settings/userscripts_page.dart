@@ -107,7 +107,7 @@ class _UserScriptsPageState extends State<UserScriptsPage> {
     final answer = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(same ? l10n.userScriptsReinstallTitle : l10n.userScriptsUpdateTitle(script.name)),
+        title: Text(same ? l10n.userScriptsReinstallTitle : l10n.userScriptsUpdateTitle),
         content: Text(
           same
               ? l10n.userScriptsReinstallBody(local.isEmpty ? '—' : local)
@@ -182,7 +182,7 @@ class _UserScriptsPageState extends State<UserScriptsPage> {
               for (final script in scripts)
                 SettingsTile(
                   title: script.name,
-                  subtitle: script.version.isEmpty ? null : Text('${l10n.userScriptsVersion} ${script.version}'),
+                  subtitle: script.version.isEmpty ? null : '${l10n.userScriptsVersion} ${script.version}',
                   icon: AppIcons.code,
                   tint: _generalHue,
                   trailing: _checking.contains(script.name)

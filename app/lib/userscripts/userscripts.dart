@@ -99,8 +99,9 @@ abstract final class UserScripts {
     final directory = await dir();
     final index = await _indexMap();
     final scripts = <InstalledUserScript>[];
-    for (final file in directory.listFilesSync()) {
-      if (file is! File || !file.path.endsWith('.js')) continue;
+    for (final entity in directory.listSync()) {
+      if (entity is! File || !entity.path.endsWith('.js')) continue;
+      final file = entity;
       final source = await file.readAsString();
       final meta = parseHeader(source) ?? const UserScriptMeta({});
       final key = file.uri.pathSegments.last.replaceAll('.js', '');
@@ -174,6 +175,7 @@ String userScriptRuntime(List<InstalledUserScript> scripts) {
   final buffer = StringBuffer('(function(){');
   for (final script in scripts) {
     final key = UserScripts.keyOf(script.url.isEmpty ? script.path : script.url);
+    final errorTag = jsonEncode('[UserScript: ${script.name}]');
     buffer
       ..write('try{(function(){')
       ..write("var GM_storeKey='__us_gm_$key';")
@@ -206,7 +208,7 @@ String userScriptRuntime(List<InstalledUserScript> scripts) {
       ..write('function GM_openInTab(u){try{window.open(u,"_blank");}catch(e){}}')
       ..write('\n')
       ..write(script.source)
-      ..write('\n})();}catch(e){console.error(${jsonEncode("[UserScript: ${script.name}]")},e);}')
+      ..write('\n})();}catch(e){console.error($errorTag,e);}')
   }
   buffer.write('})();');
   return buffer.toString();

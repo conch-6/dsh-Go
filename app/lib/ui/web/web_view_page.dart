@@ -862,11 +862,12 @@ class _WebViewPageState extends State<WebViewPage> {
   /// script whose header matches the page's URL, in one bootstrap.
   Future<void> _injectUserScripts() async {
     try {
-      final url = await _controller.currentUrl();
+      final controller = _controller;
+      final url = await controller.currentUrl();
       if (url == null || !mounted || _gone || controller != _controller) return;
       final scripts = (await UserScripts.list()).where((s) => userScriptMatchesUrl(s, url)).toList();
       if (scripts.isEmpty || !mounted || _gone || controller != _controller) return;
-      await _controller.runJavaScript(userScriptRuntime(scripts));
+      await controller.runJavaScript(userScriptRuntime(scripts));
     } catch (_) {
       // Error page without a DOM: the next load injects again.
     }
