@@ -191,8 +191,7 @@ class SessionsDrawer extends ConsumerWidget {
                         ),
                       ),
                       // 模式 (网页界面 is in it), quietly: the one solid element stays 新对话.
-                      // 模式 and 网页模式 keys are hidden in this fork (the
-                      // pages themselves stay); 新对话 keeps the row.
+                      if (modes) ...[const ModeKey(), const SizedBox(width: 8)],
                       // When even the lockup's room is not enough, 新对话
                       // keeps its glyph and lets its words go.
                       NewChatButton(
