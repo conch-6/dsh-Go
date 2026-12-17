@@ -714,6 +714,7 @@ class _WebViewPageState extends State<WebViewPage> {
                 unawaited(_injectStateBridge());
               }
               if (widget.dshWeb) unawaited(_injectUserScripts());
+              if (widget.dshWeb) unawaited(_injectProbe());
             },
             onWebResourceError: (error) {
               if (!mounted || _gone || controller != _controller) return;
@@ -871,6 +872,32 @@ class _WebViewPageState extends State<WebViewPage> {
     } catch (_) {
       // Error page without a DOM: the next load injects again.
     }
+  }
+
+  /// Diagnostic probe (temporary): counts rAF frames over ~1.5s windows and
+  /// reads readyState + the WebView's UA, surfaced as a SnackBar. Never fires
+  /// at all when the renderer's main thread is wedged.
+  Future<void> _injectProbe() async {
+    final controller = _controller;
+    await Future<void>.delayed(const Duration(seconds: 1));
+    if (!mounted || _gone || controller != _controller) return;
+    await controller.runJavaScript(
+      'window.__usProbe={raf:0};(function tick(){window.__usProbe.raf++;requestAnimationFrame(tick);})();',
+    );
+    await Future<void>.delayed(const Duration(seconds: 1, milliseconds: 500));
+    if (!mounted || _gone || controller != _controller) return;
+    final ready = await controller.runJavaScriptReturningResult('document.readyState').catchError((_) => 'eval-dead');
+    final raf1 = await controller.runJavaScriptReturningResult('window.__usProbe ? window.__usProbe.raf : -1').catchError((_) => 'eval-dead');
+    await Future<void>.delayed(const Duration(seconds: 1));
+    if (!mounted || _gone || controller != _controller) return;
+    final raf2 = await controller.runJavaScriptReturningResult('window.__usProbe ? window.__usProbe.raf : -1').catchError((_) => 'eval-dead');
+    final ua = await controller.runJavaScriptReturningResult('navigator.userAgent').catchError((_) => 'eval-dead');
+    if (!mounted) return;
+    final uaText = ua.toString().replaceAll('"', '');
+    final kernel = RegExp(r'Chrome/[\d.]+').firstMatch(uaText)?.group(0) ?? uaText;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(duration: const Duration(seconds: 10), content: Text('诊断 ready=$ready rAF=$raf1→$raf2 内核=$kernel')),
+    );
   }
 
   /// The page's sidebar drawer went up or down: the marker in its header row
