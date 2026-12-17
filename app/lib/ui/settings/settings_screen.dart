@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../desktop/platform.dart';
+import '../../desktop/ui/desktop_bits.dart';
+import '../../desktop/window.dart';
 import '../../l10n/l10n.dart';
 import '../../runtime/local_footprint.dart';
 import '../../runtime/runtime_state.dart';
@@ -98,8 +101,9 @@ class SettingsScreen extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
     final colors = DshColors.of(context);
     final notifier = ref.read(settingsProvider.notifier);
-    final android = ref.watch(androidSystemFeaturesProvider);
-    final ios = ref.watch(operatingSystemProvider) == 'ios';
+    final desktop = isDesktop;
+    final android = !desktop && ref.watch(androidSystemFeaturesProvider);
+    final ios = !desktop && ref.watch(operatingSystemProvider) == 'ios';
     final uiMode = ref.watch(uiModeProvider.select((s) => s.mode));
     final slim = ref.watch(slimModeProvider);
     final host = ref.watch(activeHostProvider);
@@ -130,7 +134,9 @@ class SettingsScreen extends ConsumerWidget {
     final exempt = android ? ref.watch(batteryExemptProvider).value : null;
     // 主机.
     final ssh = ref.watch(hostsProvider.select((s) => s.ssh.length));
-    final hostName = host.isLocal ? l10n.commonThisPhone : ref.watch(hostNameProvider(host)) ?? l10n.commonRemoteHost;
+    final hostName = host.isLocal
+        ? (desktop ? l10n.desktopThisComputer : l10n.commonThisPhone)
+        : ref.watch(hostNameProvider(host)) ?? l10n.commonRemoteHost;
     // 帮助与关于.
     final update = ref.watch(appUpdateProvider);
     final newVersion = update.hasUpdate && !update.isSkipped;
@@ -139,12 +145,18 @@ class SettingsScreen extends ConsumerWidget {
       title: l10n.commonSettings,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: SearchCapsuleButton(
-            key: const ValueKey('settings-search'),
-            hint: l10n.searchSettingsHint,
-            onTap: () => Navigator.of(context).push(SettingsSearchPage.route()),
-          ),
+          padding: EdgeInsets.fromLTRB(16, desktop ? 4 : 0, 16, desktop ? 20 : 16),
+          child: desktop
+              ? _DesktopSettingsSearch(
+                  key: const ValueKey('settings-search'),
+                  hint: l10n.searchSettingsHint,
+                  onTap: () => Navigator.of(context).push(SettingsSearchPage.route()),
+                )
+              : SearchCapsuleButton(
+                  key: const ValueKey('settings-search'),
+                  hint: l10n.searchSettingsHint,
+                  onTap: () => Navigator.of(context).push(SettingsSearchPage.route()),
+                ),
         ),
         const SettingsOverview(),
         if (slim.shows(SlimFeature.whaleIsland)) const WhaleIslandSettingsBanner(),
@@ -188,24 +200,25 @@ class SettingsScreen extends ConsumerWidget {
         SettingsSection(
           title: l10n.hubGroupCapabilities,
           children: [
-            if (android || ios)
-              SettingsTile(
-                icon: AppIcons.phoneControl,
-                tint: SettingsHues.abilities,
-                spot: SettingsIndex.entry(SettingsPageId.phone),
-                value: text(phoneValue, color: phoneValue == l10n.hubValueOneStep ? colors.warning : null),
-                onTap: () => _push(context, const PhoneControlScreen()),
-              )
-            else
-              SettingsTile(
-                icon: AppIcons.phoneControl,
-                tint: SettingsHues.abilities,
-                spot: SettingsIndex.entry(SettingsPageId.systemActions),
-                value: text(
-                  ref.watch(systemActionsProvider.select((s) => s.enabled)) ? l10n.pluginsTurnedOn : l10n.hubValueOff,
+            if (!desktop)
+              if (android || ios)
+                SettingsTile(
+                  icon: AppIcons.phoneControl,
+                  tint: SettingsHues.abilities,
+                  spot: SettingsIndex.entry(SettingsPageId.phone),
+                  value: text(phoneValue, color: phoneValue == l10n.hubValueOneStep ? colors.warning : null),
+                  onTap: () => _push(context, const PhoneControlScreen()),
+                )
+              else
+                SettingsTile(
+                  icon: AppIcons.phoneControl,
+                  tint: SettingsHues.abilities,
+                  spot: SettingsIndex.entry(SettingsPageId.systemActions),
+                  value: text(
+                    ref.watch(systemActionsProvider.select((s) => s.enabled)) ? l10n.pluginsTurnedOn : l10n.hubValueOff,
+                  ),
+                  onTap: () => _push(context, const SystemActionsPage()),
                 ),
-                onTap: () => _push(context, const SystemActionsPage()),
-              ),
             SettingsTile(
               icon: AppIcons.webSearch,
               tint: SettingsHues.abilities,
@@ -262,25 +275,40 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => _push(context, const InterfacePage()),
             ),
             const LanguageSettingsTile(tint: SettingsHues.general),
-            const NotificationSettingsTile(tint: SettingsHues.general),
-            const VoiceSettingsTile(tint: SettingsHues.general),
+            if (!desktop) const NotificationSettingsTile(tint: SettingsHues.general),
+            if (!desktop) const VoiceSettingsTile(tint: SettingsHues.general),
             const PerformanceSettingsTile(tint: SettingsHues.general),
-            SettingsTile(
-              icon: AppIcons.keepAlive,
-              tint: SettingsHues.general,
-              spot: SettingsIndex.entry(SettingsPageId.background),
-              value: text(
-                exempt == null ? null : (exempt ? l10n.hubValueAllowed : l10n.hubValueNeedsSetup),
-                color: exempt == false ? colors.warning : null,
+            if (desktop)
+              ValueListenableBuilder<bool>(
+                valueListenable: DesktopWindow.instance.closeToTray,
+                builder: (context, closeToTray, _) => SettingsSwitchTile(
+                  key: const ValueKey('settings-close-to-tray'),
+                  icon: AppIcons.computer,
+                  tint: SettingsHues.general,
+                  title: l10n.desktopCloseToTray,
+                  subtitle: l10n.desktopCloseToTrayHint,
+                  value: closeToTray,
+                  onChanged: (v) => unawaited(DesktopWindow.instance.setCloseToTray(v)),
+                ),
               ),
-              onTap: () => _push(context, const BackgroundGuidePage()),
-            ),
-            SettingsTile(
-              icon: AppIcons.systemAccess,
-              tint: SettingsHues.general,
-              spot: SettingsIndex.entry(SettingsPageId.systemAccess),
-              onTap: () => _push(context, const SystemAccessPage()),
-            ),
+            if (!desktop) ...[
+              SettingsTile(
+                icon: AppIcons.keepAlive,
+                tint: SettingsHues.general,
+                spot: SettingsIndex.entry(SettingsPageId.background),
+                value: text(
+                  exempt == null ? null : (exempt ? l10n.hubValueAllowed : l10n.hubValueNeedsSetup),
+                  color: exempt == false ? colors.warning : null,
+                ),
+                onTap: () => _push(context, const BackgroundGuidePage()),
+              ),
+              SettingsTile(
+                icon: AppIcons.systemAccess,
+                tint: SettingsHues.general,
+                spot: SettingsIndex.entry(SettingsPageId.systemAccess),
+                onTap: () => _push(context, const SystemAccessPage()),
+              ),
+            ],
             SettingsTile(
               icon: AppIcons.privacy,
               tint: SettingsHues.general,
@@ -347,17 +375,26 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: EdgeInsets.only(top: desktop ? 12 : 8, bottom: desktop ? 8 : 0),
           child: Center(child: BrandMark(size: 18, color: colors.textDisabled)),
         ),
       ],
     );
+    final themedPage = desktop
+        ? Theme(
+            data: Theme.of(context).copyWith(
+              hoverColor: desktopHoverFill(context),
+              highlightColor: desktopHoverFill(context, pressed: true),
+            ),
+            child: page,
+          )
+        : page;
     // Reads which plugins sit where when the engine hasn't said yet; outside
     // the list, so it is built at once and never part of its layout.
     return Stack(
       fit: StackFit.expand,
       children: [
-        page,
+        themedPage,
         const Positioned(left: 0, top: 0, child: SeatProbe()),
       ],
     );
