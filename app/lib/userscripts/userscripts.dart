@@ -208,7 +208,7 @@ String userScriptRuntime(List<InstalledUserScript> scripts) {
       ..write('function GM_openInTab(u){try{window.open(u,"_blank");}catch(e){}}')
       ..write('\n')
       ..write(script.source)
-      ..write('\n})();}catch(e){console.error($errorTag,e);}')
+      ..write('\n})();}catch(e){console.error($errorTag,e);}');
   }
   buffer.write('})();');
   return buffer.toString();
