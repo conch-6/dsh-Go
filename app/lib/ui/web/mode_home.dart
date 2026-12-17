@@ -4,19 +4,14 @@
 // opens the native conversation; the native shell opens what the page reported
 // last (WebHome keeps currentSessionProvider current).
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../l10n/l10n.dart';
 import '../../runtime/android_background_turns.dart';
 import '../../state/sessions_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../modes/mode_switch.dart';
 import '../shell/home_shell.dart';
-import '../shell/page_frame.dart';
-import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'web_home.dart';
 import 'web_target.dart';
@@ -69,27 +64,6 @@ class _ModeHomeState extends ConsumerState<ModeHome> {
         switchOutCurve: AppMotion.exit,
         child: home,
       ),
-    );
-  }
-}
-
-/// The drawer's quiet switch to 网页模式: a round glass key the height of
-/// 新对话 beside it, with 界面's own mark — this one makes the web page the
-/// home. (This fork keeps the standalone key instead of the 模式 sheet row.)
-class WebModeKey extends ConsumerWidget {
-  const WebModeKey({super.key, this.size = 36, this.tier = GlassTier.chrome});
-
-  final double size;
-  final GlassTier tier;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return GlassIconButton(
-      icon: AppIcons.swap,
-      tooltip: context.l10n.webSwitchToWeb,
-      size: size,
-      tier: tier,
-      onPressed: () => unawaited(ref.read(uiModeProvider.notifier).set(UiMode.web)),
     );
   }
 }

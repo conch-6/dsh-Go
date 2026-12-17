@@ -69,7 +69,6 @@ import 'privacy_page.dart';
 import 'search/settings_search_page.dart';
 import 'settings_widgets.dart';
 import 'system_access_page.dart';
-import 'userscripts_page.dart';
 import 'voice_settings_page.dart';
 
 /// One hue per group on the hub: rows of a group share it.
@@ -287,12 +286,6 @@ class SettingsScreen extends ConsumerWidget {
               tint: SettingsHues.general,
               spot: SettingsIndex.entry(SettingsPageId.privacy),
               onTap: () => _push(context, const PrivacyPage()),
-            ),
-            SettingsTile(
-              icon: AppIcons.code,
-              tint: SettingsHues.general,
-              title: l10n.userScriptsTitle,
-              onTap: () => _push(context, const UserScriptsPage()),
             ),
           ],
         ),
