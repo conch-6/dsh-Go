@@ -52,6 +52,7 @@ import '../safe_mode/safe_mode_banner.dart';
 import '../share/share_entry.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import '../web/mode_home.dart' show WebModeKey;
 import '../workspace/text_prompt.dart';
 import '../workspace/workspace_switcher.dart';
 import '../workspace/workspaces_page.dart';
@@ -167,7 +168,6 @@ class SessionsDrawer extends ConsumerWidget {
     // 精简模式: her row goes with her room, and 模式 with the last mode besides 工作
     // (网页界面 is still in 设置 › 界面).
     final companion = ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.companion)));
-    final modes = ref.watch(slimModeProvider.select((s) => s.modes.length > 1));
     final top = <Widget>[
       AnimatedSwitcher(
         duration: quick,
@@ -190,13 +190,15 @@ class SessionsDrawer extends ConsumerWidget {
                           child: FittedBox(fit: BoxFit.scaleDown, child: DrawerTopLine()),
                         ),
                       ),
-                      // 模式 (网页界面 is in it), quietly: the one solid element stays 新对话.
-                      if (modes) ...[const ModeKey(), const SizedBox(width: 8)],
+                      // 网页模式 only: this fork hides 模式 (the pages stay)
+                      // and keeps the web switch as its own key.
+                      const WebModeKey(),
+                      const SizedBox(width: 8),
                       // When even the lockup's room is not enough, 新对话
                       // keeps its glyph and lets its words go.
                       NewChatButton(
                         onTap: newChat,
-                        compact: NewChatButton.widthOf(context) > box.maxWidth - (modes ? 36 + 8 : 0),
+                        compact: NewChatButton.widthOf(context) > box.maxWidth - (36 + 8),
                       ),
                     ],
                   ),
