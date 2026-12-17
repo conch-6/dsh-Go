@@ -15,6 +15,7 @@ import '../../state/sessions_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../modes/mode_switch.dart';
 import '../shell/home_shell.dart';
+import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'web_home.dart';
