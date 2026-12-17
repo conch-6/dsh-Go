@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../l10n/l10n.dart';
+import '../../userscripts/userscripts.dart';
 import '../common/empty_view.dart';
 import '../common/expand_reveal.dart';
 import '../shell/page_frame.dart';
@@ -712,6 +713,7 @@ class _WebViewPageState extends State<WebViewPage> {
               if (widget.dshWeb && widget.onSession != null) {
                 unawaited(_injectStateBridge());
               }
+              if (widget.dshWeb) unawaited(_injectUserScripts());
             },
             onWebResourceError: (error) {
               if (!mounted || _gone || controller != _controller) return;
@@ -851,6 +853,20 @@ class _WebViewPageState extends State<WebViewPage> {
   Future<void> _injectSidebarBridge() async {
     try {
       await _controller.runJavaScript(await _sidebarBridge());
+    } catch (_) {
+      // Error page without a DOM: the next load injects again.
+    }
+  }
+
+  /// Installed UserScripts (设置 › UserScript 脚本) run here only: every
+  /// script whose header matches the page's URL, in one bootstrap.
+  Future<void> _injectUserScripts() async {
+    try {
+      final url = await _controller.currentUrl();
+      if (url == null || !mounted || _gone || controller != _controller) return;
+      final scripts = (await UserScripts.list()).where((s) => userScriptMatchesUrl(s, url)).toList();
+      if (scripts.isEmpty || !mounted || _gone || controller != _controller) return;
+      await _controller.runJavaScript(userScriptRuntime(scripts));
     } catch (_) {
       // Error page without a DOM: the next load injects again.
     }
