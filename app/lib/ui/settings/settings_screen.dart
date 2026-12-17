@@ -527,3 +527,53 @@ class _SettingsOverviewState extends ConsumerState<SettingsOverview> {
     );
   }
 }
+
+/// Desktop settings search capsule: frosted [GlassTier.card] surface with 0.5px
+/// hairline, pointer cursor, and subtle hover fill cohesive with [DevicesPage]
+/// and [DesktopFirstRun].
+class _DesktopSettingsSearch extends StatelessWidget {
+  const _DesktopSettingsSearch({super.key, required this.hint, required this.onTap});
+
+  final String hint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dsh = DshColors.of(context);
+    final style = theme.textTheme.bodyMedium!;
+    final height = SearchCapsule.heightOf(context);
+    return GlassSurface(
+      tier: GlassTier.card,
+      stadium: true,
+      child: DesktopHover(
+        onTap: onTap,
+        semanticLabel: hint,
+        borderRadius: BorderRadius.circular(999),
+        cursor: SystemMouseCursors.click,
+        child: SizedBox(
+          height: height,
+          child: Row(
+            children: [
+              SizedBox(
+                width: SearchCapsule.slot,
+                height: height,
+                child: Icon(AppIcons.search, size: 19, color: dsh.textTertiary),
+              ),
+              const SizedBox(width: SearchCapsule.textGap),
+              Expanded(
+                child: Text(
+                  hint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style.copyWith(color: dsh.textTertiary),
+                ),
+              ),
+              const SizedBox(width: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
