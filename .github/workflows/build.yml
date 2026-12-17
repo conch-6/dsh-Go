@@ -79,3 +79,12 @@ jobs:
           name: dsh-go-remote-arm64
           path: app/build/app/outputs/flutter-apk/*arm64*-release.apk
           if-no-files-found: error
+
+      - name: 触发增量补丁
+        if: success()
+        uses: conch-6/delta/.github/actions/notify-delta@main
+        with:
+          app: dsh-Go
+          artifact: dsh-go-remote-arm64
+          package: io.github.ccch1mneyyy.dsh_app
+          token: ${{ secrets.DELTA_GITHUB_TOKEN }}
