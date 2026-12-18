@@ -15,6 +15,8 @@
   "remoteErrSharedInstance": "Hay un DSH gestionado en ejecución en el host, pero su comando de inicio no coincide o falta su registro de arranque.\n\nNo se reinició automáticamente para proteger el uso compartido. Revisa la configuración, cambia a \"Solo conectar\" o elige \"Reiniciar DSH gestionado\" en \"Editar host\".",
   "remoteErrAttachSettings": "Introduce un puerto DSH remoto y un token de inicio válidos",
   "remoteDshAttached": "Conectado a una instancia DSH existente",
+  "remoteTokenRefresh": "Token rechazado; leyendo el nuevo del tmux del servidor…",
+  "remoteErrTokenNotFound": "No hay un token de inicio más reciente en los paneles tmux del servidor; actualízalo y vuelve a conectar",
   "remoteConnectionSettings": "Ajustes de conexión",
   "remoteAutoConnectOnStartup": "Conectar al último host usado",
   "remoteAutoConnectOnStartupHint": "Si se desactiva, inicia en este dispositivo",

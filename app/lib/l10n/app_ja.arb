@@ -7095,6 +7095,8 @@
   "remoteErrSharedInstance": "リモートのマネージド DSH が稼働中ですが、起動コマンドが異なるか起動ログが不足しています。\n\n共有利用を保護するため自動再起動しませんでした。設定を確認するか、「接続のみ」に切り替えるか、「ホストを編集」から手動で「マネージド DSH を再起動」を選んでください。",
   "remoteErrAttachSettings": "有効なリモート DSH ポートとログイントークンを入力してください",
   "remoteDshAttached": "既存の DSH に接続しました",
+  "remoteTokenRefresh": "トークンが拒否されました。サーバーの tmux から新しいトークンを読み取っています…",
+  "remoteErrTokenNotFound": "サーバーの tmux ペインに新しい起動トークンがありません。更新してから再接続してください",
   "remoteConnectionSettings": "接続設定",
   "remoteAutoConnectOnStartup": "前回使用したホストに自動接続",
   "remoteAutoConnectOnStartupHint": "オフ時はこの端末のローカルから開始します",
