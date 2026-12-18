@@ -168,6 +168,7 @@ class SessionsDrawer extends ConsumerWidget {
     // 精简模式: her row goes with her room, and 模式 with the last mode besides 工作
     // (网页界面 is still in 设置 › 界面).
     final companion = ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.companion)));
+    final modes = ref.watch(slimModeProvider.select((s) => s.modes.length > 1));
     final top = <Widget>[
       AnimatedSwitcher(
         duration: quick,
@@ -190,12 +191,13 @@ class SessionsDrawer extends ConsumerWidget {
                           child: FittedBox(fit: BoxFit.scaleDown, child: DrawerTopLine()),
                         ),
                       ),
-                      // 模式 and 网页模式, quietly: the one solid element stays 新对话.
+                      // 模式 (网页界面 is in it), quietly: the one solid element stays 新对话.
+                      if (modes) ...[const ModeKey(), const SizedBox(width: 8)],
                       // When even the lockup's room is not enough, 新对话
                       // keeps its glyph and lets its words go.
                       NewChatButton(
                         onTap: newChat,
-                        compact: NewChatButton.widthOf(context) > box.maxWidth,
+                        compact: NewChatButton.widthOf(context) > box.maxWidth - (modes ? 36 + 8 : 0),
                       ),
                     ],
                   ),
@@ -224,8 +226,16 @@ class SessionsDrawer extends ConsumerWidget {
       ),
       // Whose conversations the list below is.
       AgentEngineBar(onLeave: onClose),
-      // The drawer's 伙伴小屋 row is hidden in this fork; CompanionPage
-      // itself is untouched.
+      // 伙伴小屋 has a fixed place here, whatever list or host is showing.
+      if (companion)
+        CompanionDrawerRow(
+          onTap: () {
+            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CompanionPage(sections: true)));
+            // Close once the page covers us, so "back" lands on the chat.
+            Future<void>.delayed(AppMotion.slow, onClose);
+          },
+        ),
+      // The workspace switcher (once the host's workspace list has
       // arrived) and the list's options, then the status filters. With no
       // switcher the options sit beside the search bar instead of alone on an
       // empty row.
