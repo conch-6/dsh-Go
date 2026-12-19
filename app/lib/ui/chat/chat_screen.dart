@@ -222,6 +222,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     input: _input,
     source: () => ref.read(mentionSourceProvider),
     sessionId: () => ref.read(currentSessionProvider),
+    ensureSession: () => _ensureSession(
+      isCurrent: () => mounted && ref.read(currentSessionProvider) == null,
+    ),
     localSessions: () => ref.read(sessionsProvider.future),
     recents: ref.read(mentionRecentsProvider),
   );
@@ -270,13 +273,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   }
 
   /// Create the draft's session the first time it uses a server-backed lookup.
-  /// [_ensureSession] guards against concurrent creates; the current-session
-  /// listener below re-runs an already-open @ picker once the id lands.
+  /// `@` binds its own session inside the picker; this covers `/`, whose
+  /// commands are read straight from the current session's providers.
   void _maybeEnsureSessionForLookup(String text) {
     if (!mounted || _creating != null || _syncWait != null) return;
     if (_draftKey != 'new' || ref.read(currentSessionProvider) != null) return;
     if (ref.read(activeConnectionProvider).value == null) return;
-    if (!text.contains('@') && !text.trimLeft().startsWith('/')) return;
+    if (!text.trimLeft().startsWith('/')) return;
     unawaited(_ensureSession(
       isCurrent: () => mounted && _draftKey == 'new' && ref.read(currentSessionProvider) == null,
     ));
@@ -440,13 +443,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     _input.addListener(_updateSlashDraft);
     _showDraft(ref.read(draftStoreProvider).drafts[_draftKey]);
     _input.addListener(_saveDraft);
-    ref.listenManual(currentSessionProvider, (previous, next) {
+    ref.listenManual(currentSessionProvider, (_, next) {
       // Another conversation: nothing of this one is read aloud any more.
       ref.read(readAloudProvider.notifier).stop();
       _switchDraft(next);
-      // A new chat just gained a session: the @ picker's first pass had no cwd
-      // to ask about, so re-run an already-open query against the new id.
-      if (previous == null && next != null) _mentions.refresh();
     });
     ref.listenManual(activeConnectionProvider.select((c) => c.value?.client), (_, _) {
       _dropPreparedPhoneSkill();

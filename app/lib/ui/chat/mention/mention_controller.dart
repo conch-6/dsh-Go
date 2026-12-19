@@ -66,6 +66,7 @@ class MentionPickerController extends ChangeNotifier {
     required this.input,
     required this.source,
     required this.sessionId,
+    this.ensureSession,
     required this.localSessions,
     required this.recents,
     this.debounce = const Duration(milliseconds: 120),
@@ -88,6 +89,10 @@ class MentionPickerController extends ChangeNotifier {
   final MentionTextController input;
   final MentionSource? Function() source;
   final String? Function() sessionId;
+
+  /// Binds a session for a new-chat draft so file discovery has a cwd. Null
+  /// in tests that exercise the picker without a composer.
+  final Future<String?> Function()? ensureSession;
 
   /// The visible (not archived, not subagent) conversations of this host.
   final Future<List<SessionSummary>> Function() localSessions;
@@ -202,8 +207,12 @@ class MentionPickerController extends ChangeNotifier {
     final now = _clock();
     if (src == null) return (sections: const <MentionSection>[], cwd: null);
     if (sid == null) {
-      // A new chat has no workspace yet: other conversations only, built
-      // from the local list.
+      // A new chat has no workspace yet. First @ use binds one (dsh web
+      // already does), then the lookup runs against that session's cwd.
+      final ensured = await ensureSession?.call();
+      if (ensured != null) return _lookup(src, ensured, q);
+      // Still no session (offline or a create failure): only conversations
+      // from this phone.
       if (q.pathOnly) return (sections: const <MentionSection>[], cwd: null);
       final rows = <(MentionItem, double, DateTime)>[];
       for (final s in await _local()) {
@@ -443,22 +452,6 @@ class MentionPickerController extends ChangeNotifier {
     final q = _query;
     if (q == null || _dismissedAt == q.start) return;
     _dismissedAt = q.start;
-    notifyListeners();
-  }
-
-  /// Re-run the open query against the current source/session. A new-chat
-  /// draft can gain a session id after the picker opened; the first lookup had
-  /// no cwd to ask about, so the rows need rebuilding once one exists.
-  void refresh() {
-    final q = _query;
-    if (q == null) return;
-    // Switching drafts dismisses the picker; a session created for this very
-    // query must bring it back, not just refill hidden rows.
-    _dismissedAt = null;
-    _sections = const [];
-    _highlight = -1;
-    _loading = true;
-    unawaited(_fetch(q, ++_generation));
     notifyListeners();
   }
 
