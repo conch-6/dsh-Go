@@ -222,9 +222,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     input: _input,
     source: () => ref.read(mentionSourceProvider),
     sessionId: () => ref.read(currentSessionProvider),
-    ensureSession: () => _ensureSession(
-      isCurrent: () => mounted && ref.read(currentSessionProvider) == null,
-    ),
+    // `_ensureSession` re-checks `isCurrent` after selecting the new session,
+    // so it must not depend on the current session still being null.
+    ensureSession: () => _ensureSession(isCurrent: () => mounted),
     localSessions: () => ref.read(sessionsProvider.future),
     recents: ref.read(mentionRecentsProvider),
   );
@@ -280,9 +280,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     if (_draftKey != 'new' || ref.read(currentSessionProvider) != null) return;
     if (ref.read(activeConnectionProvider).value == null) return;
     if (!text.trimLeft().startsWith('/')) return;
-    unawaited(_ensureSession(
-      isCurrent: () => mounted && _draftKey == 'new' && ref.read(currentSessionProvider) == null,
-    ));
+    unawaited(_ensureSession(isCurrent: () => mounted));
   }
 
   void _dismissSlashPalette() {
