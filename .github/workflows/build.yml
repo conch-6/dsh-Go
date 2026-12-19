@@ -54,14 +54,15 @@ jobs:
           cd app
           python3 tool/l10n_merge.py
 
-      # remote-only fork: the SSH link and attach-only token refresh
+      # remote-only fork: the SSH link and attach-only token refresh, plus the
+      # new-chat @ / lookups that need a session before they can reach the Host
       - name: Test SSH remote link
         run: |
           # Light lives in fonts-noto-cjk-extra on current ubuntu-latest
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-cjk-extra
           cd app
-          flutter test test/remote/ssh_link_test.dart test/remote/tmux_token_test.dart test/remote/ssh_attach_form_test.dart test/remote/hosts_state_test.dart
+          flutter test test/remote/ssh_link_test.dart test/remote/tmux_token_test.dart test/remote/ssh_attach_form_test.dart test/remote/hosts_state_test.dart test/chat/new_chat_lookup_test.dart
         env:
           # ubuntu-latest's fonts-noto-cjk lives here, not under noto-cjk/
           DSH_TEST_FONT_DIR: /usr/share/fonts/opentype/noto

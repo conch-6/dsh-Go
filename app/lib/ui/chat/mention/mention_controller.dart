@@ -446,6 +446,22 @@ class MentionPickerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Re-run the open query against the current source/session. A new-chat
+  /// draft can gain a session id after the picker opened; the first lookup had
+  /// no cwd to ask about, so the rows need rebuilding once one exists.
+  void refresh() {
+    final q = _query;
+    if (q == null) return;
+    // Switching drafts dismisses the picker; a session created for this very
+    // query must bring it back, not just refill hidden rows.
+    _dismissedAt = null;
+    _sections = const [];
+    _highlight = -1;
+    _loading = true;
+    unawaited(_fetch(q, ++_generation));
+    notifyListeners();
+  }
+
   /// Hardware keys while the picker is open: ↑ ↓ move, Enter / Tab pick
   /// (Tab opens a folder), Esc closes. Never intercepts active IME composition.
   KeyEventResult handleKey(FocusNode node, KeyEvent event) {

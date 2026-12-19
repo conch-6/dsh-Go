@@ -254,6 +254,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   void _updateSlashDraft() {
     final value = _input.value;
     final text = value.text;
+    // A new chat owns no session, so @ references and / commands (skills
+    // included) have no cwd to look up against. Bind one on first use, the way
+    // dsh web already does for a fresh chat.
+    _maybeEnsureSessionForLookup(text);
     if (_sendToolbar != null && text != _sendToolbar!.text) {
       setState(() => _sendToolbar = null);
     }
@@ -263,6 +267,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     if (dismissed == null) return;
     final newSlash = text.trim() == '/' && dismissed.trim() != '/';
     _dismissedSlashText = !slash || newSlash ? null : text;
+  }
+
+  /// Create the draft's session the first time it uses a server-backed lookup.
+  /// [_ensureSession] guards against concurrent creates; the current-session
+  /// listener below re-runs an already-open @ picker once the id lands.
+  void _maybeEnsureSessionForLookup(String text) {
+    if (!mounted || _creating != null || _syncWait != null) return;
+    if (_draftKey != 'new' || ref.read(currentSessionProvider) != null) return;
+    if (ref.read(activeConnectionProvider).value == null) return;
+    if (!text.contains('@') && !text.trimLeft().startsWith('/')) return;
+    unawaited(_ensureSession(
+      isCurrent: () => mounted && _draftKey == 'new' && ref.read(currentSessionProvider) == null,
+    ));
   }
 
   void _dismissSlashPalette() {
@@ -423,10 +440,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     _input.addListener(_updateSlashDraft);
     _showDraft(ref.read(draftStoreProvider).drafts[_draftKey]);
     _input.addListener(_saveDraft);
-    ref.listenManual(currentSessionProvider, (_, next) {
+    ref.listenManual(currentSessionProvider, (previous, next) {
       // Another conversation: nothing of this one is read aloud any more.
       ref.read(readAloudProvider.notifier).stop();
       _switchDraft(next);
+      // A new chat just gained a session: the @ picker's first pass had no cwd
+      // to ask about, so re-run an already-open query against the new id.
+      if (previous == null && next != null) _mentions.refresh();
     });
     ref.listenManual(activeConnectionProvider.select((c) => c.value?.client), (_, _) {
       _dropPreparedPhoneSkill();

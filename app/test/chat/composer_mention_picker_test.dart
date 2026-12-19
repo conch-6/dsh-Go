@@ -217,7 +217,7 @@ void main() {
     expect(find.byType(MentionPicker), findsNothing);
   });
 
-  testWidgets('a new chat lists conversations from this phone', (tester) async {
+  testWidgets('a new chat binds a session on @ and lists server files', (tester) async {
     final now = DateTime.now();
     final setup = _Setup(
       session: null,
@@ -234,10 +234,14 @@ void main() {
     );
     await setup.pump(tester);
     await _type(tester, '@');
+    await _settle(tester);
+    // The lookup needs a cwd, so the new draft binds a session and re-queries.
+    expect(setup.harness.sessions.creates, 1);
+    expect(setup.carrier.argsOf('fileReferences/list'), isNotEmpty);
+    expect(find.text('文件'), findsOneWidget);
+    expect(find.text('README.md'), findsOneWidget);
+    // Conversations from this phone still show alongside the files.
     expect(find.text('修复登录重复提交'), findsOneWidget);
-    expect(find.text('3小时'), findsOneWidget);
-    expect(find.text('文件'), findsNothing);
-    expect(setup.carrier.calls, isEmpty);
     await tester.tap(find.text('修复登录重复提交'));
     await _settle(tester);
     expect(_draft(tester).text, '${formatSessionMention('login', '修复登录重复提交')} ');
