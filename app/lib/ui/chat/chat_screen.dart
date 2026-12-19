@@ -221,10 +221,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   late final _mentions = MentionPickerController(
     input: _input,
     source: () => ref.read(mentionSourceProvider),
-    sessionId: () => ref.read(currentSessionProvider),
-    // `_ensureSession` re-checks `isCurrent` after selecting the new session,
-    // so it must not depend on the current session still being null.
-    ensureSession: () => _ensureSession(isCurrent: () => mounted),
+    sessionId: () => ref.read(currentSessionProvider) ?? _lookupSessionId,
+    ensureSession: _ensureLookupSession,
     localSessions: () => ref.read(sessionsProvider.future),
     recents: ref.read(mentionRecentsProvider),
   );
@@ -273,14 +271,46 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   }
 
   /// Create the draft's session the first time it uses a server-backed lookup.
-  /// `@` binds its own session inside the picker; this covers `/`, whose
-  /// commands are read straight from the current session's providers.
+  /// Both `@` and `/` share one session made behind the welcome page; the first
+  /// send reuses it through [_ensureSession].
   void _maybeEnsureSessionForLookup(String text) {
     if (!mounted || _creating != null || _syncWait != null) return;
     if (_draftKey != 'new' || ref.read(currentSessionProvider) != null) return;
     if (ref.read(activeConnectionProvider).value == null) return;
     if (!text.trimLeft().startsWith('/')) return;
-    unawaited(_ensureSession(isCurrent: () => mounted));
+    unawaited(_ensureLookupSession());
+  }
+
+  /// Makes (or returns) the session backing `@` / `/` lookups in a new chat.
+  /// Created but never selected, so the welcome page and its pending
+  /// mode/permission picks stay until the first prompt is sent.
+  Future<String?> _ensureLookupSession() async {
+    final current = ref.read(currentSessionProvider);
+    if (current != null) return current;
+    final existing = _lookupSessionId;
+    if (existing != null) return existing;
+    final pending = _creatingLookup;
+    if (pending != null) return pending;
+    if (!mounted || _creating != null) return null;
+    if (ref.read(activeConnectionProvider).value == null) return null;
+    final task = _createLookupSession();
+    _creatingLookup = task;
+    try {
+      return await task;
+    } finally {
+      if (identical(_creatingLookup, task)) _creatingLookup = null;
+    }
+  }
+
+  Future<String?> _createLookupSession() async {
+    try {
+      final id = await ref.read(sessionsProvider.notifier).create();
+      if (!mounted || ref.read(currentSessionProvider) != null) return null;
+      setState(() => _lookupSessionId = id);
+      return id;
+    } catch (_) {
+      return null;
+    }
   }
 
   void _dismissSlashPalette() {
@@ -327,6 +357,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   /// Only this creation may own the composer's busy state.
   Object? _creating;
+
+  /// A session made behind the welcome page so `@` / `/` can look up files and
+  /// skills on the Host. Deliberately left out of currentSession: the new-chat
+  /// page and its mode/permission picker stay until the first prompt, which
+  /// reuses this session instead of making a second one.
+  String? _lookupSessionId;
+  Future<String?>? _creatingLookup;
 
   /// Only one apply of a session's owed new-chat setup at a time.
   Object? _applyingSetup;
@@ -409,6 +446,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     _draftScope = Object();
     _creating = null;
     _syncWait = null;
+    // A lookup session belongs to this new-chat draft; switching away drops it.
+    _lookupSessionId = null;
+    _creatingLookup = null;
     _composerToastWait?.cancel();
     if (_voice.active) unawaited(_voice.cancel());
     _mentions.dismiss();
@@ -449,6 +489,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     ref.listenManual(activeConnectionProvider.select((c) => c.value?.client), (_, _) {
       _dropPreparedPhoneSkill();
       _draftScope = Object();
+      _lookupSessionId = null;
+      _creatingLookup = null;
       // A create failure (and its Host's raw error) belongs to the old client.
       if (_creating != null || _syncWait != null || _sendToolbar != null || _fullscreenDraft || _localError != null) {
         setState(() {
@@ -626,32 +668,39 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     });
     try {
       final String sessionId;
-      try {
-        sessionId = await ref
-            .read(sessionsProvider.notifier)
-            .create(
-              agentPreset: preset,
-              onPresetFallback: (missing, used) {
-                if (!ownsCreation()) return;
-                final name = presets?.where((p) => p.id == used).firstOrNull?.name ?? used;
-                _toast(
-                  missing == null
-                      ? appL10n.chatPresetFallbackNoDefault(name)
-                      : appL10n.chatPresetFallback(missing, name),
-                );
-              },
+      // A lookup session was made behind the welcome page (for @ / /). Reuse
+      // it for the first prompt instead of leaving an extra empty conversation.
+      final reused = _lookupSessionId;
+      if (reused != null) {
+        sessionId = reused;
+      } else {
+        try {
+          sessionId = await ref
+              .read(sessionsProvider.notifier)
+              .create(
+                agentPreset: preset,
+                onPresetFallback: (missing, used) {
+                  if (!ownsCreation()) return;
+                  final name = presets?.where((p) => p.id == used).firstOrNull?.name ?? used;
+                  _toast(
+                    missing == null
+                        ? appL10n.chatPresetFallbackNoDefault(name)
+                        : appL10n.chatPresetFallback(missing, name),
+                  );
+                },
+              );
+        } catch (e) {
+          if (ownsCreation()) {
+            // Like a failed send: the kind and Host code only, never its message.
+            appErrorLog.record(
+              AppErrorSource.session,
+              'chat_create_failure host=${host.kind.name} category=${chatFailureCategory(e)}${chatFailureCode(e)}',
+              StackTrace.empty,
             );
-      } catch (e) {
-        if (ownsCreation()) {
-          // Like a failed send: the kind and Host code only, never its message.
-          appErrorLog.record(
-            AppErrorSource.session,
-            'chat_create_failure host=${host.kind.name} category=${chatFailureCategory(e)}${chatFailureCode(e)}',
-            StackTrace.empty,
-          );
-          setState(() => _localError = chatError(e, action: appL10n.chatCreateFailed));
+            setState(() => _localError = chatError(e, action: appL10n.chatCreateFailed));
+          }
+          return null;
         }
-        return null;
       }
       // A completed create may outlive its page, client or new-chat draft.
       // Check before any selection, migration, deletion or model side effect.
@@ -672,9 +721,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       final repicked = ref.read(pendingNewChatModesProvider).preset;
       final latest = ref.read(agentPresetsProvider).value;
       final setup = OwedSetup(
-        preset: repicked == picked
-            ? null
-            : newChatPresetToApply(latest, repicked) ?? defaultPreset(newChatPresets(latest))?.id,
+        // A lookup session was created with the Host default preset, so any
+        // pick on the welcome page still has to be applied at first send.
+        preset: reused != null || repicked != picked
+            ? newChatPresetToApply(latest, repicked) ?? defaultPreset(newChatPresets(latest))?.id
+            : null,
         permission: newChatPermissionToApply(
           ref.read(permissionStateProvider(null)).value,
           ref.read(pendingNewChatModesProvider).permission,
@@ -1505,7 +1556,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   // ---------------------------------------------------------------------------
   // 斜杠指令
 
-  List<SlashCommand> get _commands => ref.read(slashCommandsProvider(ref.read(currentSessionProvider)));
+  List<SlashCommand> get _commands =>
+      ref.read(slashCommandsProvider(ref.read(currentSessionProvider) ?? _lookupSessionId));
 
   /// What sending [text] means as a command: an exact name runs as typed;
   /// a partial name picks the palette's first row (`picked`). Null = a
@@ -1839,7 +1891,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         ? ref.watch(drawerViewProvider).byId(ref.watch(pendingSessionFolderProvider))
         : null;
     final hasFolders = sessionId == null && ref.watch(drawerViewProvider).folders.isNotEmpty;
-    final commands = ref.watch(slashCommandsProvider(sessionId));
+    final commands = ref.watch(slashCommandsProvider(sessionId ?? _lookupSessionId));
     final contextFraction = sessionId == null
         ? null
         : ref.watch(sessionUsageProvider(sessionId).select((u) => u.contextFraction));
