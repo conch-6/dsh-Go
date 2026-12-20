@@ -12295,13 +12295,13 @@ class L10nRu extends L10n {
   String get desktopAutoStart => 'Запускать при входе';
 
   @override
-  String get desktopAutoStartHint => 'Запускать свёрнутым в системный трей при входе в Windows';
+  String get desktopAutoStartHint => 'Запускать свёрнутым в системный трей при входе в систему';
 
   @override
   String get desktopReopenWizard => 'Открыть мастер настройки снова';
 
   @override
-  String get desktopReopenWizardHint => 'Повторно проверить локальных агентов, параметры, телефон и брандмауэр';
+  String get desktopReopenWizardHint => 'Повторно проверить локальных агентов, параметры и подключение телефона';
 
   @override
   String get desktopPrefsTitle => 'Настройте приложение под себя';

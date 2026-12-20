@@ -11948,14 +11948,13 @@ class L10nEs extends L10n {
   String get desktopAutoStart => 'Iniciar al encender';
 
   @override
-  String get desktopAutoStartHint =>
-      'Abrir minimizado en la bandeja al iniciar sesión en Windows para mantener el host listo';
+  String get desktopAutoStartHint => 'Abrir minimizado en la bandeja al iniciar sesión para mantener el host listo';
 
   @override
   String get desktopReopenWizard => 'Volver a abrir el asistente';
 
   @override
-  String get desktopReopenWizardHint => 'Revisar de nuevo agentes locales, preferencias, vinculación móvil y firewall';
+  String get desktopReopenWizardHint => 'Revisar de nuevo agentes locales, preferencias y vinculación móvil';
 
   @override
   String get desktopPrefsTitle => 'Adapta el escritorio a tu ritmo';

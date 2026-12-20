@@ -11241,13 +11241,13 @@ class L10nZh extends L10n {
   String get desktopAutoStart => '开机自动启动';
 
   @override
-  String get desktopAutoStartHint => '登录 Windows 时自动启动并最小化到系统托盘，保持本机主机随时在线';
+  String get desktopAutoStartHint => '登录系统时自动启动并最小化到系统托盘，保持本机主机随时在线';
 
   @override
   String get desktopReopenWizard => '重新打开安装向导';
 
   @override
-  String get desktopReopenWizardHint => '再次检查本机 Agent、桌面偏好、手机配对与防火墙设置';
+  String get desktopReopenWizardHint => '再次检查本机 Agent、桌面偏好与手机配对';
 
   @override
   String get desktopPrefsTitle => '按你的习惯配置桌面端';

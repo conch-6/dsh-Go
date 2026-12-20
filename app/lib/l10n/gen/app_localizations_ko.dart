@@ -11289,13 +11289,13 @@ class L10nKo extends L10n {
   String get desktopAutoStart => '로그인 시 자동 시작';
 
   @override
-  String get desktopAutoStartHint => 'Windows 로그인 시 트레이로 최소화해 실행하여 호스트를 항상 준비합니다';
+  String get desktopAutoStartHint => '시스템 로그인 시 트레이로 최소화해 실행하여 호스트를 항상 준비합니다';
 
   @override
   String get desktopReopenWizard => '설치 마법사 다시 열기';
 
   @override
-  String get desktopReopenWizardHint => '로컬 Agent, 데스크톱 설정, 휴대폰 페어링 및 방화벽을 다시 확인합니다';
+  String get desktopReopenWizardHint => '로컬 Agent, 데스크톱 설정 및 휴대폰 페어링을 다시 확인합니다';
 
   @override
   String get desktopPrefsTitle => '작업 방식에 맞게 데스크톱 설정';

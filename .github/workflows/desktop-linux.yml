@@ -1,0 +1,167 @@
+# Builds and verifies the Linux x64 desktop release bundle on Ubuntu 24.04.
+# External PRs are closed by pr-gate.yml and spend no runner here.
+name: Desktop Linux
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/linux/**'
+      - 'app/lib/desktop/**'
+      - 'app/pubspec.*'
+      - 'tooling/build-desktop-linux.sh'
+      - 'tooling/desktop/**'
+      - '.github/workflows/desktop-linux.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/linux/**'
+      - 'app/lib/desktop/**'
+      - 'app/pubspec.*'
+      - 'tooling/build-desktop-linux.sh'
+      - 'tooling/desktop/**'
+      - '.github/workflows/desktop-linux.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-linux-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FLUTTER_VERSION: 3.47.7
+  NODE_LINUX_VERSION: 22.24.0
+  NODE_LINUX_SHA256: d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2
+  TZ: Asia/Shanghai
+
+jobs:
+  build:
+    name: Linux x64 desktop bundle
+    if: >
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.draft == false)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Dependencies verified against Flutter 3.47.7 Linux toolchain and every native plugin's
+      # linux/CMakeLists.txt in app/pubspec.lock:
+      # - clang, cmake, ninja-build, pkg-config, libgtk-3-dev, liblzma-dev: Flutter GTK3 core
+      #   + file_selector_linux, screen_retriever_linux, url_launcher_linux, window_manager
+      # - libayatana-appindicator3-dev: tray_manager (ayatana-appindicator3-0.1)
+      # - libsecret-1-dev: flutter_secure_storage_linux 3.0.3 (uses vendored nlohmann/json)
+      # - libpulse-dev: flutter_webrtc (libpulse + libpulse-simple loopback audio capture)
+      - name: Install Linux desktop build dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends \
+            clang \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libgtk-3-dev \
+            liblzma-dev \
+            libayatana-appindicator3-dev \
+            libsecret-1-dev \
+            libpulse-dev
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Cache pub packages and native hooks
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.pub-cache
+            app/.dart_tool/hooks_runner/shared
+          key: desktop-linux-pub-${{ runner.os }}-${{ runner.arch }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('app/pubspec.lock', 'packages/*/pubspec.lock') }}
+          restore-keys: |
+            desktop-linux-pub-${{ runner.os }}-${{ runner.arch }}-${{ env.FLUTTER_VERSION }}-
+
+      - name: Cache pinned Node tarball
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tooling/.node-cache/node-v22.24.0-linux-x64.tar.xz
+          key: desktop-linux-node-${{ env.NODE_LINUX_VERSION }}-${{ env.NODE_LINUX_SHA256 }}
+
+      - name: Verify lockfile and script modes
+        run: |
+          test -x tooling/build-desktop-linux.sh
+          test -x tooling/desktop/install-linux.sh
+          (cd app && flutter pub get --enforce-lockfile)
+
+      - name: Build Linux x64 bundle
+        run: tooling/build-desktop-linux.sh --out dist
+
+      - name: Verify archive contents
+        run: |
+          shopt -s nullglob
+          archives=(dist/dsh-go-linux-x64-*.tar.gz)
+          test "${#archives[@]}" -eq 1
+          archive="${archives[0]}"
+          listing="$RUNNER_TEMP/bundle-files.txt"
+          verbose="$RUNNER_TEMP/bundle-ls.txt"
+          tar -tzf "$archive" > "$listing"
+          tar -tvzf "$archive" > "$verbose"
+          root_dir=$(head -n 1 "$listing" | cut -d/ -f1)
+          test -n "$root_dir"
+
+          for rel in \
+            dsh_go \
+            lib/libapp.so \
+            lib/libflutter_linux_gtk.so \
+            lib/libsqlite3.so \
+            lib/libwebrtc.so \
+            lib/libsherpa-onnx-c-api.so \
+            lib/libonnxruntime.so \
+            data/icudtl.dat \
+            data/node/node \
+            data/flutter_assets/NativeAssetsManifest.json \
+            data/flutter_assets/desktop/app_icon.png \
+            dsh-go.desktop \
+            install-linux.sh; do
+            grep -qxF "${root_dir}/${rel}" "$listing" || {
+              echo "::error::missing expected archive entry: ${root_dir}/${rel}"
+              exit 1
+            }
+          done
+
+          for rel in dsh_go data/node/node install-linux.sh; do
+            awk -v target="${root_dir}/${rel}" '$1 ~ /^-..x..x..x$/ && $NF == target { found=1 } END { exit !found }' "$verbose" || {
+              echo "::error::expected executable mode on archive entry: ${root_dir}/${rel}"
+              exit 1
+            }
+          done
+
+          for rel in \
+            native_assets.json \
+            lib/native_assets.json \
+            data/flutter_assets/native_assets.json \
+            data/flutter_assets/kernel_blob.bin \
+            data/flutter_assets/isolate_snapshot_data \
+            data/flutter_assets/vm_snapshot_data; do
+            if grep -qxF "${root_dir}/${rel}" "$listing"; then
+              echo "::error::unexpected non-release entry in archive: ${root_dir}/${rel}"
+              exit 1
+            fi
+          done
+
+          printf '%s: %s bytes\n' "$(basename "$archive")" "$(wc -c < "$archive")" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Linux x64 desktop bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dsh-go-linux-x64
+          path: dist/dsh-go-linux-x64-*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

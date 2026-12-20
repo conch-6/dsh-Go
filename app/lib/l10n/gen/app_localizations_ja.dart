@@ -11263,13 +11263,13 @@ class L10nJa extends L10n {
   String get desktopAutoStart => 'ログイン時に自動起動';
 
   @override
-  String get desktopAutoStartHint => 'Windows サインイン時にトレイへ最小化して起動し、ホストを待機させます';
+  String get desktopAutoStartHint => 'ログイン時にトレイへ最小化して起動し、ホストを待機させます';
 
   @override
   String get desktopReopenWizard => 'セットアップウィザードをもう一度開く';
 
   @override
-  String get desktopReopenWizardHint => 'ローカル Agent・設定・スマホ連携・ファイアウォールを再確認します';
+  String get desktopReopenWizardHint => 'ローカル Agent・設定・スマホ連携を再確認します';
 
   @override
   String get desktopPrefsTitle => 'デスクトップを自分好みに';

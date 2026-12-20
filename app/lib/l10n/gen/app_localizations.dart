@@ -20732,7 +20732,7 @@ abstract class L10n {
   /// No description provided for @desktopAutoStartHint.
   ///
   /// In zh, this message translates to:
-  /// **'登录 Windows 时自动启动并最小化到系统托盘，保持本机主机随时在线'**
+  /// **'登录系统时自动启动并最小化到系统托盘，保持本机主机随时在线'**
   String get desktopAutoStartHint;
 
   /// No description provided for @desktopReopenWizard.
@@ -20744,7 +20744,7 @@ abstract class L10n {
   /// No description provided for @desktopReopenWizardHint.
   ///
   /// In zh, this message translates to:
-  /// **'再次检查本机 Agent、桌面偏好、手机配对与防火墙设置'**
+  /// **'再次检查本机 Agent、桌面偏好与手机配对'**
   String get desktopReopenWizardHint;
 
   /// No description provided for @desktopPrefsTitle.
