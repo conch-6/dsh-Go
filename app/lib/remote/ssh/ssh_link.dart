@@ -8,6 +8,7 @@ import 'local_forward.dart';
 import 'remote_bootstrap.dart';
 import 'ssh_host_config.dart';
 import 'ssh_transport.dart';
+import 'tmux_token.dart';
 
 /// What the person is asked on first contact with a host.
 class HostKeyPrompt {
@@ -23,6 +24,9 @@ typedef HostKeyPrompter = Future<bool> Function(HostKeyPrompt prompt);
 
 /// Persists a newly trusted key for the host.
 typedef HostKeyPinner = Future<void> Function(PresentedHostKey key);
+
+/// Keeps a launch token read back from the server ([SshHostLink.saveAttachToken]).
+typedef AttachTokenSaver = Future<void> Function(String token);
 
 /// Logs in to the `dsh web` behind the tunnel.
 typedef DshClientConnector = Future<DshClient> Function({
@@ -61,6 +65,7 @@ class SshHostLink implements HostLink {
     required this._loadSecrets,
     this.promptHostKey,
     this.pinHostKey,
+    this.saveAttachToken,
     SshTransportFactory? transportFactory,
     DshClientConnector? connectClient,
     Stream<void>? kicks,
@@ -80,6 +85,10 @@ class SshHostLink implements HostLink {
   final Future<SshSecrets> Function() _loadSecrets;
   final HostKeyPrompter? promptHostKey;
   final HostKeyPinner? pinHostKey;
+
+  /// 「只连接」: a token read back from the server's tmux after the saved one
+  /// was rejected, so the next connect (and the editor) start from it.
+  final AttachTokenSaver? saveAttachToken;
   final SshTransportFactory _transportFactory;
   final DshClientConnector _connectClient;
   final Backoff _backoff;
@@ -348,7 +357,7 @@ class SshHostLink implements HostLink {
       }
 
       at(HostLinkStep.login);
-      final client = await _ensureClient(endpoint, previous);
+      final client = await _login(transport, endpoint, previous, at);
       _checkOpen();
       _emit(
         HostLinkStatus(
@@ -380,6 +389,47 @@ class SshHostLink implements HostLink {
     final client = DshClient(DshConnection(Uri(scheme: 'http', host: '127.0.0.1', port: 0)));
     _client = client;
     return client;
+  }
+
+  /// Logs in to the DSH behind the tunnel. 「只连接」 with a rejected token:
+  /// the server restarted and printed a new one — read it back from its tmux,
+  /// keep it, and log in once more. Not a loop: a second rejection propagates
+  /// and is final (not retryable).
+  Future<DshClient> _login(
+    SshTransport transport,
+    RemoteDshEndpoint endpoint,
+    RemoteDshEndpoint? previous,
+    void Function(HostLinkStep step, {String? detail}) at,
+  ) async {
+    try {
+      return await _ensureClient(endpoint, previous);
+    } on HostLinkError catch (e) {
+      // Only a rejected token (401, see [_ensureClient]); any other sign-in
+      // failure keeps its own report.
+      if (_config.dshMode != SshDshMode.attachOnly || e.message != appL10n.remoteErrDshTokenRejected) rethrow;
+      _checkOpen();
+      at(HostLinkStep.login, detail: appL10n.remoteTokenRefresh);
+      final fresh = await _tmuxToken(transport, endpoint.port);
+      if (fresh == null || fresh == endpoint.token) {
+        throw HostLinkError(e.kind, e.message, detail: appL10n.remoteErrTokenNotFound, retryable: false);
+      }
+      await saveAttachToken?.call(fresh);
+      _checkOpen();
+      final updated = RemoteDshEndpoint(port: endpoint.port, token: fresh, reused: true);
+      _endpoint = updated;
+      return await _ensureClient(updated, previous);
+    }
+  }
+
+  /// The launch token the DSH on [port] printed in a tmux pane on the server;
+  /// `null` when it cannot be read (the login failure is reported instead).
+  Future<String?> _tmuxToken(SshTransport transport, int port) async {
+    try {
+      final result = await transport.run(tmuxTokenScanScript(), timeout: tunnelProbeTimeout);
+      return tmuxTokenForPort(result.stdout, port);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<DshClient> _ensureClient(RemoteDshEndpoint endpoint, RemoteDshEndpoint? previous) async {
