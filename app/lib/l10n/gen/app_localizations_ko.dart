@@ -15481,6 +15481,84 @@ class L10nKo extends L10n {
   }
 
   @override
+  String get roomAddMember => '멤버 추가';
+
+  @override
+  String get roomAddMemberAction => '룸에 추가';
+
+  @override
+  String get roomNoMembers => '활성 멤버가 없어요';
+
+  @override
+  String get roomNoMembersAbout => '에이전트를 추가하면 협업을 이어갈 수 있어요';
+
+  @override
+  String get roomSeatConfigure => '멤버 설정';
+
+  @override
+  String get roomSeatConfigureAbout => '이름, 모델, 사고 깊이, 작업 폴더 및 권한 변경';
+
+  @override
+  String roomSeatConfigureTitle(String name) {
+    return '$name 설정';
+  }
+
+  @override
+  String get roomMemberBackend => '에이전트';
+
+  @override
+  String get roomMemberBackendHint => '같은 에이전트를 여러 개 추가해 각자 다르게 설정할 수 있어요';
+
+  @override
+  String get roomMemberNameLabel => '표시 이름';
+
+  @override
+  String get roomMemberNameHint => '비워 두면 자동으로 이름이 지정돼요';
+
+  @override
+  String get roomMemberNameInvalidAt => '이름에는 @를 넣을 수 없어요';
+
+  @override
+  String get roomMemberModelCustomHint => '비워 두면 기본값, 또는 모델 ID 입력';
+
+  @override
+  String get roomMemberModelCustom => '사용자 지정 모델 ID';
+
+  @override
+  String get roomMemberCwdFollowRoom => '룸 폴더 따르기';
+
+  @override
+  String get roomMemberCwdBrowse => '폴더 찾아보기';
+
+  @override
+  String get roomMemberCwdPathHint => '비워 두면 룸 폴더, 또는 경로 입력';
+
+  @override
+  String get roomMemberCwdResetNote => '작업 폴더를 바꾸면 이 멤버는 새 세션으로 시작하지만 룸 맥락은 그대로 유지돼요.';
+
+  @override
+  String get roomMemberSave => '설정 저장';
+
+  @override
+  String get roomMemberRemoveFromDraft => '목록에서 제거';
+
+  @override
+  String get hiveNewRoomMembers => '멤버 및 설정';
+
+  @override
+  String hiveNewRoomAddAnother(String name) {
+    return '$name 하나 더 추가';
+  }
+
+  @override
+  String get hiveNewRoomTapToConfigure => '눌러서 모델, 폴더, 이름 설정';
+
+  @override
+  String hiveRoomSeatLimitReached(int count) {
+    return '룸당 최대 $count명까지 추가할 수 있어요';
+  }
+
+  @override
   String get hostDetailsConnectionType => '연결 방식';
 
   @override

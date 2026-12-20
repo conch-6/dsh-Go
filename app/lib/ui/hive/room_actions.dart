@@ -17,6 +17,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../workspace/text_prompt.dart';
 import 'hive_bits.dart';
+import 'hive_member_config_sheet.dart' show HiveMemberEditOutcome, showConfigureHiveMemberSheet;
 
 /// Subtle danger-tinted room deletion action matching Hive light/dark surfaces.
 class RoomDeleteButton extends StatelessWidget {
@@ -95,8 +96,38 @@ Future<bool> confirmDeleteHiveRoom(BuildContext context, HiveRoom room) async {
   return hiveTry(context, () => deleteHiveRoom(room));
 }
 
-/// Opens an action sheet for [seat] in [room]: rebind to a fresh session, switch to another
-/// reachable agent, or remove the seat from the room.
+/// Prompts the person to confirm removing [seat] from a room.
+/// Returns `true` when confirmed.
+Future<bool> confirmRemoveHiveSeat(BuildContext context, RoomSeat seat) async {
+  final l10n = context.l10n;
+  final theme = Theme.of(context);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(l10n.roomSeatRemoveTitle(hiveSeatName(seat))),
+      content: Text(l10n.roomSeatRemoveBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: Text(l10n.commonCancel),
+        ),
+        FilledButton(
+          key: const ValueKey('room-seat-remove-confirm'),
+          style: FilledButton.styleFrom(
+            backgroundColor: theme.colorScheme.error,
+            foregroundColor: theme.colorScheme.onError,
+          ),
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: Text(l10n.roomSeatRemoveConfirm),
+        ),
+      ],
+    ),
+  );
+  return confirmed == true;
+}
+
+/// Opens an action sheet for [seat] in [room]: configure member settings, rename, rebind to a
+/// fresh session, switch to another reachable agent, or remove the seat from the room.
 /// Returns `true` if the seat was removed.
 Future<bool> showHiveSeatActionsSheet(
   BuildContext context, {
@@ -198,33 +229,23 @@ class _HiveSeatActionsSheetState extends State<_HiveSeatActionsSheet> {
     await _run('rename', () => renameHiveSeat(widget.room, widget.seat.id, next));
   }
 
+  Future<void> _configure() async {
+    if (_busy != null) return;
+    final outcome = await showConfigureHiveMemberSheet(
+      context,
+      room: widget.room,
+      model: widget.model,
+      seat: widget.seat,
+      cell: widget.cell,
+    );
+    if (!mounted || outcome == null) return;
+    Navigator.of(context).pop(outcome == HiveMemberEditOutcome.removed);
+  }
+
   Future<void> _confirmRemove() async {
     if (_busy != null) return;
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.roomSeatRemoveTitle(_displayName)),
-        content: Text(l10n.roomSeatRemoveBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            key: const ValueKey('room-seat-remove-confirm'),
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
-            ),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.roomSeatRemoveConfirm),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    final confirmed = await confirmRemoveHiveSeat(context, widget.seat);
+    if (!confirmed || !mounted) return;
     await _run('remove', () => removeHiveSeat(widget.room, widget.seat.id), removed: true);
   }
 
@@ -304,6 +325,14 @@ class _HiveSeatActionsSheetState extends State<_HiveSeatActionsSheet> {
             else
               SheetGroup(
                 children: [
+                  ListPageRow(
+                    key: const ValueKey('room-seat-configure'),
+                    leading: Icon(AppIcons.configure, size: 18, color: theme.colorScheme.onSurfaceVariant),
+                    title: l10n.roomSeatConfigure,
+                    subtitle: l10n.roomSeatConfigureAbout,
+                    subtitleMaxLines: 2,
+                    onTap: _busy == null ? () => unawaited(_configure()) : null,
+                  ),
                   ListPageRow(
                     key: const ValueKey('room-seat-rename'),
                     leading: Icon(AppIcons.rename, size: 18, color: theme.colorScheme.onSurfaceVariant),

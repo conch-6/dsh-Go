@@ -16141,6 +16141,85 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get roomAddMember => 'Add member';
+
+  @override
+  String get roomAddMemberAction => 'Add to room';
+
+  @override
+  String get roomNoMembers => 'No active members';
+
+  @override
+  String get roomNoMembersAbout => 'Add an agent to keep working together';
+
+  @override
+  String get roomSeatConfigure => 'Configure member';
+
+  @override
+  String get roomSeatConfigureAbout => 'Adjust name, model, reasoning effort, workspace, and permissions';
+
+  @override
+  String roomSeatConfigureTitle(String name) {
+    return 'Configure $name';
+  }
+
+  @override
+  String get roomMemberBackend => 'Agent';
+
+  @override
+  String get roomMemberBackendHint => 'You can add multiple instances of the same agent with separate configs';
+
+  @override
+  String get roomMemberNameLabel => 'Display name';
+
+  @override
+  String get roomMemberNameHint => 'Leave blank for an auto name';
+
+  @override
+  String get roomMemberNameInvalidAt => 'Name cannot contain @';
+
+  @override
+  String get roomMemberModelCustomHint => 'Leave blank for default, or enter model ID';
+
+  @override
+  String get roomMemberModelCustom => 'Custom model ID';
+
+  @override
+  String get roomMemberCwdFollowRoom => 'Follow room folder';
+
+  @override
+  String get roomMemberCwdBrowse => 'Browse';
+
+  @override
+  String get roomMemberCwdPathHint => 'Leave blank for room folder, or enter a path';
+
+  @override
+  String get roomMemberCwdResetNote =>
+      'Changing workspace starts a fresh session for this member while keeping room context.';
+
+  @override
+  String get roomMemberSave => 'Save changes';
+
+  @override
+  String get roomMemberRemoveFromDraft => 'Remove from list';
+
+  @override
+  String get hiveNewRoomMembers => 'Members & config';
+
+  @override
+  String hiveNewRoomAddAnother(String name) {
+    return 'Add another $name';
+  }
+
+  @override
+  String get hiveNewRoomTapToConfigure => 'Tap to configure model, folder, or name';
+
+  @override
+  String hiveRoomSeatLimitReached(int count) {
+    return 'Up to $count members per room';
+  }
+
+  @override
   String get hostDetailsConnectionType => 'Connection type';
 
   @override

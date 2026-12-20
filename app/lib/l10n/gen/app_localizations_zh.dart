@@ -15419,6 +15419,84 @@ class L10nZh extends L10n {
   }
 
   @override
+  String get roomAddMember => '添加成员';
+
+  @override
+  String get roomAddMemberAction => '添加到群';
+
+  @override
+  String get roomNoMembers => '群里还没有成员';
+
+  @override
+  String get roomNoMembersAbout => '添加一位 Agent 即可继续协作';
+
+  @override
+  String get roomSeatConfigure => '配置成员';
+
+  @override
+  String get roomSeatConfigureAbout => '调整昵称、模型、思考深度、工作目录与权限';
+
+  @override
+  String roomSeatConfigureTitle(String name) {
+    return '配置 $name';
+  }
+
+  @override
+  String get roomMemberBackend => '选择 Agent';
+
+  @override
+  String get roomMemberBackendHint => '可重复添加同一个 Agent，每个实例独立对话与配置';
+
+  @override
+  String get roomMemberNameLabel => '成员昵称';
+
+  @override
+  String get roomMemberNameHint => '留空将自动分配昵称';
+
+  @override
+  String get roomMemberNameInvalidAt => '昵称不能包含 @';
+
+  @override
+  String get roomMemberModelCustomHint => '留空跟随默认，或输入模型 ID';
+
+  @override
+  String get roomMemberModelCustom => '自定义模型 ID';
+
+  @override
+  String get roomMemberCwdFollowRoom => '跟随群目录';
+
+  @override
+  String get roomMemberCwdBrowse => '浏览目录';
+
+  @override
+  String get roomMemberCwdPathHint => '留空跟随群目录，或输入路径';
+
+  @override
+  String get roomMemberCwdResetNote => '更改工作目录会为此成员开启新会话，群内讨论记录与上下文会保留。';
+
+  @override
+  String get roomMemberSave => '保存配置';
+
+  @override
+  String get roomMemberRemoveFromDraft => '从列表中移除';
+
+  @override
+  String get hiveNewRoomMembers => '已选成员与配置';
+
+  @override
+  String hiveNewRoomAddAnother(String name) {
+    return '再加一个 $name';
+  }
+
+  @override
+  String get hiveNewRoomTapToConfigure => '点击配置模型、目录与昵称';
+
+  @override
+  String hiveRoomSeatLimitReached(int count) {
+    return '每个群最多 $count 位成员';
+  }
+
+  @override
   String get hostDetailsConnectionType => '连接方式';
 
   @override

@@ -128,7 +128,7 @@ class _HivePanelState extends ConsumerState<HivePanel> {
     final (id, host) = _last;
     final device = host == null ? -1 : widget.model.devices.indexWhere((source) => source.host == host);
     if (id == null && device < 0) return const SizedBox.shrink();
-    final cell = widget.model.cells[id];
+    final cell = widget.model.who(id);
     final insets = MediaQuery.viewInsetsOf(context).bottom, side = AppPage.sideFor(MediaQuery.sizeOf(context).width);
     final child = cell != null
         ? _cell(context, cell)

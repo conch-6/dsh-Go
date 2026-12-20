@@ -28271,6 +28271,150 @@ abstract class L10n {
   /// **'已配对 {name}'**
   String hivePairSshNodeDone(String name);
 
+  /// No description provided for @roomAddMember.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加成员'**
+  String get roomAddMember;
+
+  /// No description provided for @roomAddMemberAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加到群'**
+  String get roomAddMemberAction;
+
+  /// No description provided for @roomNoMembers.
+  ///
+  /// In zh, this message translates to:
+  /// **'群里还没有成员'**
+  String get roomNoMembers;
+
+  /// No description provided for @roomNoMembersAbout.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加一位 Agent 即可继续协作'**
+  String get roomNoMembersAbout;
+
+  /// No description provided for @roomSeatConfigure.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置成员'**
+  String get roomSeatConfigure;
+
+  /// No description provided for @roomSeatConfigureAbout.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整昵称、模型、思考深度、工作目录与权限'**
+  String get roomSeatConfigureAbout;
+
+  /// No description provided for @roomSeatConfigureTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置 {name}'**
+  String roomSeatConfigureTitle(String name);
+
+  /// No description provided for @roomMemberBackend.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择 Agent'**
+  String get roomMemberBackend;
+
+  /// No description provided for @roomMemberBackendHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'可重复添加同一个 Agent，每个实例独立对话与配置'**
+  String get roomMemberBackendHint;
+
+  /// No description provided for @roomMemberNameLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'成员昵称'**
+  String get roomMemberNameLabel;
+
+  /// No description provided for @roomMemberNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空将自动分配昵称'**
+  String get roomMemberNameHint;
+
+  /// No description provided for @roomMemberNameInvalidAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'昵称不能包含 @'**
+  String get roomMemberNameInvalidAt;
+
+  /// No description provided for @roomMemberModelCustomHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空跟随默认，或输入模型 ID'**
+  String get roomMemberModelCustomHint;
+
+  /// No description provided for @roomMemberModelCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义模型 ID'**
+  String get roomMemberModelCustom;
+
+  /// No description provided for @roomMemberCwdFollowRoom.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随群目录'**
+  String get roomMemberCwdFollowRoom;
+
+  /// No description provided for @roomMemberCwdBrowse.
+  ///
+  /// In zh, this message translates to:
+  /// **'浏览目录'**
+  String get roomMemberCwdBrowse;
+
+  /// No description provided for @roomMemberCwdPathHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空跟随群目录，或输入路径'**
+  String get roomMemberCwdPathHint;
+
+  /// No description provided for @roomMemberCwdResetNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'更改工作目录会为此成员开启新会话，群内讨论记录与上下文会保留。'**
+  String get roomMemberCwdResetNote;
+
+  /// No description provided for @roomMemberSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存配置'**
+  String get roomMemberSave;
+
+  /// No description provided for @roomMemberRemoveFromDraft.
+  ///
+  /// In zh, this message translates to:
+  /// **'从列表中移除'**
+  String get roomMemberRemoveFromDraft;
+
+  /// No description provided for @hiveNewRoomMembers.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选成员与配置'**
+  String get hiveNewRoomMembers;
+
+  /// No description provided for @hiveNewRoomAddAnother.
+  ///
+  /// In zh, this message translates to:
+  /// **'再加一个 {name}'**
+  String hiveNewRoomAddAnother(String name);
+
+  /// No description provided for @hiveNewRoomTapToConfigure.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击配置模型、目录与昵称'**
+  String get hiveNewRoomTapToConfigure;
+
+  /// No description provided for @hiveRoomSeatLimitReached.
+  ///
+  /// In zh, this message translates to:
+  /// **'每个群最多 {count} 位成员'**
+  String hiveRoomSeatLimitReached(int count);
+
   /// No description provided for @hostDetailsConnectionType.
   ///
   /// In zh, this message translates to:

@@ -137,8 +137,8 @@ export class Neighbours {
     const label = there.startsWith('room/') ? this.#rooms.labelOf(there) : known.agents.find(({ id }) => id === agent)?.label;
     // What its host last told of it, as far as it tells: whether it works, and on what.
     const [, room, seat] = /^room\/([^/]+)\/(.+)$/.exec(there) ?? [], session = known.sessions.find(each => (room ? each.room === room && each.seat === seat : each.key === there));
-    const { busy, waiting, doing, still, mode, syntheticBypass } = session ?? {};
-    return label && { key: address, ...(agent ? { agent } : {}), host, label: `${label} on ${known.name}`, ...(this.reaches(host) ? { busy, waiting, doing, still, ...(mode ? { mode } : {}), ...(syntheticBypass ? { syntheticBypass } : {}) } : { out: true }) };
+    const { busy, waiting, doing, still, mode, model, effort, syntheticBypass } = session ?? {};
+    return label && { key: address, ...(agent ? { agent } : {}), host, label: `${label} on ${known.name}`, ...(this.reaches(host) ? { busy, waiting, doing, still, ...(mode ? { mode } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(syntheticBypass ? { syntheticBypass } : {}) } : { out: true }) };
   }
 
   /** Our own sessions as others know them. */

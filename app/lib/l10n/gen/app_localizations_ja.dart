@@ -15453,6 +15453,84 @@ class L10nJa extends L10n {
   }
 
   @override
+  String get roomAddMember => 'メンバーを追加';
+
+  @override
+  String get roomAddMemberAction => 'ルームに追加';
+
+  @override
+  String get roomNoMembers => 'メンバーがいません';
+
+  @override
+  String get roomNoMembersAbout => 'エージェントを追加して作業を続けましょう';
+
+  @override
+  String get roomSeatConfigure => 'メンバー設定';
+
+  @override
+  String get roomSeatConfigureAbout => '名前・モデル・思考レベル・作業フォルダ・権限を変更';
+
+  @override
+  String roomSeatConfigureTitle(String name) {
+    return '$name の設定';
+  }
+
+  @override
+  String get roomMemberBackend => 'エージェント';
+
+  @override
+  String get roomMemberBackendHint => '同じエージェントを複数追加して個別に設定できます';
+
+  @override
+  String get roomMemberNameLabel => '表示名';
+
+  @override
+  String get roomMemberNameHint => '空欄にすると自動で名前が付きます';
+
+  @override
+  String get roomMemberNameInvalidAt => '名前に @ は使えません';
+
+  @override
+  String get roomMemberModelCustomHint => '空欄でデフォルト、またはモデル ID を入力';
+
+  @override
+  String get roomMemberModelCustom => 'カスタムモデル ID';
+
+  @override
+  String get roomMemberCwdFollowRoom => 'ルームのフォルダを使う';
+
+  @override
+  String get roomMemberCwdBrowse => 'フォルダを選択';
+
+  @override
+  String get roomMemberCwdPathHint => '空欄でルームのフォルダ、またはパスを入力';
+
+  @override
+  String get roomMemberCwdResetNote => '作業フォルダを変更するとこのメンバーは新しいセッションで再開しますが、ルームの文脈は保持されます。';
+
+  @override
+  String get roomMemberSave => '設定を保存';
+
+  @override
+  String get roomMemberRemoveFromDraft => 'リストから削除';
+
+  @override
+  String get hiveNewRoomMembers => 'メンバーと設定';
+
+  @override
+  String hiveNewRoomAddAnother(String name) {
+    return '$name をもう 1 つ追加';
+  }
+
+  @override
+  String get hiveNewRoomTapToConfigure => 'タップしてモデル・フォルダ・名前を設定';
+
+  @override
+  String hiveRoomSeatLimitReached(int count) {
+    return '1 ルーム最大 $count メンバー';
+  }
+
+  @override
   String get hostDetailsConnectionType => '接続方式';
 
   @override

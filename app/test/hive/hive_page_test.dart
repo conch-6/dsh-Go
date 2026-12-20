@@ -66,7 +66,8 @@ class _Watch extends HiveWatch {
   @override
   Future<String> openRoom({
     required String text,
-    required List<String> agents,
+    List<String> agents = const [],
+    List<RoomMemberSpec>? members,
     String? title,
     String? cwd,
     Map<String, String> folders = const {},
@@ -74,8 +75,12 @@ class _Watch extends HiveWatch {
     bool each = false,
     List<String> first = const [],
   }) async {
-    this.first.add(first);
-    opened.add((agents, each, folders));
+    final effectiveAgents = members != null && members.isNotEmpty ? [for (final m in members) m.agent] : agents;
+    final effectiveFirst = members != null && members.isNotEmpty
+        ? [for (final m in members) if (m.first) m.agent]
+        : first;
+    this.first.add(effectiveFirst);
+    opened.add((effectiveAgents, each, folders));
     return 'r9';
   }
 }

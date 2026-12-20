@@ -16344,6 +16344,85 @@ class L10nEs extends L10n {
   }
 
   @override
+  String get roomAddMember => 'Añadir miembro';
+
+  @override
+  String get roomAddMemberAction => 'Añadir a la sala';
+
+  @override
+  String get roomNoMembers => 'No hay miembros activos';
+
+  @override
+  String get roomNoMembersAbout => 'Añade un agente para seguir trabajando juntos';
+
+  @override
+  String get roomSeatConfigure => 'Configurar miembro';
+
+  @override
+  String get roomSeatConfigureAbout => 'Ajustar nombre, modelo, nivel de razonamiento, carpeta y permisos';
+
+  @override
+  String roomSeatConfigureTitle(String name) {
+    return 'Configurar $name';
+  }
+
+  @override
+  String get roomMemberBackend => 'Agente';
+
+  @override
+  String get roomMemberBackendHint => 'Puedes añadir varias instancias del mismo agente con ajustes propios';
+
+  @override
+  String get roomMemberNameLabel => 'Nombre visible';
+
+  @override
+  String get roomMemberNameHint => 'Déjalo vacío para un nombre automático';
+
+  @override
+  String get roomMemberNameInvalidAt => 'El nombre no puede contener @';
+
+  @override
+  String get roomMemberModelCustomHint => 'Vacío para predeterminado o escribe el ID del modelo';
+
+  @override
+  String get roomMemberModelCustom => 'ID de modelo personalizado';
+
+  @override
+  String get roomMemberCwdFollowRoom => 'Usar carpeta de la sala';
+
+  @override
+  String get roomMemberCwdBrowse => 'Explorar';
+
+  @override
+  String get roomMemberCwdPathHint => 'Vacío para carpeta de la sala, o escribe una ruta';
+
+  @override
+  String get roomMemberCwdResetNote =>
+      'Cambiar la carpeta inicia una sesión nueva para este miembro manteniendo el contexto de la sala.';
+
+  @override
+  String get roomMemberSave => 'Guardar cambios';
+
+  @override
+  String get roomMemberRemoveFromDraft => 'Quitar de la lista';
+
+  @override
+  String get hiveNewRoomMembers => 'Miembros y ajustes';
+
+  @override
+  String hiveNewRoomAddAnother(String name) {
+    return 'Añadir otro $name';
+  }
+
+  @override
+  String get hiveNewRoomTapToConfigure => 'Toca para configurar modelo, carpeta o nombre';
+
+  @override
+  String hiveRoomSeatLimitReached(int count) {
+    return 'Hasta $count miembros por sala';
+  }
+
+  @override
   String get hostDetailsConnectionType => 'Tipo de conexión';
 
   @override

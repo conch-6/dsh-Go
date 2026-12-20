@@ -44,8 +44,15 @@ class _ManageWatch extends HiveWatch {
     String seat, {
     String? agent,
     String? session,
+    String? name,
+    bool clearName = false,
     String? cwd,
     String? mode,
+    String? model,
+    bool clearModel = false,
+    String? effort,
+    bool clearEffort = false,
+    bool? reset,
   }) async => rebound.add((room: room, seat: seat, agent: agent, session: session, cwd: cwd, mode: mode));
 
   @override

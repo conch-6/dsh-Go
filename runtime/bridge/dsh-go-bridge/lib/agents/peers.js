@@ -138,7 +138,16 @@ export class Peers {
   /** A session with `agent`: the one `key` names while it can be had, else a new one, of which `afresh` is told. */
   async open(agent, cwd, key, afresh, options) {
     if (key && this.describe(key)) {
+      const desc = this.describe(key);
       if (options?.mode) await this.setMode(key, options.mode);
+      if (options?.model && desc?.model !== options.model) {
+        await Promise.resolve(this.setModel(key, options.model))
+          .catch(error => this.#logger?.warn?.(`peers: ${key} did not take model ${options.model} (${error?.message ?? error})`));
+      }
+      if (options?.effort && desc?.effort !== options.effort) {
+        await Promise.resolve(this.setEffort(key, options.effort))
+          .catch(error => this.#logger?.warn?.(`peers: ${key} did not take effort ${options.effort} (${error?.message ?? error})`));
+      }
       return key;
     }
     for (const driver of this.#drivers) {
@@ -153,6 +162,18 @@ export class Peers {
   setMode(key, mode) {
     if (this.#away(key)) return undefined;
     return this.#driver(key)?.setMode?.(key, mode);
+  }
+
+  /** Change the model of a live session through its driver. */
+  setModel(key, model) {
+    if (this.#away(key)) return undefined;
+    return this.#driver(key)?.setModel?.(key, model);
+  }
+
+  /** Change the reasoning effort of a live session through its driver. */
+  setEffort(key, effort) {
+    if (this.#away(key)) return undefined;
+    return this.#driver(key)?.setEffort?.(key, effort);
   }
 
   /** Start a turn, or the next one, with words that are no other agent's. `ctx` carries the budget. */

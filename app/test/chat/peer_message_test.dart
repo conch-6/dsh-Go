@@ -97,6 +97,8 @@ HiveModel _sampleHive() {
         still: null,
         asks: [],
         mode: null,
+        model: null,
+        effort: null,
         syntheticBypass: false,
       ),
       (
@@ -113,6 +115,8 @@ HiveModel _sampleHive() {
         still: null,
         asks: [],
         mode: null,
+        model: null,
+        effort: null,
         syntheticBypass: false,
       ),
       (
@@ -129,6 +133,8 @@ HiveModel _sampleHive() {
         still: null,
         asks: [],
         mode: null,
+        model: null,
+        effort: null,
         syntheticBypass: false,
       ),
     ],

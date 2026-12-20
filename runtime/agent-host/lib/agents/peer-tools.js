@@ -58,6 +58,26 @@ export const PEER_TOOLS = [
         room: { type: 'string', description: 'room/…, when you are in several.' },
         title: { type: 'string', description: 'Open a room for this.' },
         with: { type: 'array', items: { type: 'string' }, description: 'Agent names or addresses to have in it.' },
+        invite: {
+          type: 'array',
+          description: 'Invite more agents into this room: agent names from peers, or {agent, name?, model?, effort?, cwd?}.',
+          items: {
+            oneOf: [
+              { type: 'string', description: 'An agent name or agent@host from peers.' },
+              {
+                type: 'object',
+                properties: {
+                  agent: { type: 'string', description: 'An agent name or agent@host from peers.' },
+                  name: { type: 'string', description: 'Optional display name for the new member.' },
+                  model: { type: 'string', description: 'Optional model override for the new member.' },
+                  effort: { type: 'string', description: 'Optional reasoning effort override.' },
+                  cwd: { type: 'string', description: 'Optional working folder for the new member.' },
+                },
+                required: ['agent'],
+              },
+            ],
+          },
+        },
         add: {
           type: 'array',
           items: {

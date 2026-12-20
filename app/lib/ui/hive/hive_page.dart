@@ -835,7 +835,7 @@ class _RoomCardWide extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        switch (model.cells[room.cells[seat.id]]) {
+                        switch (model.who(room.cells[seat.id])) {
                           final cell? => hiveCellState(l10n, cell),
                           null => '',
                         },

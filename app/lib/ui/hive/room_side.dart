@@ -22,6 +22,7 @@ import 'package:flutter/services.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/hive_state.dart';
+import '../chat/model_sheet.dart' show effortLabel;
 import '../shell/drawer_drag.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -29,6 +30,7 @@ import 'hive_bits.dart';
 import 'hive_doing.dart';
 import 'hive_files.dart';
 import 'hive_map.dart' show hiveCellState;
+import 'hive_member_config_sheet.dart';
 import 'hive_mode_badge.dart';
 import 'room_actions.dart';
 import 'room_chronicle.dart';
@@ -235,6 +237,8 @@ class RoomSide extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 6),
       child: Text(text, style: label),
     );
+    final canAddMember =
+        watch != null && view.seats.length < hiveMaxRoomSeats && hiveAddableDevices(model, room).isNotEmpty;
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.only(top: 16, bottom: 24),
@@ -286,7 +290,44 @@ class RoomSide extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: RoomDigest(room: room, model: model, now: now),
           ),
-          title(l10n.roomMembersTitle),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 22, 12, 6),
+            child: Row(
+              children: [
+                Expanded(child: Text(l10n.roomMembersTitle, style: label)),
+                if (canAddMember)
+                  TextButton.icon(
+                    key: const ValueKey('room-side-add-member'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      minimumSize: const Size(0, 32),
+                      textStyle: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: () => unawaited(showAddHiveMemberSheet(context, room: room, model: model)),
+                    icon: const Icon(AppIcons.addMember, size: 15),
+                    label: Text(l10n.roomAddMember),
+                  )
+                else if (watch != null && view.seats.length >= hiveMaxRoomSeats)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Text(
+                      l10n.hiveRoomSeatLimitReached(hiveMaxRoomSeats),
+                      key: const ValueKey('room-side-seat-limit'),
+                      style: theme.textTheme.labelSmall?.copyWith(color: colors.textTertiary),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (view.seats.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: RoomMembersEmpty(
+                canAdd: canAddMember,
+                onAdd: canAddMember ? () => unawaited(showAddHiveMemberSheet(context, room: room, model: model)) : null,
+              ),
+            ),
           for (final seat in view.seats.values)
             if (model.who(room.cells[seat.id]) case final cell?)
               RoomMemberRow(
@@ -295,6 +336,10 @@ class RoomSide extends StatelessWidget {
                 place: room.places[seat.id],
                 now: now,
                 mode: hiveSeatEffectiveMode(room, seat, cell),
+                model: hiveSeatEffectiveModel(room, seat, cell),
+                effort: hiveSeatEffectiveEffort(room, seat, cell),
+                cwd: hiveSeatEffectiveCwd(room, seat, cell),
+                roomCwd: view.cwd,
                 syntheticBypass: hiveSeatSyntheticBypass(room, cell),
                 // What it has brought to the room so far.
                 done: view.tasks.values.where((task) => task.who == seat.id && task.state == RoomTaskState.done).length,
@@ -312,6 +357,19 @@ class RoomSide extends StatelessWidget {
                           syntheticBypass: hiveSeatSyntheticBypass(room, cell),
                           onApply: (next) => setHiveSeatMode(room, seat.id, next),
                         ),
+                      ),
+                onConfigure: watch == null || cell.isYou
+                    ? null
+                    : () => unawaited(
+                        showConfigureHiveMemberSheet(
+                          context,
+                          room: room,
+                          model: model,
+                          seat: seat,
+                          cell: cell,
+                        ).then((outcome) {
+                          if (outcome == HiveMemberEditOutcome.removed) onSeatRemoved?.call(seat.id);
+                        }),
                       ),
                 onManage: watch == null || cell.isYou
                     ? null
@@ -440,8 +498,99 @@ class _Figure extends StatelessWidget {
   }
 }
 
-/// A member of a room: where it is and what it is at. A tap goes to its own conversation;
-/// the key at its end makes the next words its.
+/// Empty state when a room currently has zero active members, with a clean CTA to add one.
+class RoomMembersEmpty extends StatelessWidget {
+  const RoomMembersEmpty({super.key, required this.canAdd, this.onAdd});
+
+  final bool canAdd;
+  final VoidCallback? onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n, theme = Theme.of(context), scheme = theme.colorScheme;
+    return HivePane(
+      key: const ValueKey('room-members-empty'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            Icon(AppIcons.team, size: 24, color: DshColors.of(context).textTertiary),
+            Text(
+              l10n.roomNoMembers,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            Text(
+              l10n.roomNoMembersAbout,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            if (canAdd && onAdd != null) ...[
+              const SizedBox(height: 2),
+              FilledButton.tonalIcon(
+                key: const ValueKey('room-members-empty-add'),
+                onPressed: onAdd,
+                icon: const Icon(AppIcons.addMember, size: 16),
+                label: Text(l10n.roomAddMember),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Subtle primary-tinted action button to invite another member into an existing room.
+class RoomAddMemberButton extends StatelessWidget {
+  const RoomAddMemberButton({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: AppShape.radiusLg,
+      side: BorderSide(color: scheme.primary.withValues(alpha: dark ? 0.30 : 0.22), width: 0.6),
+    );
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: feelTap(onTap),
+      child: Material(
+        color: scheme.primary.withValues(alpha: dark ? 0.14 : 0.08),
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: feelTap(onTap),
+          customBorder: shape,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              spacing: 10,
+              children: [
+                Icon(AppIcons.addMember, size: 16, color: scheme.primary),
+                Text(
+                  label,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A member of a room: where it is, what it is configured with, and what it is at.
+/// A tap goes to its own conversation; the keys at its end speak to or manage it.
 class RoomMemberRow extends StatelessWidget {
   const RoomMemberRow({
     super.key,
@@ -450,12 +599,17 @@ class RoomMemberRow extends StatelessWidget {
     required this.place,
     required this.now,
     this.mode,
+    this.model,
+    this.effort,
+    this.cwd,
+    this.roomCwd,
     this.syntheticBypass = false,
     this.done = 0,
     this.said = 0,
     this.onTap,
     this.onSayTo,
     this.onModeTap,
+    this.onConfigure,
     this.onManage,
   });
 
@@ -468,10 +622,15 @@ class RoomMemberRow extends StatelessWidget {
   final String? place;
   final int now;
   final String? mode;
+  final String? model;
+  final String? effort;
+  final String? cwd;
+  final String? roomCwd;
   final bool syntheticBypass;
   final VoidCallback? onTap;
   final VoidCallback? onSayTo;
   final VoidCallback? onModeTap;
+  final VoidCallback? onConfigure;
   final VoidCallback? onManage;
 
   /// Tasks it finished and times it spoke in the room; shown when there are any.
@@ -480,8 +639,48 @@ class RoomMemberRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n, theme = Theme.of(context), faint = DshColors.of(context).textTertiary;
+    final l10n = context.l10n, theme = Theme.of(context), scheme = theme.colorScheme;
+    final faint = DshColors.of(context).textTertiary;
+    final dark = theme.brightness == Brightness.dark;
     final label = name ?? cell.name;
+    final shortModel = hiveShortModelLabel(model ?? cell.model);
+    final eff = effort ?? cell.effort;
+    final effText = eff != null && eff.isNotEmpty ? effortLabel(eff) : '';
+    final modelSummary = [if (shortModel.isNotEmpty) shortModel, if (effText.isNotEmpty) effText].join(' · ');
+    final effectiveCwd = cwd ?? cell.cwd;
+    final customCwd =
+        effectiveCwd != null && effectiveCwd.isNotEmpty && effectiveCwd != roomCwd ? hiveFolderTail(effectiveCwd) : '';
+
+    Widget microBadge(IconData icon, String text) {
+      final pill = DecoratedBox(
+        decoration: ShapeDecoration(
+          color: scheme.onSurface.withValues(alpha: dark ? 0.08 : 0.055),
+          shape: const StadiumBorder(),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 3.5,
+            children: [
+              Icon(icon, size: 10.5, color: scheme.onSurfaceVariant),
+              Flexible(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.15),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      return onConfigure == null
+          ? pill
+          : GestureDetector(behavior: HitTestBehavior.opaque, onTap: feelTap(onConfigure!), child: pill);
+    }
+
     Widget count(IconData icon, int n) => Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 3,
@@ -501,7 +700,7 @@ class RoomMemberRow extends StatelessWidget {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
+                spacing: 3,
                 children: [
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -527,9 +726,18 @@ class RoomMemberRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: cell.waiting ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+                      color: cell.waiting ? scheme.primary : scheme.onSurfaceVariant,
                     ),
                   ),
+                  if (!cell.isYou && (modelSummary.isNotEmpty || customCwd.isNotEmpty))
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 4,
+                      children: [
+                        if (modelSummary.isNotEmpty) microBadge(AppIcons.model, modelSummary),
+                        if (customCwd.isNotEmpty) microBadge(AppIcons.folder, customCwd),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -540,14 +748,14 @@ class RoomMemberRow extends StatelessWidget {
                 tooltip: l10n.roomSideSayTo(label),
                 iconSize: 16,
                 visualDensity: VisualDensity.compact,
-                color: theme.colorScheme.onSurfaceVariant,
+                color: scheme.onSurfaceVariant,
                 onPressed: feelTap(onSayTo!),
                 icon: const Icon(AppIcons.reply),
               )
             else if (onTap != null && onManage == null)
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 8),
-                child: Icon(AppIcons.disclosure, size: 14, color: DshColors.of(context).textTertiary),
+                child: Icon(AppIcons.disclosure, size: 14, color: faint),
               ),
             if (onManage != null && !cell.isYou)
               IconButton(
@@ -555,7 +763,7 @@ class RoomMemberRow extends StatelessWidget {
                 tooltip: l10n.roomSeatActions(label),
                 iconSize: 16,
                 visualDensity: VisualDensity.compact,
-                color: theme.colorScheme.onSurfaceVariant,
+                color: scheme.onSurfaceVariant,
                 onPressed: feelTap(onManage!),
                 icon: const Icon(AppIcons.more),
               ),

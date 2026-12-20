@@ -52,7 +52,8 @@ class _RecordingHiveWatch extends HiveWatch {
   @override
   Future<String> openRoom({
     required String text,
-    required List<String> agents,
+    List<String> agents = const [],
+    List<RoomMemberSpec>? members,
     String? title,
     String? cwd,
     Map<String, String> folders = const {},
@@ -60,7 +61,11 @@ class _RecordingHiveWatch extends HiveWatch {
     bool each = false,
     List<String> first = const [],
   }) async {
-    opened.add((agents: agents, modes: Map<String, String>.from(modes), each: each));
+    final effectiveAgents = members != null && members.isNotEmpty ? [for (final m in members) m.agent] : agents;
+    final effectiveModes = members != null && members.isNotEmpty
+        ? {for (final m in members) m.agent: ?m.mode}
+        : Map<String, String>.from(modes);
+    opened.add((agents: effectiveAgents, modes: effectiveModes, each: each));
     return 'r9';
   }
 
@@ -628,7 +633,7 @@ void main() {
     ];
 
     final model = HiveModel.of(sources);
-    final claudeCell = model.cells.values.firstWhere((c) => c.agent == 'claude' && !c.isYou);
+    final claudeCell = model.who(model.room('r-sleep')!.cells['claude'])!;
     await tester.pumpWidget(
       testApp(
         overrides: [

@@ -16835,6 +16835,85 @@ class L10nRu extends L10n {
   }
 
   @override
+  String get roomAddMember => 'Добавить участника';
+
+  @override
+  String get roomAddMemberAction => 'Добавить в комнату';
+
+  @override
+  String get roomNoMembers => 'В комнате пока нет участников';
+
+  @override
+  String get roomNoMembersAbout => 'Добавьте агента, чтобы продолжить совместную работу';
+
+  @override
+  String get roomSeatConfigure => 'Настроить участника';
+
+  @override
+  String get roomSeatConfigureAbout => 'Изменить имя, модель, глубину рассуждений, папку и права';
+
+  @override
+  String roomSeatConfigureTitle(String name) {
+    return 'Настройка: $name';
+  }
+
+  @override
+  String get roomMemberBackend => 'Агент';
+
+  @override
+  String get roomMemberBackendHint => 'Можно добавить несколько экземпляров одного агента с разными настройками';
+
+  @override
+  String get roomMemberNameLabel => 'Имя участника';
+
+  @override
+  String get roomMemberNameHint => 'Оставьте пустым для автоимени';
+
+  @override
+  String get roomMemberNameInvalidAt => 'Имя не должно содержать @';
+
+  @override
+  String get roomMemberModelCustomHint => 'Оставьте пустым или введите ID модели';
+
+  @override
+  String get roomMemberModelCustom => 'Свой ID модели';
+
+  @override
+  String get roomMemberCwdFollowRoom => 'Как в комнате';
+
+  @override
+  String get roomMemberCwdBrowse => 'Выбрать папку';
+
+  @override
+  String get roomMemberCwdPathHint => 'Пусто — папка комнаты, или введите путь';
+
+  @override
+  String get roomMemberCwdResetNote =>
+      'Смена рабочей папки откроет для участника новую сессию, сохранив контекст комнаты.';
+
+  @override
+  String get roomMemberSave => 'Сохранить';
+
+  @override
+  String get roomMemberRemoveFromDraft => 'Убрать из списка';
+
+  @override
+  String get hiveNewRoomMembers => 'Участники и настройки';
+
+  @override
+  String hiveNewRoomAddAnother(String name) {
+    return 'Добавить ещё $name';
+  }
+
+  @override
+  String get hiveNewRoomTapToConfigure => 'Нажмите, чтобы настроить модель, папку или имя';
+
+  @override
+  String hiveRoomSeatLimitReached(int count) {
+    return 'До $count участников в комнате';
+  }
+
+  @override
   String get hostDetailsConnectionType => 'Тип подключения';
 
   @override

@@ -45,6 +45,7 @@ import 'hive_bits.dart';
 import 'hive_files.dart';
 import 'hive_front.dart';
 import 'hive_map.dart' show HiveTint;
+import 'hive_member_config_sheet.dart';
 import 'hive_mode_badge.dart';
 import 'hive_page.dart' show HivePage, hiveClockProvider;
 import 'hive_panel.dart' show openHiveSession;
@@ -410,6 +411,10 @@ class _RoomPageState extends ConsumerState<RoomPage> {
           final liveModel = ref.watch(hiveProvider);
           final liveRoom = liveModel.room(room.id) ?? room;
           final now = ref.read(hiveClockProvider)();
+          final canAdd =
+              liveRoom.source.watch != null &&
+              liveRoom.view.seats.length < hiveMaxRoomSeats &&
+              hiveAddableDevices(liveModel, liveRoom).isNotEmpty;
           return ConstrainedBox(
             constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.76),
             child: Column(
@@ -422,6 +427,16 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                     shrinkWrap: true,
                     padding: const EdgeInsets.only(bottom: 12),
                     children: [
+                      if (liveRoom.view.seats.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                          child: RoomMembersEmpty(
+                            canAdd: canAdd,
+                            onAdd: canAdd
+                                ? () => unawaited(showAddHiveMemberSheet(context, room: liveRoom, model: liveModel))
+                                : null,
+                          ),
+                        ),
                       for (final seat in liveRoom.view.seats.values)
                         if (liveModel.who(liveRoom.cells[seat.id]) case final cell?)
                           RoomMemberRow(
@@ -430,6 +445,10 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                             place: liveRoom.places[seat.id],
                             now: now,
                             mode: hiveSeatEffectiveMode(liveRoom, seat, cell),
+                            model: hiveSeatEffectiveModel(liveRoom, seat, cell),
+                            effort: hiveSeatEffectiveEffort(liveRoom, seat, cell),
+                            cwd: hiveSeatEffectiveCwd(liveRoom, seat, cell),
+                            roomCwd: liveRoom.view.cwd,
                             syntheticBypass: hiveSeatSyntheticBypass(liveRoom, cell),
                             onTap: cell.device < 0
                                 ? null
@@ -449,6 +468,21 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                                       onApply: (next) => setHiveSeatMode(liveRoom, seat.id, next),
                                     ),
                                   ),
+                            onConfigure: liveRoom.source.watch == null || cell.isYou
+                                ? null
+                                : () => unawaited(
+                                    showConfigureHiveMemberSheet(
+                                      context,
+                                      room: liveRoom,
+                                      model: liveModel,
+                                      seat: seat,
+                                      cell: cell,
+                                    ).then((outcome) {
+                                      if (outcome == HiveMemberEditOutcome.removed && _to == seat.id && mounted) {
+                                        setState(() => _to = null);
+                                      }
+                                    }),
+                                  ),
                             onManage: liveRoom.source.watch == null || cell.isYou
                                 ? null
                                 : () => unawaited(
@@ -463,9 +497,27 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                                     }),
                                   ),
                           ),
+                      if (canAdd && liveRoom.view.seats.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                          child: RoomAddMemberButton(
+                            key: const ValueKey('room-members-add-member'),
+                            label: l10n.roomAddMember,
+                            onTap: () => unawaited(showAddHiveMemberSheet(context, room: liveRoom, model: liveModel)),
+                          ),
+                        )
+                      else if (liveRoom.source.watch != null && liveRoom.view.seats.length >= hiveMaxRoomSeats)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                          child: Text(
+                            l10n.hiveRoomSeatLimitReached(hiveMaxRoomSeats),
+                            key: const ValueKey('room-members-seat-limit'),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: DshColors.of(context).textTertiary),
+                          ),
+                        ),
                       if (liveRoom.source.watch != null)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                          padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
                           child: RoomDeleteButton(
                             key: const ValueKey('room-members-delete-button'),
                             label: l10n.roomDelete,
@@ -585,7 +637,13 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                     child: FadeTransition(opacity: animation, child: child),
                   ),
                   child: to == null
-                      ? HiveMarkStack(roomMarks(room), key: const ValueKey('all'), size: 27)
+                      ? room.view.seats.isEmpty
+                            ? Padding(
+                                key: const ValueKey('room-dial-empty'),
+                                padding: const EdgeInsets.all(4),
+                                child: Icon(AppIcons.addMember, size: 19, color: theme.colorScheme.onSurfaceVariant),
+                              )
+                            : HiveMarkStack(roomMarks(room), key: const ValueKey('all'), size: 27)
                       : DecoratedBox(
                           key: ValueKey(to.id),
                           decoration: ShapeDecoration(

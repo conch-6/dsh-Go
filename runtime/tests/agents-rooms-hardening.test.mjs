@@ -79,6 +79,7 @@ test('shared agent modules match byte for byte between agent-host and bridge', (
     'agents/package-install.js',
     'agents/peer-defaults.js',
     'agents/peer-server.js',
+    'agents/peer-tools.js',
     'agents/peers.js',
     'agents/room-files.js',
     'agents/rooms.js',

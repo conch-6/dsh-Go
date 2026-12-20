@@ -93,7 +93,8 @@ class TestWatch implements HiveWatch {
   @override
   Future<String> openRoom({
     required String text,
-    required List<String> agents,
+    List<String> agents = const [],
+    List<RoomMemberSpec>? members,
     String? title,
     String? cwd,
     Map<String, String> folders = const {},
@@ -101,7 +102,7 @@ class TestWatch implements HiveWatch {
     bool each = false,
     List<String> first = const [],
   }) async {
-    await _take(['open', text, agents, title, cwd]);
+    await _take(['open', text, members != null ? [for (final m in members) m.agent] : agents, title, cwd]);
     return 'r9';
   }
 
@@ -123,6 +124,8 @@ HiveSession testSession(
   bool busy = false,
   bool waiting = false,
   String? mode,
+  String? model,
+  String? effort,
   bool syntheticBypass = false,
 }) => (
   key: key,
@@ -138,6 +141,8 @@ HiveSession testSession(
   still: null,
   asks: const [],
   mode: mode,
+  model: model,
+  effort: effort,
   syntheticBypass: syntheticBypass,
 );
 
