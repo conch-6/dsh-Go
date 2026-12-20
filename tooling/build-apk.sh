@@ -230,10 +230,14 @@ fi
 
 # libdsh-pty.so for interactive root PTY sessions (unlocked only by a host-root plugin).
 # Release builds must carry it; other builds go on without it (PTY reports ptyHelperNotBundled).
-if ! python3 -I "$ROOT/runtime/root-pty/build.py"; then
-  [[ $mode == release ]] && die "root-pty: libdsh-pty.so did not build"
-  rm -rf "$ROOT/runtime/out-root-pty"
-  echo "build-apk: building without libdsh-pty.so; interactive root PTY will be unavailable" >&2
+# DSH_SKIP_RUNTIME_CHECK=1: remote-only fork never launches a local runtime, skip
+# (its slim tree carries no runtime/lib/rtbuild.py that this build needs).
+if [[ -z ${DSH_SKIP_RUNTIME_CHECK:-} ]]; then
+  if ! python3 -I "$ROOT/runtime/root-pty/build.py"; then
+    [[ $mode == release ]] && die "root-pty: libdsh-pty.so did not build"
+    rm -rf "$ROOT/runtime/out-root-pty"
+    echo "build-apk: building without libdsh-pty.so; interactive root PTY will be unavailable" >&2
+  fi
 fi
 
 # aapt2 to read back what was built (optional).
