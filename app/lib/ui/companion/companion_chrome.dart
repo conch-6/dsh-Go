@@ -9,12 +9,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../companion/companion_tool_state.dart' show CompanionLiveTool;
 import '../../l10n/l10n.dart';
 import '../../pets/pet_signals.dart';
 import '../../pets/pet_state.dart';
 import '../../state/companion_appearance_state.dart';
 import '../common/fade_in.dart';
 import '../common/pressable.dart';
+import '../common/smooth_size.dart';
 import '../common/text_scramble.dart';
 import '../common/text_shimmer.dart';
 import '../common/typing_indicator.dart';
@@ -26,6 +28,7 @@ import '../theme/semantic_colors.dart';
 import '../theme/shapes.dart';
 import '../theme/surfaces.dart';
 import 'companion_backdrop.dart';
+import 'companion_tool_card.dart' show CompanionLiveToolBadge;
 
 /// Screen edge to floating controls, and their height (polish-guide.md §1).
 const companionEdge = 12.0;
@@ -366,6 +369,8 @@ class CompanionSpeech extends StatelessWidget {
     this.onFrame,
     this.speakerName,
     this.activity,
+    this.liveTool,
+    this.onTapLiveTool,
   });
 
   final String? text;
@@ -378,6 +383,13 @@ class CompanionSpeech extends StatelessWidget {
 
   /// Optional live activity to tint the speaker indicator dot.
   final CompanionActivity? activity;
+
+  /// Currently executing tool on the stage (Full Mode or Light Mode); surfaced
+  /// via [CompanionLiveToolBadge] so the stage is never silent during tool runs.
+  final CompanionLiveTool? liveTool;
+
+  /// Optional tap handler on [CompanionLiveToolBadge] (e.g. open the live log).
+  final VoidCallback? onTapLiveTool;
 
   /// Schedules a read after this frame's paint, including a scroll or fade.
   final VoidCallback? onFrame;
@@ -393,9 +405,10 @@ class CompanionSpeech extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final baseGlass = companionCardGlass(context);
     final words = text;
+    final tool = liveTool;
 
     Widget? bubble;
-    if (thinking && words == null) {
+    if (thinking && words == null && tool == null) {
       bubble = Align(
         key: const ValueKey('thinking'),
         alignment: Alignment.centerLeft,
@@ -584,7 +597,32 @@ class CompanionSpeech extends StatelessWidget {
         ),
       );
     }
-    return _Rise(onFrame: onFrame, child: bubble);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SmoothSize(
+          duration: AppMotion.of(context, AppMotion.quick),
+          alignment: Alignment.bottomLeft,
+          child: tool == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: EdgeInsets.only(bottom: words != null ? 6 : 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: CompanionLiveToolBadge(
+                      name: tool.name,
+                      target: tool.target,
+                      startedAt: tool.startedAt,
+                      grouped: true,
+                      onTap: onTapLiveTool,
+                    ),
+                  ),
+                ),
+        ),
+        _Rise(onFrame: onFrame, child: bubble),
+      ],
+    );
   }
 }
 

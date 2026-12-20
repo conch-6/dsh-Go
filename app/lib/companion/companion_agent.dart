@@ -20,6 +20,7 @@ import '../state/chat_state.dart';
 import '../state/connection_state.dart';
 import '../state/agent_backend_state.dart' show agentNewChatCwdProvider;
 import '../state/agent_known_state.dart' show knownAgentsProvider;
+import '../state/agent_settings_state.dart' show agentHostDefaultsProvider, readAgentChatDefaults;
 import '../state/android_features.dart';
 import '../state/hosts_state.dart';
 import '../state/models_state.dart';
@@ -61,7 +62,12 @@ import 'companion_screen_pace.dart';
 import 'companion_resident_signals.dart';
 import 'companion_signals.dart';
 import 'companion_state.dart';
+import 'companion_tool_state.dart';
 import 'companion_widget.dart';
+
+export 'companion_hive_tools.dart'
+    show CompanionHiveApprovalDecision, CompanionHiveApprovalReason, CompanionHiveApprovalRequest;
+export 'companion_tool_state.dart' show CompanionLightToolCall, CompanionLightToolStatus, CompanionLiveTool;
 
 part 'companion_agent_visit.dart';
 part 'companion_agent_full_session.dart';
@@ -180,6 +186,66 @@ class CompanionAgent extends ChangeNotifier {
   bool get hasSessionReply => _run?.hasSessionReply ?? false;
   String? get sessionActivity => _run?.running == true ? _run?.sessionActivity : null;
 
+  /// Currently executing tool in either Full Mode or Light Mode, if any.
+  CompanionLiveTool? get liveTool => _run?.running == true ? _run?.effectiveLiveTool : null;
+
+  /// Structured tool calls recorded during the current Light Mode run.
+  List<CompanionLightToolCall> get lightToolCalls =>
+      _run == null ? const [] : List<CompanionLightToolCall>.unmodifiable(_run!.lightToolCalls);
+
+  /// Pending user confirmation for a high-privilege Hive admin tool, if any.
+  CompanionHiveApprovalRequest? get pendingHiveApproval =>
+      _run?.running == true ? _run?.pendingHiveApproval : null;
+
+  /// Resolves [pendingHiveApproval] matching [id] with the user's explicit tap [decision].
+  void resolveHiveApproval(String id, CompanionHiveApprovalDecision decision) {
+    final run = _run;
+    if (run == null || !run.running || run.cancelled) return;
+    final pending = run.pendingHiveApproval;
+    final completer = run.hiveApprovalCompleter;
+    if (pending == null || pending.id != id || completer == null || completer.isCompleted) return;
+    final callId = run.pendingHiveApprovalCallId;
+    if (callId != null && run.cancelledToolCalls.contains(callId)) return;
+    run.pendingHiveApproval = null;
+    run.pendingHiveApprovalCallId = null;
+    run.hiveApprovalCompleter = null;
+    run.waitingForOwner = run.sessionWaitingForOwner;
+    completer.complete(decision);
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<CompanionHiveApprovalDecision> _requestHiveApproval(
+    _CompanionAgentRun run,
+    CompanionHiveApprovalRequest request, {
+    String? callId,
+  }) async {
+    final effectiveCallId = callId ?? request.id;
+    if (!_current(run) || run.cancelledToolCalls.contains(effectiveCallId)) {
+      return CompanionHiveApprovalDecision.deny;
+    }
+    final previous = run.hiveApprovalCompleter;
+    if (previous != null && !previous.isCompleted) {
+      previous.complete(CompanionHiveApprovalDecision.deny);
+    }
+    final completer = Completer<CompanionHiveApprovalDecision>();
+    run.pendingHiveApproval = request;
+    run.pendingHiveApprovalCallId = effectiveCallId;
+    run.hiveApprovalCompleter = completer;
+    run.waitingForOwner = true;
+    if (!_disposed && identical(_run, run)) notifyListeners();
+    try {
+      return await completer.future;
+    } finally {
+      if (identical(run.hiveApprovalCompleter, completer)) {
+        run.pendingHiveApproval = null;
+        run.pendingHiveApprovalCallId = null;
+        run.hiveApprovalCompleter = null;
+        run.waitingForOwner = run.running && run.sessionWaitingForOwner;
+        if (!_disposed && identical(_run, run)) notifyListeners();
+      }
+    }
+  }
+
   /// Phone steps in this reply so far. Each new one is notified as it starts,
   /// so a presenter can say her line before the step while it happens.
   int get phoneSteps => _run?.phoneSteps ?? 0;
@@ -259,6 +325,7 @@ class CompanionAgent extends ChangeNotifier {
       controlRevision: memory.store.archive['control_revision'] as int,
     )
       ..externalWebContent = assistantPage != null
+      ..usesHostSession = useSession && !phoneOnly
       ..phoneRoute = phoneOnly;
     if (context?.data['noticeReply'] != null) _markNoticeContent(run);
     _run = run;
@@ -301,6 +368,10 @@ class CompanionAgent extends ChangeNotifier {
       }
     } finally {
       run.running = false;
+      run.phoneLiveTool = null;
+      run.phoneLiveToolCallId = null;
+      run.hostLiveTool = null;
+      _cancelPendingHiveApproval(run);
       if (!_disposed && identical(_run, run)) notifyListeners();
       run.settled.complete();
     }
@@ -506,10 +577,69 @@ class CompanionAgent extends ChangeNotifier {
           } else {
             run.otherToolUsed = true;
           }
-          final result = await binding.execute(call);
-          if (result.externalWebContent) run.externalWebContent = true;
-          if (result.externalNoticeContent) _markNoticeContent(run);
-          return result;
+          final startedAt = DateTime.now();
+          final canonical = companionCanonicalToolName(call.name);
+          final frozenArgs = Map<String, Object?>.unmodifiable(call.input);
+          final live = CompanionLiveTool(
+            name: canonical,
+            target: companionLiveToolTarget(canonical, frozenArgs),
+            args: frozenArgs,
+            startedAt: startedAt,
+          );
+          if (run.cancelledToolCalls.contains(call.id)) {
+            return const CompanionAgentToolResult(
+              content: '{"ok":false,"code":"turn_not_current","message":"这一轮已经结束，没有做。"}',
+              isError: true,
+            );
+          }
+          final recordLight = run.isLightExecution;
+          final lightIndex = recordLight ? run.lightToolCalls.length : -1;
+          if (recordLight) {
+            run.lightToolCalls.add(
+              CompanionLightToolCall(
+                id: call.id,
+                name: canonical,
+                args: frozenArgs,
+                status: CompanionLightToolStatus.running,
+                startedAt: startedAt,
+              ),
+            );
+            _visit?.syncLightToolCalls(run.source['id']! as String, run.lightToolCalls);
+          }
+          run.phoneLiveTool = live;
+          run.phoneLiveToolCallId = call.id;
+          if (!_disposed && identical(_run, run)) notifyListeners();
+          CompanionAgentToolResult? result;
+          Object? thrown;
+          try {
+            result = await binding.execute(call);
+            if (result.externalWebContent) run.externalWebContent = true;
+            if (result.externalNoticeContent) _markNoticeContent(run);
+            return result;
+          } on Object catch (error) {
+            thrown = error;
+            rethrow;
+          } finally {
+            if (identical(run.phoneLiveTool, live)) {
+              run.phoneLiveTool = null;
+              run.phoneLiveToolCallId = null;
+            }
+            if (recordLight && lightIndex >= 0 && lightIndex < run.lightToolCalls.length) {
+              final current = run.lightToolCalls[lightIndex];
+              if (current.status == CompanionLightToolStatus.running) {
+                final finishedAt = DateTime.now();
+                run.lightToolCalls[lightIndex] = result != null
+                    ? companionFinishLightToolCall(current, result, finishedAt: finishedAt)
+                    : current.copyWith(
+                        status: run.cancelled ? CompanionLightToolStatus.cancelled : CompanionLightToolStatus.failed,
+                        error: run.cancelled ? null : '$thrown',
+                        finishedAt: finishedAt,
+                      );
+                _visit?.syncLightToolCalls(run.source['id']! as String, run.lightToolCalls);
+              }
+            }
+            if (!_disposed && identical(_run, run)) notifyListeners();
+          }
         },
       ),
   ];
@@ -969,6 +1099,32 @@ class CompanionAgent extends ChangeNotifier {
     _visit?.connectionChanged();
   }
 
+  void _cancelPendingHiveApproval(_CompanionAgentRun run) {
+    final completer = run.hiveApprovalCompleter;
+    run.pendingHiveApproval = null;
+    run.pendingHiveApprovalCallId = null;
+    run.hiveApprovalCompleter = null;
+    run.waitingForOwner = run.running && run.sessionWaitingForOwner;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(CompanionHiveApprovalDecision.deny);
+    }
+  }
+
+  void _cancelToolCall(_CompanionAgentRun run, String callId) {
+    run.cancelledToolCalls.add(callId);
+    var changed = false;
+    if (run.phoneLiveToolCallId == callId) {
+      run.phoneLiveTool = null;
+      run.phoneLiveToolCallId = null;
+      changed = true;
+    }
+    if (run.pendingHiveApprovalCallId == callId) {
+      _cancelPendingHiveApproval(run);
+      changed = true;
+    }
+    if (changed && !_disposed && identical(_run, run)) notifyListeners();
+  }
+
   void stop({bool discard = false, bool cancelSession = true}) {
     cancelScreenObservation();
     if (_visit?.residentUi case final CompanionAgentAmbientUi background) background.stopSpeech();
@@ -979,6 +1135,22 @@ class CompanionAgent extends ChangeNotifier {
     run.cancelled = true;
     run.running = false;
     run.discard = discard;
+    run.phoneLiveTool = null;
+    run.phoneLiveToolCallId = null;
+    run.hostLiveTool = null;
+    _cancelPendingHiveApproval(run);
+    var updatedLight = false;
+    final cancelledAt = DateTime.now();
+    for (var i = 0; i < run.lightToolCalls.length; i++) {
+      if (run.lightToolCalls[i].status == CompanionLightToolStatus.running) {
+        run.lightToolCalls[i] = run.lightToolCalls[i].copyWith(
+          status: CompanionLightToolStatus.cancelled,
+          finishedAt: cancelledAt,
+        );
+        updatedLight = true;
+      }
+    }
+    if (updatedLight) _visit?.syncLightToolCalls(run.source['id']! as String, run.lightToolCalls);
     // A photo she is looking at for this turn is a request of its own.
     for (final abort in run.aborts.toList()) {
       abort();
@@ -1050,8 +1222,23 @@ class _CompanionAgentRun {
   bool cancelled = false;
   bool discard = false;
   bool toolDispatchStarted = false;
+  // Started on the Host Full Mode session (unless fallen back to phoneRoute).
+  bool usesHostSession = false;
   // Her own phone model answers this turn (the Host route was unavailable).
   bool phoneRoute = false;
+  bool get isLightExecution => !usesHostSession || phoneRoute;
+  // Live tool execution observability (Full Mode and Light Mode).
+  CompanionLiveTool? phoneLiveTool;
+  String? phoneLiveToolCallId;
+  CompanionLiveTool? hostLiveTool;
+  CompanionLiveTool? get effectiveLiveTool => phoneLiveTool ?? hostLiveTool;
+  final lightToolCalls = <CompanionLightToolCall>[];
+  final cancelledToolCalls = <String>{};
+  // Pending interactive approval for a high-privilege Hive admin tool.
+  CompanionHiveApprovalRequest? pendingHiveApproval;
+  String? pendingHiveApprovalCallId;
+  Completer<CompanionHiveApprovalDecision>? hiveApprovalCompleter;
+  bool sessionWaitingForOwner = false;
   // Phone steps she started; once she acted, a failed model round is hers to retry.
   int phoneSteps = 0;
   bool get phoneUsed => phoneSteps > 0;

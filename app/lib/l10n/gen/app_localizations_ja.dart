@@ -10746,6 +10746,272 @@ class L10nJa extends L10n {
   String get companionHiveHelpersNobody => 'エージェントのあるデバイスに接続すると、ここで選べるようになります。';
 
   @override
+  String get companionToolHiveLook => 'ハイブを確認';
+
+  @override
+  String get companionToolHiveStart => 'ハイブルーム作成';
+
+  @override
+  String get companionToolHiveSay => 'ルームに送信';
+
+  @override
+  String get companionToolHiveAnswer => '判断を伝達';
+
+  @override
+  String get companionToolHiveStop => 'ルームを停止';
+
+  @override
+  String get companionToolHiveInvite => 'メンバーを招待';
+
+  @override
+  String get companionToolHiveKick => 'メンバーを退出';
+
+  @override
+  String get companionToolHiveConfig => 'メンバー設定を変更';
+
+  @override
+  String get companionToolHiveTask => 'タスクを管理';
+
+  @override
+  String get companionToolHiveDelete => 'ルームを削除';
+
+  @override
+  String get companionToolRemember => '記憶に保存';
+
+  @override
+  String get companionToolRecall => '記憶を検索';
+
+  @override
+  String get companionToolForget => '記憶を削除';
+
+  @override
+  String get companionToolReminder => 'リマインダー設定';
+
+  @override
+  String get companionToolPhotos => '写真を見る';
+
+  @override
+  String get companionToolMapOpen => 'マップを開く';
+
+  @override
+  String companionToolHiveLookCounts(int devices, int rooms) {
+    return '$devices台 · $roomsルーム';
+  }
+
+  @override
+  String companionToolHiveLookFullCounts(int devices, int agents, int rooms) {
+    return '$devices台 · $agentsエージェント · $roomsルーム';
+  }
+
+  @override
+  String get companionToolBadgeJoined => '+ 参加';
+
+  @override
+  String get companionToolBadgeRemoved => '- 退出';
+
+  @override
+  String get companionToolBadgeResetSession => '新規セッション';
+
+  @override
+  String get companionToolBadgeTaskCreated => 'タスク追加';
+
+  @override
+  String get companionToolBadgeTaskAssigned => 'タスク割当';
+
+  @override
+  String get companionToolBadgeWatching => '見守り中';
+
+  @override
+  String get companionToolBadgeUnwatched => '見守り解除';
+
+  @override
+  String get companionToolBadgeDefault => 'デフォルト';
+
+  @override
+  String get companionToolBadgeStopped => '全員を停止しました';
+
+  @override
+  String get companionToolBadgeDeleted => 'ルームを削除しました';
+
+  @override
+  String get companionToolOpenRoom => 'ルームを開く';
+
+  @override
+  String companionToolCatHive(int count) {
+    return 'ハイブ管理 $count件';
+  }
+
+  @override
+  String companionToolCatMemory(int count) {
+    return '記憶 $count件';
+  }
+
+  @override
+  String companionToolCatDevice(int count) {
+    return '端末操作 $count件';
+  }
+
+  @override
+  String companionToolCatHost(int count) {
+    return 'ホスト操作 $count件';
+  }
+
+  @override
+  String companionToolFailedCount(int count) {
+    return '$count件失敗';
+  }
+
+  @override
+  String get companionToolNeedsApproval => '承認が必要';
+
+  @override
+  String get companionToolFieldRoom => 'ルーム';
+
+  @override
+  String get companionToolFieldMember => 'メンバー';
+
+  @override
+  String get companionToolFieldMembers => 'メンバー';
+
+  @override
+  String get companionToolFieldDevice => 'デバイス';
+
+  @override
+  String get companionToolFieldModel => 'モデル';
+
+  @override
+  String get companionToolFieldEffort => '推論レベル';
+
+  @override
+  String get companionToolFieldCwd => '作業ディレクトリ';
+
+  @override
+  String get companionToolFieldMode => '権限';
+
+  @override
+  String get companionToolFieldTask => 'タスク';
+
+  @override
+  String get companionToolFieldMessage => '内容';
+
+  @override
+  String get companionToolFieldReset => 'セッション';
+
+  @override
+  String get companionToolFieldCandidates => '候補メンバー';
+
+  @override
+  String get companionHiveModeSplit => '分担';
+
+  @override
+  String get companionHiveModeEach => '各自回答';
+
+  @override
+  String get companionHiveStateWorking => '進行中';
+
+  @override
+  String get companionHiveStateDecide => '判断待ち';
+
+  @override
+  String get companionHiveStateApprove => '許可待ち';
+
+  @override
+  String get companionHiveStatePaused => '一時停止';
+
+  @override
+  String get companionHiveStateDone => '完了';
+
+  @override
+  String get companionHiveStateIdle => '待機中';
+
+  @override
+  String get companionHiveActionEnter => '開く';
+
+  @override
+  String get companionHiveActionStop => '停止';
+
+  @override
+  String get companionHiveActionResume => '再開';
+
+  @override
+  String get companionHiveResumePrompt => 'さっきの作業を続けてください。';
+
+  @override
+  String get companionHiveWatchOn => '見守り中';
+
+  @override
+  String get companionHiveWatchOff => '見守る';
+
+  @override
+  String get companionHiveActionReport => '進捗を聞く';
+
+  @override
+  String companionHiveAskStatusPrompt(String room) {
+    return '「$room」の進捗を教えて';
+  }
+
+  @override
+  String companionHiveMoreRooms(int count) {
+    return '+$count件';
+  }
+
+  @override
+  String get companionHiveAddMember => '追加';
+
+  @override
+  String get companionHiveHubTitle => 'ハイブ司令室';
+
+  @override
+  String get companionHiveAutoApprove => '自動承認モード';
+
+  @override
+  String get companionHiveAutoApproveOnHint => 'オン：メンバー追加・退出、権限昇格、ルーム削除を確認なしで実行します';
+
+  @override
+  String get companionHiveAutoApproveOffHint => 'メンバー退出・ルーム削除・全許可昇格の前に確認を求めます';
+
+  @override
+  String get companionHiveHubDevices => 'オンライン端末と稼働状況';
+
+  @override
+  String get companionHiveHubNewRoom => '新規ルーム';
+
+  @override
+  String get companionHiveHubRooms => '稼働中・見守り中のルーム';
+
+  @override
+  String get companionHiveHubEmpty => '稼働中のハイブルームはまだありません';
+
+  @override
+  String get companionHiveHubEmptySub => 'エージェントを集めて協働ルームを作るか、パートナーにやりたいことを伝えてください。';
+
+  @override
+  String companionHiveHubDeviceLoad(int agents, int busy) {
+    return '$agents体稼働 · $busy体作業中';
+  }
+
+  @override
+  String companionHiveHubDeviceIdle(int agents) {
+    return '$agents体稼働 · 待機中';
+  }
+
+  @override
+  String get companionHiveHubDeviceOffline => '未接続';
+
+  @override
+  String get companionHiveHubOpenMap => 'ハイブマップ全体を開く';
+
+  @override
+  String companionHiveBadgeLabel(int rooms) {
+    return 'ハイブ、稼働中 $rooms件';
+  }
+
+  @override
+  String companionHiveBadgeAttention(int count) {
+    return 'ハイブ、確認待ち $count件';
+  }
+
+  @override
   String get computerThisComputer => 'このパソコン';
 
   @override

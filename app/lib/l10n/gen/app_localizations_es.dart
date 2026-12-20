@@ -11394,6 +11394,275 @@ class L10nEs extends L10n {
   String get companionHiveHelpersNobody => 'Conecta un dispositivo con agentes para elegirlos aquí.';
 
   @override
+  String get companionToolHiveLook => 'Revisar Colmena';
+
+  @override
+  String get companionToolHiveStart => 'Crear sala';
+
+  @override
+  String get companionToolHiveSay => 'Enviar a sala';
+
+  @override
+  String get companionToolHiveAnswer => 'Entregar decisión';
+
+  @override
+  String get companionToolHiveStop => 'Detener sala';
+
+  @override
+  String get companionToolHiveInvite => 'Invitar miembro';
+
+  @override
+  String get companionToolHiveKick => 'Retirar miembro';
+
+  @override
+  String get companionToolHiveConfig => 'Configurar miembro';
+
+  @override
+  String get companionToolHiveTask => 'Gestionar tarea';
+
+  @override
+  String get companionToolHiveDelete => 'Eliminar sala';
+
+  @override
+  String get companionToolRemember => 'Recordar';
+
+  @override
+  String get companionToolRecall => 'Buscar recuerdo';
+
+  @override
+  String get companionToolForget => 'Olvidar';
+
+  @override
+  String get companionToolReminder => 'Recordatorio';
+
+  @override
+  String get companionToolPhotos => 'Ver fotos';
+
+  @override
+  String get companionToolMapOpen => 'Abrir mapa';
+
+  @override
+  String companionToolHiveLookCounts(int devices, int rooms) {
+    return '$devices disp. · $rooms salas';
+  }
+
+  @override
+  String companionToolHiveLookFullCounts(int devices, int agents, int rooms) {
+    return '$devices disp. · $agents agentes · $rooms salas';
+  }
+
+  @override
+  String get companionToolBadgeJoined => '+ Unido';
+
+  @override
+  String get companionToolBadgeRemoved => '- Retirado';
+
+  @override
+  String get companionToolBadgeResetSession => 'Nueva sesión';
+
+  @override
+  String get companionToolBadgeTaskCreated => 'Nueva tarea';
+
+  @override
+  String get companionToolBadgeTaskAssigned => 'Asignada';
+
+  @override
+  String get companionToolBadgeWatching => 'Siguiendo';
+
+  @override
+  String get companionToolBadgeUnwatched => 'Sin seguir';
+
+  @override
+  String get companionToolBadgeDefault => 'Por defecto';
+
+  @override
+  String get companionToolBadgeStopped => 'Todos detenidos';
+
+  @override
+  String get companionToolBadgeDeleted => 'Sala eliminada';
+
+  @override
+  String get companionToolOpenRoom => 'Abrir sala';
+
+  @override
+  String companionToolCatHive(int count) {
+    return 'Colmena: $count';
+  }
+
+  @override
+  String companionToolCatMemory(int count) {
+    return 'Memoria: $count';
+  }
+
+  @override
+  String companionToolCatDevice(int count) {
+    return 'Dispositivo: $count';
+  }
+
+  @override
+  String companionToolCatHost(int count) {
+    return 'Host: $count';
+  }
+
+  @override
+  String companionToolFailedCount(int count) {
+    return '$count con error';
+  }
+
+  @override
+  String get companionToolNeedsApproval => 'Requiere tu permiso';
+
+  @override
+  String get companionToolFieldRoom => 'Sala';
+
+  @override
+  String get companionToolFieldMember => 'Miembro';
+
+  @override
+  String get companionToolFieldMembers => 'Miembros';
+
+  @override
+  String get companionToolFieldDevice => 'Dispositivo';
+
+  @override
+  String get companionToolFieldModel => 'Modelo';
+
+  @override
+  String get companionToolFieldEffort => 'Razonamiento';
+
+  @override
+  String get companionToolFieldCwd => 'Directorio';
+
+  @override
+  String get companionToolFieldMode => 'Permiso';
+
+  @override
+  String get companionToolFieldTask => 'Tarea';
+
+  @override
+  String get companionToolFieldMessage => 'Mensaje';
+
+  @override
+  String get companionToolFieldReset => 'Sesión';
+
+  @override
+  String get companionToolFieldCandidates => 'Coincidencias';
+
+  @override
+  String get companionHiveModeSplit => 'Dividir';
+
+  @override
+  String get companionHiveModeEach => 'Cada uno';
+
+  @override
+  String get companionHiveStateWorking => 'En curso';
+
+  @override
+  String get companionHiveStateDecide => 'Decisión';
+
+  @override
+  String get companionHiveStateApprove => 'Permiso';
+
+  @override
+  String get companionHiveStatePaused => 'Pausada';
+
+  @override
+  String get companionHiveStateDone => 'Lista';
+
+  @override
+  String get companionHiveStateIdle => 'Inactiva';
+
+  @override
+  String get companionHiveActionEnter => 'Entrar';
+
+  @override
+  String get companionHiveActionStop => 'Detener';
+
+  @override
+  String get companionHiveActionResume => 'Reanudar';
+
+  @override
+  String get companionHiveResumePrompt => 'Por favor, continúen con el trabajo.';
+
+  @override
+  String get companionHiveWatchOn => 'Siguiendo';
+
+  @override
+  String get companionHiveWatchOff => 'Seguir';
+
+  @override
+  String get companionHiveActionReport => 'Pedir resumen';
+
+  @override
+  String companionHiveAskStatusPrompt(String room) {
+    return 'Cuéntame cómo va la sala «$room»';
+  }
+
+  @override
+  String companionHiveMoreRooms(int count) {
+    return '+$count más';
+  }
+
+  @override
+  String get companionHiveAddMember => 'Añadir';
+
+  @override
+  String get companionHiveHubTitle => 'Centro de control de Colmena';
+
+  @override
+  String get companionHiveAutoApprove => 'Modo sin aprobación';
+
+  @override
+  String get companionHiveAutoApproveOnHint =>
+      'Activado: puede gestionar miembros, permisos y salas sin preguntar cada vez.';
+
+  @override
+  String get companionHiveAutoApproveOffHint =>
+      'Pedirá confirmación antes de retirar miembros, eliminar salas o dar acceso total.';
+
+  @override
+  String get companionHiveHubDevices => 'Dispositivos y carga';
+
+  @override
+  String get companionHiveHubNewRoom => 'Nueva sala';
+
+  @override
+  String get companionHiveHubRooms => 'Salas activas y seguidas';
+
+  @override
+  String get companionHiveHubEmpty => 'Aún no hay salas activas';
+
+  @override
+  String get companionHiveHubEmptySub =>
+      'Crea una sala para que los agentes colaboren o dile a tu compañera qué necesitas.';
+
+  @override
+  String companionHiveHubDeviceLoad(int agents, int busy) {
+    return '$agents en línea · $busy activos';
+  }
+
+  @override
+  String companionHiveHubDeviceIdle(int agents) {
+    return '$agents en línea · libres';
+  }
+
+  @override
+  String get companionHiveHubDeviceOffline => 'Sin conexión';
+
+  @override
+  String get companionHiveHubOpenMap => 'Abrir mapa completo de Colmena';
+
+  @override
+  String companionHiveBadgeLabel(int rooms) {
+    return 'Colmena, $rooms salas activas';
+  }
+
+  @override
+  String companionHiveBadgeAttention(int count) {
+    return 'Colmena, $count pendientes';
+  }
+
+  @override
   String get computerThisComputer => 'Este equipo';
 
   @override

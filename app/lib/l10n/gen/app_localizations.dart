@@ -19763,6 +19763,486 @@ abstract class L10n {
   /// **'连上有 Agent 的设备，就能在这里选。'**
   String get companionHiveHelpersNobody;
 
+  /// No description provided for @companionToolHiveLook.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看蜂巢'**
+  String get companionToolHiveLook;
+
+  /// No description provided for @companionToolHiveStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'拉蜂巢群'**
+  String get companionToolHiveStart;
+
+  /// No description provided for @companionToolHiveSay.
+  ///
+  /// In zh, this message translates to:
+  /// **'群内发言'**
+  String get companionToolHiveSay;
+
+  /// No description provided for @companionToolHiveAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'转达决定'**
+  String get companionToolHiveAnswer;
+
+  /// No description provided for @companionToolHiveStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止群任务'**
+  String get companionToolHiveStop;
+
+  /// No description provided for @companionToolHiveInvite.
+  ///
+  /// In zh, this message translates to:
+  /// **'邀请入群'**
+  String get companionToolHiveInvite;
+
+  /// No description provided for @companionToolHiveKick.
+  ///
+  /// In zh, this message translates to:
+  /// **'移出成员'**
+  String get companionToolHiveKick;
+
+  /// No description provided for @companionToolHiveConfig.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整成员配置'**
+  String get companionToolHiveConfig;
+
+  /// No description provided for @companionToolHiveTask.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理群任务'**
+  String get companionToolHiveTask;
+
+  /// No description provided for @companionToolHiveDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除蜂巢群'**
+  String get companionToolHiveDelete;
+
+  /// No description provided for @companionToolRemember.
+  ///
+  /// In zh, this message translates to:
+  /// **'记住这件事'**
+  String get companionToolRemember;
+
+  /// No description provided for @companionToolRecall.
+  ///
+  /// In zh, this message translates to:
+  /// **'翻看记忆'**
+  String get companionToolRecall;
+
+  /// No description provided for @companionToolForget.
+  ///
+  /// In zh, this message translates to:
+  /// **'忘掉记录'**
+  String get companionToolForget;
+
+  /// No description provided for @companionToolReminder.
+  ///
+  /// In zh, this message translates to:
+  /// **'设个提醒'**
+  String get companionToolReminder;
+
+  /// No description provided for @companionToolPhotos.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看相册'**
+  String get companionToolPhotos;
+
+  /// No description provided for @companionToolMapOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开地图'**
+  String get companionToolMapOpen;
+
+  /// No description provided for @companionToolHiveLookCounts.
+  ///
+  /// In zh, this message translates to:
+  /// **'{devices} 台设备 · {rooms} 个群'**
+  String companionToolHiveLookCounts(int devices, int rooms);
+
+  /// No description provided for @companionToolHiveLookFullCounts.
+  ///
+  /// In zh, this message translates to:
+  /// **'{devices} 台设备 · {agents} 个 Agent · {rooms} 个群'**
+  String companionToolHiveLookFullCounts(int devices, int agents, int rooms);
+
+  /// No description provided for @companionToolBadgeJoined.
+  ///
+  /// In zh, this message translates to:
+  /// **'+ 入群'**
+  String get companionToolBadgeJoined;
+
+  /// No description provided for @companionToolBadgeRemoved.
+  ///
+  /// In zh, this message translates to:
+  /// **'- 移出'**
+  String get companionToolBadgeRemoved;
+
+  /// No description provided for @companionToolBadgeResetSession.
+  ///
+  /// In zh, this message translates to:
+  /// **'重开会话'**
+  String get companionToolBadgeResetSession;
+
+  /// No description provided for @companionToolBadgeTaskCreated.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增任务'**
+  String get companionToolBadgeTaskCreated;
+
+  /// No description provided for @companionToolBadgeTaskAssigned.
+  ///
+  /// In zh, this message translates to:
+  /// **'指派任务'**
+  String get companionToolBadgeTaskAssigned;
+
+  /// No description provided for @companionToolBadgeWatching.
+  ///
+  /// In zh, this message translates to:
+  /// **'盯紧中'**
+  String get companionToolBadgeWatching;
+
+  /// No description provided for @companionToolBadgeUnwatched.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消盯紧'**
+  String get companionToolBadgeUnwatched;
+
+  /// No description provided for @companionToolBadgeDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get companionToolBadgeDefault;
+
+  /// No description provided for @companionToolBadgeStopped.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停止所有成员'**
+  String get companionToolBadgeStopped;
+
+  /// No description provided for @companionToolBadgeDeleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除群聊'**
+  String get companionToolBadgeDeleted;
+
+  /// No description provided for @companionToolOpenRoom.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开群聊'**
+  String get companionToolOpenRoom;
+
+  /// No description provided for @companionToolCatHive.
+  ///
+  /// In zh, this message translates to:
+  /// **'蜂巢管理 {count} 项'**
+  String companionToolCatHive(int count);
+
+  /// No description provided for @companionToolCatMemory.
+  ///
+  /// In zh, this message translates to:
+  /// **'记忆 {count} 项'**
+  String companionToolCatMemory(int count);
+
+  /// No description provided for @companionToolCatDevice.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机操作 {count} 项'**
+  String companionToolCatDevice(int count);
+
+  /// No description provided for @companionToolCatHost.
+  ///
+  /// In zh, this message translates to:
+  /// **'主机操作 {count} 项'**
+  String companionToolCatHost(int count);
+
+  /// No description provided for @companionToolFailedCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 项失败'**
+  String companionToolFailedCount(int count);
+
+  /// No description provided for @companionToolNeedsApproval.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待你的确认'**
+  String get companionToolNeedsApproval;
+
+  /// No description provided for @companionToolFieldRoom.
+  ///
+  /// In zh, this message translates to:
+  /// **'群聊'**
+  String get companionToolFieldRoom;
+
+  /// No description provided for @companionToolFieldMember.
+  ///
+  /// In zh, this message translates to:
+  /// **'成员'**
+  String get companionToolFieldMember;
+
+  /// No description provided for @companionToolFieldMembers.
+  ///
+  /// In zh, this message translates to:
+  /// **'成员'**
+  String get companionToolFieldMembers;
+
+  /// No description provided for @companionToolFieldDevice.
+  ///
+  /// In zh, this message translates to:
+  /// **'设备'**
+  String get companionToolFieldDevice;
+
+  /// No description provided for @companionToolFieldModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型'**
+  String get companionToolFieldModel;
+
+  /// No description provided for @companionToolFieldEffort.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考深度'**
+  String get companionToolFieldEffort;
+
+  /// No description provided for @companionToolFieldCwd.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作目录'**
+  String get companionToolFieldCwd;
+
+  /// No description provided for @companionToolFieldMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'权限'**
+  String get companionToolFieldMode;
+
+  /// No description provided for @companionToolFieldTask.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务'**
+  String get companionToolFieldTask;
+
+  /// No description provided for @companionToolFieldMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容'**
+  String get companionToolFieldMessage;
+
+  /// No description provided for @companionToolFieldReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话'**
+  String get companionToolFieldReset;
+
+  /// No description provided for @companionToolFieldCandidates.
+  ///
+  /// In zh, this message translates to:
+  /// **'同名成员'**
+  String get companionToolFieldCandidates;
+
+  /// No description provided for @companionHiveModeSplit.
+  ///
+  /// In zh, this message translates to:
+  /// **'分工'**
+  String get companionHiveModeSplit;
+
+  /// No description provided for @companionHiveModeEach.
+  ///
+  /// In zh, this message translates to:
+  /// **'各自答'**
+  String get companionHiveModeEach;
+
+  /// No description provided for @companionHiveStateWorking.
+  ///
+  /// In zh, this message translates to:
+  /// **'进行中'**
+  String get companionHiveStateWorking;
+
+  /// No description provided for @companionHiveStateDecide.
+  ///
+  /// In zh, this message translates to:
+  /// **'等你决定'**
+  String get companionHiveStateDecide;
+
+  /// No description provided for @companionHiveStateApprove.
+  ///
+  /// In zh, this message translates to:
+  /// **'等你允许'**
+  String get companionHiveStateApprove;
+
+  /// No description provided for @companionHiveStatePaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'已暂停'**
+  String get companionHiveStatePaused;
+
+  /// No description provided for @companionHiveStateDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已完成'**
+  String get companionHiveStateDone;
+
+  /// No description provided for @companionHiveStateIdle.
+  ///
+  /// In zh, this message translates to:
+  /// **'待命中'**
+  String get companionHiveStateIdle;
+
+  /// No description provided for @companionHiveActionEnter.
+  ///
+  /// In zh, this message translates to:
+  /// **'进群聊'**
+  String get companionHiveActionEnter;
+
+  /// No description provided for @companionHiveActionStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停下'**
+  String get companionHiveActionStop;
+
+  /// No description provided for @companionHiveActionResume.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续'**
+  String get companionHiveActionResume;
+
+  /// No description provided for @companionHiveResumePrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续刚才的工作吧'**
+  String get companionHiveResumePrompt;
+
+  /// No description provided for @companionHiveWatchOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'盯紧中'**
+  String get companionHiveWatchOn;
+
+  /// No description provided for @companionHiveWatchOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'盯紧'**
+  String get companionHiveWatchOff;
+
+  /// No description provided for @companionHiveActionReport.
+  ///
+  /// In zh, this message translates to:
+  /// **'让伙伴汇报'**
+  String get companionHiveActionReport;
+
+  /// No description provided for @companionHiveAskStatusPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'帮我看看「{room}」现在进展怎么样'**
+  String companionHiveAskStatusPrompt(String room);
+
+  /// No description provided for @companionHiveMoreRooms.
+  ///
+  /// In zh, this message translates to:
+  /// **'+{count} 个群'**
+  String companionHiveMoreRooms(int count);
+
+  /// No description provided for @companionHiveAddMember.
+  ///
+  /// In zh, this message translates to:
+  /// **'加成员'**
+  String get companionHiveAddMember;
+
+  /// No description provided for @companionHiveHubTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'蜂巢指挥台'**
+  String get companionHiveHubTitle;
+
+  /// No description provided for @companionHiveAutoApprove.
+  ///
+  /// In zh, this message translates to:
+  /// **'免审批模式'**
+  String get companionHiveAutoApprove;
+
+  /// No description provided for @companionHiveAutoApproveOnHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'已开启：伙伴执行增删成员、改权限和删群不再逐次确认'**
+  String get companionHiveAutoApproveOnHint;
+
+  /// No description provided for @companionHiveAutoApproveOffHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'移出成员、删群或开启全部放行前，会先请你确认'**
+  String get companionHiveAutoApproveOffHint;
+
+  /// No description provided for @companionHiveHubDevices.
+  ///
+  /// In zh, this message translates to:
+  /// **'在线设备与负载'**
+  String get companionHiveHubDevices;
+
+  /// No description provided for @companionHiveHubNewRoom.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建蜂巢群'**
+  String get companionHiveHubNewRoom;
+
+  /// No description provided for @companionHiveHubRooms.
+  ///
+  /// In zh, this message translates to:
+  /// **'活跃与关注的群'**
+  String get companionHiveHubRooms;
+
+  /// No description provided for @companionHiveHubEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有活跃的蜂巢群'**
+  String get companionHiveHubEmpty;
+
+  /// No description provided for @companionHiveHubEmptySub.
+  ///
+  /// In zh, this message translates to:
+  /// **'拉几个 Agent 进群分工协作，或直接对伙伴说想做成什么。'**
+  String get companionHiveHubEmptySub;
+
+  /// No description provided for @companionHiveHubDeviceLoad.
+  ///
+  /// In zh, this message translates to:
+  /// **'{agents} 在线 · {busy} 在忙'**
+  String companionHiveHubDeviceLoad(int agents, int busy);
+
+  /// No description provided for @companionHiveHubDeviceIdle.
+  ///
+  /// In zh, this message translates to:
+  /// **'{agents} 在线 · 空闲'**
+  String companionHiveHubDeviceIdle(int agents);
+
+  /// No description provided for @companionHiveHubDeviceOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'未连接'**
+  String get companionHiveHubDeviceOffline;
+
+  /// No description provided for @companionHiveHubOpenMap.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开完整蜂巢地图'**
+  String get companionHiveHubOpenMap;
+
+  /// No description provided for @companionHiveBadgeLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'蜂巢，{rooms} 个活跃群'**
+  String companionHiveBadgeLabel(int rooms);
+
+  /// No description provided for @companionHiveBadgeAttention.
+  ///
+  /// In zh, this message translates to:
+  /// **'蜂巢，{count} 项待处理'**
+  String companionHiveBadgeAttention(int count);
+
   /// No description provided for @computerThisComputer.
   ///
   /// In zh, this message translates to:

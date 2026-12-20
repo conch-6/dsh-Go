@@ -1173,4 +1173,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ShaderMask), findsOneWidget);
   });
+
+  test('companionLogFromChat only resolves Hive roomId from resultJson or known roomTitleFor selector', () {
+    final entries = companionLogFromChat(
+      const [
+        ToolChatItem(
+          callId: 'c-fail',
+          name: 'companion_hive_say',
+          arguments: '{"room":"不存在的群","text":"喂"}',
+          status: ToolStatus.failed,
+          resultParts: [TextPart('{"ok":false,"code":"no_such_room","message":"没有这个群。"}')],
+        ),
+        ToolChatItem(
+          callId: 'c-running-known',
+          name: 'companion_hive_say',
+          arguments: '{"room":"r-known","text":"继续"}',
+          status: ToolStatus.running,
+        ),
+        ToolChatItem(
+          callId: 'c-result',
+          name: 'companion_hive_say',
+          arguments: '{"room":"登录重构","text":"好了"}',
+          status: ToolStatus.succeeded,
+          resultParts: [TextPart('{"ok":true,"room":"r-known","title":"登录重构"}')],
+        ),
+      ],
+      roomTitleFor: (id) => id == 'r-known' ? '登录重构' : null,
+    );
+
+    expect(entries, hasLength(3));
+    expect(entries[0].toolEntry!.resolvedRoomId, isNull);
+    expect(entries[0].toolEntry!.canOpenRoom, isFalse);
+
+    expect(entries[1].toolEntry!.resolvedRoomId, 'r-known');
+    expect(entries[1].toolEntry!.resolvedRoomTitle, '登录重构');
+    expect(entries[1].toolEntry!.canOpenRoom, isTrue);
+
+    expect(entries[2].toolEntry!.resolvedRoomId, 'r-known');
+    expect(entries[2].toolEntry!.resolvedRoomTitle, '登录重构');
+    expect(entries[2].toolEntry!.canOpenRoom, isTrue);
+  });
 }

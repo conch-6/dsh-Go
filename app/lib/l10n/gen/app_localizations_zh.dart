@@ -10727,6 +10727,272 @@ class L10nZh extends L10n {
   String get companionHiveHelpersNobody => '连上有 Agent 的设备，就能在这里选。';
 
   @override
+  String get companionToolHiveLook => '查看蜂巢';
+
+  @override
+  String get companionToolHiveStart => '拉蜂巢群';
+
+  @override
+  String get companionToolHiveSay => '群内发言';
+
+  @override
+  String get companionToolHiveAnswer => '转达决定';
+
+  @override
+  String get companionToolHiveStop => '停止群任务';
+
+  @override
+  String get companionToolHiveInvite => '邀请入群';
+
+  @override
+  String get companionToolHiveKick => '移出成员';
+
+  @override
+  String get companionToolHiveConfig => '调整成员配置';
+
+  @override
+  String get companionToolHiveTask => '管理群任务';
+
+  @override
+  String get companionToolHiveDelete => '删除蜂巢群';
+
+  @override
+  String get companionToolRemember => '记住这件事';
+
+  @override
+  String get companionToolRecall => '翻看记忆';
+
+  @override
+  String get companionToolForget => '忘掉记录';
+
+  @override
+  String get companionToolReminder => '设个提醒';
+
+  @override
+  String get companionToolPhotos => '查看相册';
+
+  @override
+  String get companionToolMapOpen => '打开地图';
+
+  @override
+  String companionToolHiveLookCounts(int devices, int rooms) {
+    return '$devices 台设备 · $rooms 个群';
+  }
+
+  @override
+  String companionToolHiveLookFullCounts(int devices, int agents, int rooms) {
+    return '$devices 台设备 · $agents 个 Agent · $rooms 个群';
+  }
+
+  @override
+  String get companionToolBadgeJoined => '+ 入群';
+
+  @override
+  String get companionToolBadgeRemoved => '- 移出';
+
+  @override
+  String get companionToolBadgeResetSession => '重开会话';
+
+  @override
+  String get companionToolBadgeTaskCreated => '新增任务';
+
+  @override
+  String get companionToolBadgeTaskAssigned => '指派任务';
+
+  @override
+  String get companionToolBadgeWatching => '盯紧中';
+
+  @override
+  String get companionToolBadgeUnwatched => '取消盯紧';
+
+  @override
+  String get companionToolBadgeDefault => '恢复默认';
+
+  @override
+  String get companionToolBadgeStopped => '已停止所有成员';
+
+  @override
+  String get companionToolBadgeDeleted => '已删除群聊';
+
+  @override
+  String get companionToolOpenRoom => '打开群聊';
+
+  @override
+  String companionToolCatHive(int count) {
+    return '蜂巢管理 $count 项';
+  }
+
+  @override
+  String companionToolCatMemory(int count) {
+    return '记忆 $count 项';
+  }
+
+  @override
+  String companionToolCatDevice(int count) {
+    return '本机操作 $count 项';
+  }
+
+  @override
+  String companionToolCatHost(int count) {
+    return '主机操作 $count 项';
+  }
+
+  @override
+  String companionToolFailedCount(int count) {
+    return '$count 项失败';
+  }
+
+  @override
+  String get companionToolNeedsApproval => '等待你的确认';
+
+  @override
+  String get companionToolFieldRoom => '群聊';
+
+  @override
+  String get companionToolFieldMember => '成员';
+
+  @override
+  String get companionToolFieldMembers => '成员';
+
+  @override
+  String get companionToolFieldDevice => '设备';
+
+  @override
+  String get companionToolFieldModel => '模型';
+
+  @override
+  String get companionToolFieldEffort => '思考深度';
+
+  @override
+  String get companionToolFieldCwd => '工作目录';
+
+  @override
+  String get companionToolFieldMode => '权限';
+
+  @override
+  String get companionToolFieldTask => '任务';
+
+  @override
+  String get companionToolFieldMessage => '内容';
+
+  @override
+  String get companionToolFieldReset => '会话';
+
+  @override
+  String get companionToolFieldCandidates => '同名成员';
+
+  @override
+  String get companionHiveModeSplit => '分工';
+
+  @override
+  String get companionHiveModeEach => '各自答';
+
+  @override
+  String get companionHiveStateWorking => '进行中';
+
+  @override
+  String get companionHiveStateDecide => '等你决定';
+
+  @override
+  String get companionHiveStateApprove => '等你允许';
+
+  @override
+  String get companionHiveStatePaused => '已暂停';
+
+  @override
+  String get companionHiveStateDone => '已完成';
+
+  @override
+  String get companionHiveStateIdle => '待命中';
+
+  @override
+  String get companionHiveActionEnter => '进群聊';
+
+  @override
+  String get companionHiveActionStop => '停下';
+
+  @override
+  String get companionHiveActionResume => '继续';
+
+  @override
+  String get companionHiveResumePrompt => '继续刚才的工作吧';
+
+  @override
+  String get companionHiveWatchOn => '盯紧中';
+
+  @override
+  String get companionHiveWatchOff => '盯紧';
+
+  @override
+  String get companionHiveActionReport => '让伙伴汇报';
+
+  @override
+  String companionHiveAskStatusPrompt(String room) {
+    return '帮我看看「$room」现在进展怎么样';
+  }
+
+  @override
+  String companionHiveMoreRooms(int count) {
+    return '+$count 个群';
+  }
+
+  @override
+  String get companionHiveAddMember => '加成员';
+
+  @override
+  String get companionHiveHubTitle => '蜂巢指挥台';
+
+  @override
+  String get companionHiveAutoApprove => '免审批模式';
+
+  @override
+  String get companionHiveAutoApproveOnHint => '已开启：伙伴执行增删成员、改权限和删群不再逐次确认';
+
+  @override
+  String get companionHiveAutoApproveOffHint => '移出成员、删群或开启全部放行前，会先请你确认';
+
+  @override
+  String get companionHiveHubDevices => '在线设备与负载';
+
+  @override
+  String get companionHiveHubNewRoom => '新建蜂巢群';
+
+  @override
+  String get companionHiveHubRooms => '活跃与关注的群';
+
+  @override
+  String get companionHiveHubEmpty => '还没有活跃的蜂巢群';
+
+  @override
+  String get companionHiveHubEmptySub => '拉几个 Agent 进群分工协作，或直接对伙伴说想做成什么。';
+
+  @override
+  String companionHiveHubDeviceLoad(int agents, int busy) {
+    return '$agents 在线 · $busy 在忙';
+  }
+
+  @override
+  String companionHiveHubDeviceIdle(int agents) {
+    return '$agents 在线 · 空闲';
+  }
+
+  @override
+  String get companionHiveHubDeviceOffline => '未连接';
+
+  @override
+  String get companionHiveHubOpenMap => '打开完整蜂巢地图';
+
+  @override
+  String companionHiveBadgeLabel(int rooms) {
+    return '蜂巢，$rooms 个活跃群';
+  }
+
+  @override
+  String companionHiveBadgeAttention(int count) {
+    return '蜂巢，$count 项待处理';
+  }
+
+  @override
   String get computerThisComputer => '这台电脑';
 
   @override
