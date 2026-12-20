@@ -34,7 +34,7 @@
 </p>
 
 <p align="center">
-  <sub>Android arm64 APK (앱 내 업데이트) · iOS 미서명 IPA · HarmonyOS 미서명 HAP · Windows 포터블 x64 zip · Linux 포터블 x64 tar.gz.</sub>
+  <sub>Android arm64 APK (앱 내 업데이트) · iOS 미서명 IPA · HarmonyOS 미서명 HAP · Windows x64 설치 파일·zip · Linux x64 AppImage·tar.gz.</sub>
 </p>
 
 <br>
@@ -121,7 +121,7 @@
 - **iOS (15.0+):** Releases의 `*-ios-unsigned.ipa`를 직접 서명하거나 [app/ios/README.md](app/ios/README.md)에 따라 빌드합니다.
 - **HarmonyOS (7.0 / API 26+):** Releases의 `*-ohos-unsigned.hap`을 사이드로드합니다([첫 기기 가이드](docs/design/harmonyos/first-device.md) · [app/ohos/README.md](app/ohos/README.md)).
 - **Windows (x64):** `dsh-go-windows-x64-*.zip` 압축을 풀고 바로 실행합니다(Node 22·VC++ 런타임 내장, 휴대폰 QR 스캔으로 LAN 페어링).
-- **Linux (x64):** `dsh-go-linux-x64-*.tar.gz`(CI 아티팩트 또는 `tooling/build-desktop-linux.sh`로 빌드) 압축을 풀고 `./dsh_go`를 실행합니다(로컬 호스트와 LAN 게이트웨이용 Node 22가 `data/node/node`에 포함되며, 원하면 `./install-linux.sh`로 데스크톱 런처와 아이콘을 등록할 수 있습니다).
+- **Linux (x64):** 단일 실행 파일 `dsh-go-linux-x64-*.AppImage`를 받아 실행 권한을 준 뒤 바로 실행하거나(Node 22 및 트레이·시크릿 런타임 라이브러리 내장, `libfuse2` 불필요), `dsh-go-linux-x64-*.tar.gz` 압축을 풀고 `./dsh_go`를 실행합니다(런처·아이콘 등록은 `./install-linux.sh`).
 
 첫 실행에서 **이 휴대폰**, **원격 호스트**, **선술집만 사용** 중 고를 수 있으며 뒤의 둘은 로컬 런타임이 필요 없습니다.
 
@@ -141,7 +141,7 @@ bash tooling/build-apk.sh -f arm64 --no-companion
 - **iOS** (macOS + Xcode): `tooling/ios/prepare-engine.sh` 실행 후 `app/`에서 빌드([app/ios/README.md](app/ios/README.md)).
 - **HarmonyOS**: [app/ohos/README.md](app/ohos/README.md) 및 [첫 기기 가이드](docs/design/harmonyos/first-device.md) 참고.
 - **Windows 데스크톱**: `tooling/build-desktop.ps1` 및 [docs/design/desktop.md](docs/design/desktop.md) 참고.
-- **Linux 데스크톱 (x64)**: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)의 GTK3 빌드 의존성을 설치한 뒤 `tooling/build-desktop-linux.sh --out dist`를 실행해 `.tar.gz`를 풀고 `./dsh_go`로 실행합니다(런처/아이콘 등록은 `./install-linux.sh`, 자세한 내용은 [docs/design/desktop.md](docs/design/desktop.md) 참고).
+- **Linux 데스크톱 (x64)**: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)의 GTK3 빌드 의존성을 설치한 뒤 `tooling/build-desktop-linux.sh --out dist`를 실행해 `dsh-go-linux-x64-*.AppImage`를 바로 실행합니다(또는 `.tar.gz`를 풀어 `./dsh_go` 실행, 자세한 내용은 [docs/design/desktop.md](docs/design/desktop.md) 참고).
 
 </details>
 

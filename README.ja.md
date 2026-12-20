@@ -34,7 +34,7 @@
 </p>
 
 <p align="center">
-  <sub>Android arm64 APK（アプリ内更新対応） · iOS 未署名 IPA · HarmonyOS 未署名 HAP · Windows ポータブル x64 zip · Linux ポータブル x64 tar.gz。</sub>
+  <sub>Android arm64 APK（アプリ内更新対応） · iOS 未署名 IPA · HarmonyOS 未署名 HAP · Windows x64 インストーラー・zip · Linux x64 AppImage・tar.gz。</sub>
 </p>
 
 <br>
@@ -121,7 +121,7 @@
 - **iOS（15.0+）**：Releases の `*-ios-unsigned.ipa` を自己署名するか、[app/ios/README.md](app/ios/README.md) に沿ってビルドします。
 - **HarmonyOS（7.0 / API 26+）**：Releases の `*-ohos-unsigned.hap` をサイドロードします（[初回導入ガイド](docs/design/harmonyos/first-device.md) · [app/ohos/README.md](app/ohos/README.md)）。
 - **Windows（x64）**：`dsh-go-windows-x64-*.zip` を展開して起動（Node 22 と VC++ ランタイム同梱。スマホから QR コードを読み取るだけで LAN ペアリングできます）。
-- **Linux（x64）**：`dsh-go-linux-x64-*.tar.gz`（CI 成果物または `tooling/build-desktop-linux.sh` でビルド）を展開して `./dsh_go` を起動（ローカルホスト・LAN ゲートウェイ用の Node 22 を `data/node/node` に同梱。任意で `./install-linux.sh` でランチャーとアイコンを登録）。
+- **Linux（x64）**：単一ファイルでそのまま起動できる `dsh-go-linux-x64-*.AppImage`（実行権限を付与してそのまま起動。Node 22 とトレイ・シークレット用ライブラリを同梱し `libfuse2` 不要）、または `dsh-go-linux-x64-*.tar.gz` を展開して `./dsh_go` を起動（任意で `./install-linux.sh` でランチャーとアイコンを登録）。
 
 初回起動時は**この端末で実行**・**リモートホスト接続**・**酒場のみ**から選べ、後者 2 つはローカルランタイム不要です。
 
@@ -141,7 +141,7 @@ bash tooling/build-apk.sh -f arm64 --no-companion
 - **iOS**（macOS + Xcode）：`tooling/ios/prepare-engine.sh` を実行し、`app/` 配下でビルド（[app/ios/README.md](app/ios/README.md)）。
 - **HarmonyOS**：[app/ohos/README.md](app/ohos/README.md) と[初回導入ガイド](docs/design/harmonyos/first-device.md) を参照。
 - **Windows デスクトップ**：`tooling/build-desktop.ps1` と [docs/design/desktop.md](docs/design/desktop.md) を参照。
-- **Linux デスクトップ（x64）**：[CONTRIBUTING.en.md](CONTRIBUTING.en.md) の GTK3 ビルド依存を導入し、`tooling/build-desktop-linux.sh --out dist` を実行して `.tar.gz` を展開・`./dsh_go` を起動（ランチャー登録は任意で `./install-linux.sh`。[docs/design/desktop.md](docs/design/desktop.md) 参照）。
+- **Linux デスクトップ（x64）**：[CONTRIBUTING.en.md](CONTRIBUTING.en.md) の GTK3 ビルド依存を導入し、`tooling/build-desktop-linux.sh --out dist` を実行して `dsh-go-linux-x64-*.AppImage` を直接起動（または `.tar.gz` を展開・`./dsh_go` を起動。[docs/design/desktop.md](docs/design/desktop.md) 参照）。
 
 </details>
 

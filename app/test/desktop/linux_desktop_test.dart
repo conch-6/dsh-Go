@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'package:dsh_app/desktop/channels.dart';
 import 'package:dsh_app/desktop/clipboard_attachments.dart';
+import 'package:dsh_app/desktop/local_computer.dart';
 import 'package:dsh_app/desktop/native/files_channel.dart';
 import 'package:dsh_app/desktop/platform.dart';
 import 'package:dsh_app/desktop/ui/desktop_frame.dart';
@@ -202,6 +203,72 @@ void main() {
       // Disabling when already absent stays idempotent.
       expect(await DesktopWindow.instance.setAutoStart(false), isTrue);
       expect(DesktopWindow.instance.autoStart.value, isFalse);
+    });
+
+    test('linuxAutoStartExecutable prefers persistent APPIMAGE path over ephemeral mount executable', () async {
+      expect(
+        DesktopWindow.linuxAutoStartExecutable(
+          resolvedExecutable: '/tmp/.mount_dsh_goXYZ/usr/bin/dsh_go',
+          environment: const {'APPIMAGE': '/home/alice/Apps/dsh-go-linux-x64-2.2.0.AppImage'},
+        ),
+        '/home/alice/Apps/dsh-go-linux-x64-2.2.0.AppImage',
+      );
+      expect(
+        DesktopWindow.linuxAutoStartExecutable(
+          resolvedExecutable: '/opt/dsh-go/dsh_go',
+          environment: const {'APPIMAGE': '   '},
+        ),
+        '/opt/dsh-go/dsh_go',
+      );
+      expect(
+        DesktopWindow.linuxAutoStartExecutable(
+          resolvedExecutable: '/opt/dsh-go/dsh_go',
+          environment: const {'APPIMAGE': '/bad\npath'},
+        ),
+        '/opt/dsh-go/dsh_go',
+      );
+
+      final xdg = '${tempDir.path}/appimage-xdg';
+      DesktopWindow.instance.debugEnvironment = {
+        'XDG_CONFIG_HOME': xdg,
+        'APPIMAGE': '/home/alice/My Apps/dsh-go-linux-x64-2.2.0.AppImage',
+      };
+      DesktopWindow.instance.debugResolvedExecutable = '/tmp/.mount_dsh_goXYZ/usr/bin/dsh_go';
+      expect(await DesktopWindow.instance.setAutoStart(true), isTrue);
+      final written = File('$xdg/autostart/dsh-go.desktop').readAsStringSync();
+      expect(written, contains('Exec="/home/alice/My Apps/dsh-go-linux-x64-2.2.0.AppImage" --minimized'));
+    });
+
+    test('LocalHostPlace.resolveBundledNode prefers existing DSH_BUNDLED_NODE and falls back to bundle Node', () {
+      const staged = '/home/alice/.dsh-go/runtime/node-22.24.0/node';
+      const inMount = '/tmp/.mount_dsh_goXYZ/usr/bin/data/node/node';
+      expect(
+        LocalHostPlace.resolveBundledNode(
+          executablePath: '/tmp/.mount_dsh_goXYZ/usr/bin/dsh_go',
+          environment: const {'DSH_BUNDLED_NODE': staged},
+          isWindows: false,
+          fileExists: (p) => p == staged || p == inMount,
+        ),
+        staged,
+      );
+      expect(
+        LocalHostPlace.resolveBundledNode(
+          executablePath: '/tmp/.mount_dsh_goXYZ/usr/bin/dsh_go',
+          environment: const {'DSH_BUNDLED_NODE': '/missing/node'},
+          isWindows: false,
+          fileExists: (p) => p == inMount,
+        ),
+        inMount,
+      );
+      expect(
+        LocalHostPlace.resolveBundledNode(
+          executablePath: '/opt/dsh-go/dsh_go',
+          environment: const {},
+          isWindows: false,
+          fileExists: (_) => false,
+        ),
+        isNull,
+      );
     });
 
     test('setAutoStart reports failure without mutating state when path is missing or I/O fails', () async {

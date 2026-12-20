@@ -66,6 +66,19 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
     return '$configDir/autostart/dsh-go.desktop';
   }
 
+  /// Executable path written into Linux XDG autostart. Inside an AppImage,
+  /// `Platform.resolvedExecutable` points at an ephemeral `/tmp/.mount_*` path
+  /// that disappears on exit, so prefer the persistent `APPIMAGE` file path.
+  @visibleForTesting
+  static String linuxAutoStartExecutable({String? resolvedExecutable, Map<String, String>? environment}) {
+    final env = environment ?? Platform.environment;
+    final appImage = env['APPIMAGE']?.trim();
+    if (appImage != null && appImage.isNotEmpty && !appImage.contains('\n') && !appImage.contains('\r')) {
+      return appImage;
+    }
+    return resolvedExecutable ?? Platform.resolvedExecutable;
+  }
+
   /// Freedesktop `.desktop` file content for Linux login autostart.
   @visibleForTesting
   static String linuxAutoStartEntry(String executable) {
@@ -278,7 +291,10 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
     final file = File(path);
     try {
       if (value) {
-        final executable = debugResolvedExecutable ?? Platform.resolvedExecutable;
+        final executable = linuxAutoStartExecutable(
+          resolvedExecutable: debugResolvedExecutable,
+          environment: debugEnvironment,
+        );
         final content = linuxAutoStartEntry(executable);
         await file.parent.create(recursive: true);
         await file.writeAsString(content);

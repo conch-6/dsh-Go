@@ -34,7 +34,7 @@
 </p>
 
 <p align="center">
-  <sub>Android arm64 APK (actualización en la app) · iOS IPA sin firmar · HarmonyOS HAP sin firmar · Windows zip portátil x64 · Linux tar.gz portátil x64.</sub>
+  <sub>Android arm64 APK (actualización en la app) · iOS IPA sin firmar · HarmonyOS HAP sin firmar · instalador y zip Windows x64 · AppImage y tar.gz Linux x64.</sub>
 </p>
 
 <br>
@@ -121,7 +121,7 @@
 - **iOS (15.0+):** descarga `*-ios-unsigned.ipa` y fírmalo por tu cuenta, o compila siguiendo [app/ios/README.md](app/ios/README.md).
 - **HarmonyOS (7.0 / API 26+):** descarga `*-ohos-unsigned.hap` e instálalo manualmente ([guía inicial](docs/design/harmonyos/first-device.md) · [app/ohos/README.md](app/ohos/README.md)).
 - **Windows (x64):** descomprime `dsh-go-windows-x64-*.zip` y ejecútalo (trae Node 22 y el runtime de VC++; escanea el QR desde el móvil para emparejar en red local).
-- **Linux (x64):** descomprime `dsh-go-linux-x64-*.tar.gz` (desde los artefactos de CI o compilado con `tooling/build-desktop-linux.sh`) y ejecuta `./dsh_go` (incluye Node 22 en `data/node/node` para el host local y la pasarela LAN; opcionalmente ejecuta `./install-linux.sh` para instalar el lanzador y el icono).
+- **Linux (x64):** descarga el ejecutable único `dsh-go-linux-x64-*.AppImage` (`chmod +x` o permitir ejecución y abrir directamente — incluye Node 22 y bibliotecas de bandeja/llavero, sin `libfuse2`) o descomprime `dsh-go-linux-x64-*.tar.gz` y ejecuta `./dsh_go` (opcional `./install-linux.sh` para lanzador e icono).
 
 Al abrirla por primera vez puedes elegir **Este teléfono**, **Host remoto** o **Solo Taberna**; las dos últimas opciones no instalan el entorno local.
 
@@ -141,7 +141,7 @@ bash tooling/build-apk.sh -f arm64 --no-companion
 - **iOS** (macOS + Xcode): ejecuta `tooling/ios/prepare-engine.sh` y compila en `app/` ([app/ios/README.md](app/ios/README.md)).
 - **HarmonyOS**: consulta [app/ohos/README.md](app/ohos/README.md) y la [guía inicial](docs/design/harmonyos/first-device.md).
 - **Windows Escritorio**: consulta `tooling/build-desktop.ps1` y [docs/design/desktop.md](docs/design/desktop.md).
-- **Linux Escritorio (x64)**: instala las dependencias GTK3 indicadas en [CONTRIBUTING.en.md](CONTRIBUTING.en.md), ejecuta `tooling/build-desktop-linux.sh --out dist`, descomprime el `.tar.gz` y abre `./dsh_go` (opcional `./install-linux.sh` para lanzador e icono; ver [docs/design/desktop.md](docs/design/desktop.md)).
+- **Linux Escritorio (x64)**: instala las dependencias GTK3 indicadas en [CONTRIBUTING.en.md](CONTRIBUTING.en.md), ejecuta `tooling/build-desktop-linux.sh --out dist` y abre `dsh-go-linux-x64-*.AppImage` directamente (o descomprime el `.tar.gz` y ejecuta `./dsh_go`; ver [docs/design/desktop.md](docs/design/desktop.md)).
 
 </details>
 

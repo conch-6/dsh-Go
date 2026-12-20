@@ -34,7 +34,7 @@
 </p>
 
 <p align="center">
-  <sub>Android arm64 APK (обновление внутри приложения) · iOS неподписанный IPA · HarmonyOS неподписанный HAP · портативный Windows x64 zip · портативный Linux x64 tar.gz.</sub>
+  <sub>Android arm64 APK (обновление внутри приложения) · iOS неподписанный IPA · HarmonyOS неподписанный HAP · установщик и zip для Windows x64 · AppImage и tar.gz для Linux x64.</sub>
 </p>
 
 <br>
@@ -121,7 +121,7 @@
 - **iOS (15.0+):** скачайте `*-ios-unsigned.ipa` и подпишите самостоятельно, либо соберите по [app/ios/README.md](app/ios/README.md).
 - **HarmonyOS (7.0 / API 26+):** скачайте `*-ohos-unsigned.hap` и установите вручную ([первый запуск](docs/design/harmonyos/first-device.md) · [app/ohos/README.md](app/ohos/README.md)).
 - **Windows (x64):** распакуйте `dsh-go-windows-x64-*.zip` и запустите (Node 22 и VC++ runtime уже внутри; телефон подключается по LAN через QR-код).
-- **Linux (x64):** распакуйте `dsh-go-linux-x64-*.tar.gz` (из артефактов CI или сборки `tooling/build-desktop-linux.sh`) и запустите `./dsh_go` (включает Node 22 в `data/node/node` для локального хоста и LAN-шлюза; при желании выполните `./install-linux.sh` для установки ярлыка и значка).
+- **Linux (x64):** скачайте единый исполняемый файл `dsh-go-linux-x64-*.AppImage` (выдайте права на запуск и откройте напрямую — внутри уже есть Node 22 и библиотеки трея/хранилища ключей, `libfuse2` не нужен) или распакуйте `dsh-go-linux-x64-*.tar.gz` и запустите `./dsh_go` (опционально `./install-linux.sh` для ярлыка и значка).
 
 При первом запуске можно выбрать **Этот телефон**, **Удалённый хост** или **Только Таверна** — два последних варианта не ставят локальную среду.
 
@@ -141,7 +141,7 @@ bash tooling/build-apk.sh -f arm64 --no-companion
 - **iOS** (macOS + Xcode): запустите `tooling/ios/prepare-engine.sh`, затем соберите `app/` ([app/ios/README.md](app/ios/README.md)).
 - **HarmonyOS**: см. [app/ohos/README.md](app/ohos/README.md) и [руководство по первому устройству](docs/design/harmonyos/first-device.md).
 - **Windows Desktop**: см. `tooling/build-desktop.ps1` и [docs/design/desktop.md](docs/design/desktop.md).
-- **Linux Desktop (x64)**: установите GTK3-зависимости из [CONTRIBUTING.en.md](CONTRIBUTING.en.md), выполните `tooling/build-desktop-linux.sh --out dist`, распакуйте `.tar.gz` и запустите `./dsh_go` (опционально `./install-linux.sh` для ярлыка и значка; см. [docs/design/desktop.md](docs/design/desktop.md)).
+- **Linux Desktop (x64)**: установите GTK3-зависимости из [CONTRIBUTING.en.md](CONTRIBUTING.en.md), выполните `tooling/build-desktop-linux.sh --out dist` и запустите `dsh-go-linux-x64-*.AppImage` напрямую (или распакуйте `.tar.gz` и запустите `./dsh_go`; см. [docs/design/desktop.md](docs/design/desktop.md)).
 
 </details>
 
