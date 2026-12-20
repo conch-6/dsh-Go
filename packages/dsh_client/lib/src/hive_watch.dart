@@ -146,6 +146,7 @@ class HiveWatch {
   void Function()? _stopNodes;
   StreamSubscription<AgentChannelPush>? _pushes;
   Timer? _again, _soon;
+  Completer<bool>? _supported;
   bool _closed = false;
 
   HiveHostView view = HiveHostView.empty;
@@ -155,20 +156,35 @@ class HiveWatch {
 
   /// False when the Host keeps no rooms (an older one).
   Future<bool> start() async {
+    if (_closed) return false;
+    _again?.cancel();
+    _again = null;
     _pushes ??= _channel.pushes.listen((push) {
       if (push is AgentChannelDown) _retry();
     });
-    return _join();
+    try {
+      return await _join();
+    } on DshException catch (error) {
+      if (_retryable(error)) _retry();
+      rethrow;
+    }
   }
+
+  static bool _retryable(DshException error) => switch (error) {
+    DshClosedException() || DshCarrierRefusedException() => false,
+    DshHttpException(:final statusCode) when statusCode == 401 || statusCode == 403 || statusCode == 404 => false,
+    _ => true,
+  };
 
   void _retry() {
     if (_closed) return;
     _again ??= Timer(const Duration(seconds: 2), () async {
       _again = null;
+      if (_closed) return;
       try {
         await _join();
-      } on DshException {
-        _retry();
+      } on DshException catch (error) {
+        if (_retryable(error)) _retry();
       }
     });
   }
@@ -192,7 +208,9 @@ class HiveWatch {
     _deletedRooms.clear();
     _talk = [];
     _host = host;
-    final supported = Completer<bool>();
+    final previous = _supported;
+    final supported = _supported = Completer<bool>();
+    if (previous != null && !previous.isCompleted) previous.complete(supported.future);
     _follow(
       'hive',
       (entries, change) {
@@ -607,7 +625,11 @@ class HiveWatch {
   Future<void> dispose() async {
     _closed = true;
     _again?.cancel();
+    _again = null;
     _soon?.cancel();
+    _soon = null;
+    if (_supported case final supported? when !supported.isCompleted) supported.complete(false);
+    _supported = null;
     _stopNodes?.call();
     _stopNodes = null;
     for (final feed in _feeds.values) {

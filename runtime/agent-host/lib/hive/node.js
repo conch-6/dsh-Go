@@ -313,13 +313,13 @@ export class Node {
   #copy(name, from) {
     const relay = split(name)[1].startsWith('to/'), held = this.copies.get(name);
     if (held) {
-      const { feed, sub } = held, need = feed.agrees(from) ? from.after : 0;
+      const { feed, sub } = held, need = feed.agrees(from) ? from.after ?? 0 : 0;
       if (need >= feed.floor) return held;
       const { link } = sub; // an older reader than any so far: read it again from there
       feed.restart(feed.epoch, need);
       feed.floorMark = need ? from.mark : undefined;
       this.#leave(sub);
-      Object.assign(sub, { after: need, mark: feed.floorMark });
+      Object.assign(sub, { after: need, mark: feed.floorMark, done: relay ? Math.min(sub.done, need, from.done ?? need) : need });
       if (link) this.#open(sub, link);
       return held;
     }
@@ -354,7 +354,10 @@ export class Node {
   #stopServing({ feed, copy, wake, ...reader }) {
     feed.readers.delete(wake);
     if (feed.readers.size === 0) feed.onLeft?.();
-    if (reader.rank) reader.link.flight -= reader.flight;
+    if (reader.rank && reader.flight) {
+      reader.link.flight -= reader.flight;
+      if (reader.link.up) this.#pump(reader.link);
+    }
     if (!copy) return;
     for (const held of copy.readers) if (held.link === reader.link && held.ch === reader.ch) copy.readers.delete(held);
     if (copy.readers.size > 0) {

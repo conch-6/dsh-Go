@@ -549,7 +549,8 @@ class HiveNode {
       _leave(sub);
       sub
         ..after = need
-        ..mark = feed.floorMark;
+        ..mark = feed.floorMark
+        .._done = sub._relay ? min(sub._done, min(need, from.done)) : need;
       if (link != null) _open(sub, link);
       return held;
     }
@@ -600,7 +601,10 @@ class HiveNode {
   void _stopServing(_Reader reader) {
     reader.feed.readers.remove(reader.wake);
     if (reader.feed.readers.isEmpty) reader.feed.onLeft?.call();
-    if (reader.rank != 0) reader.link._flight -= reader.flight;
+    if (reader.rank != 0 && reader.flight > 0) {
+      reader.link._flight -= reader.flight;
+      if (reader.link.up) _pump(reader.link);
+    }
     final copy = reader.copy;
     if (copy == null) return;
     copy.readers.remove(reader);

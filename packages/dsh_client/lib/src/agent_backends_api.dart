@@ -908,17 +908,34 @@ class AgentChannel {
           ok = true;
         }
       }
+      if (ok && !_feeds.isLinked) {
+        throw _closed ? const DshClosedException('agent channel closed') : const DshTransportException('agent link ended');
+      }
       _linkedValue = ok;
       return ok;
-    } on DshRemoteException {
-      _linkedValue = false;
-      return false; // a Host from before links
-    } catch (_) {
+    } catch (error) {
+      if (error is DshRemoteException && _isLinkUnsupported(error)) {
+        _linkedValue = false;
+        return false; // a Host from before links
+      }
       _linked = null;
       _linkedValue = null;
       rethrow;
     }
   }
+
+  bool _isLinkUnsupported(DshRemoteException error) => switch (error.code) {
+    'agent-backends/unknown-op' ||
+    'unknown-op' ||
+    'agent-backends/unsupported' ||
+    'unsupported' ||
+    'METHOD_NOT_ALLOWED' ||
+    'gateway/invocation-unavailable' => true,
+    // Pre-link Remote Hosts expose `agentBackends/watch` only for session `key`
+    // and reject `{node}` with `bad-request` / `BAD_REQUEST`.
+    'bad-request' || 'BAD_REQUEST' || 'agent-backends/bad-request' when _remote != null => true,
+    _ => false,
+  };
 
   /// Ends the session on the Host (its process stops).
   Future<void> close(String key) => request('close', {'key': key});
