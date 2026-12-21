@@ -20243,6 +20243,54 @@ abstract class L10n {
   /// **'蜂巢，{count} 项待处理'**
   String companionHiveBadgeAttention(int count);
 
+  /// No description provided for @companionProcessShowTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示思考与工具过程'**
+  String get companionProcessShowTitle;
+
+  /// No description provided for @companionProcessShowHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后在对话和舞台上展示她的思考过程与工具调用明细'**
+  String get companionProcessShowHint;
+
+  /// No description provided for @companionProcessToggleShow.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示思考与工具过程'**
+  String get companionProcessToggleShow;
+
+  /// No description provided for @companionProcessToggleHide.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏思考与工具过程'**
+  String get companionProcessToggleHide;
+
+  /// No description provided for @companionProcessThinkingHeader.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考过程'**
+  String get companionProcessThinkingHeader;
+
+  /// No description provided for @companionProcessThinkingSpan.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考 {span}'**
+  String companionProcessThinkingSpan(String span);
+
+  /// No description provided for @companionProcessThinkingActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在思考…'**
+  String get companionProcessThinkingActive;
+
+  /// No description provided for @companionProcessToolsHeader.
+  ///
+  /// In zh, this message translates to:
+  /// **'调用过程 · {count} 步'**
+  String companionProcessToolsHeader(int count);
+
   /// No description provided for @computerThisComputer.
   ///
   /// In zh, this message translates to:

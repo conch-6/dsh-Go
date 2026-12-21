@@ -95,5 +95,13 @@
   "companionHiveHubDeviceOffline": "Sin conexión",
   "companionHiveHubOpenMap": "Abrir mapa completo de Colmena",
   "companionHiveBadgeLabel": "Colmena, {rooms} salas activas",
-  "companionHiveBadgeAttention": "Colmena, {count} pendientes"
+  "companionHiveBadgeAttention": "Colmena, {count} pendientes",
+  "companionProcessShowTitle": "Mostrar pensamiento y herramientas",
+  "companionProcessShowHint": "Muestra su proceso de pensamiento y las llamadas a herramientas en el registro y el escenario",
+  "companionProcessToggleShow": "Mostrar pensamiento y herramientas",
+  "companionProcessToggleHide": "Ocultar pensamiento y herramientas",
+  "companionProcessThinkingHeader": "Pensamiento",
+  "companionProcessThinkingSpan": "Pensó {span}",
+  "companionProcessThinkingActive": "Pensando…",
+  "companionProcessToolsHeader": "Herramientas · {count}"
 }

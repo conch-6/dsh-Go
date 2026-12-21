@@ -9,7 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../companion/companion_tool_state.dart' show CompanionLiveTool;
+import '../../companion/companion_tool_state.dart' show CompanionLiveThinking, CompanionLiveTool;
 import '../../l10n/l10n.dart';
 import '../../pets/pet_signals.dart';
 import '../../pets/pet_state.dart';
@@ -28,7 +28,7 @@ import '../theme/semantic_colors.dart';
 import '../theme/shapes.dart';
 import '../theme/surfaces.dart';
 import 'companion_backdrop.dart';
-import 'companion_tool_card.dart' show CompanionLiveToolBadge;
+import 'companion_process_card.dart' show CompanionLiveProcessPill;
 
 /// Screen edge to floating controls, and their height (polish-guide.md §1).
 const companionEdge = 12.0;
@@ -311,6 +311,9 @@ class _Rise extends StatelessWidget {
     final fluid = AppMotion.fluid(context);
     final duration = AppMotion.of(context, fluid ? AppMotion.riseCurve.duration : AppMotion.standard);
     final fadeDuration = AppMotion.of(context, AppMotion.standard);
+    final content = child ?? const SizedBox(key: ValueKey('nothing'), width: double.infinity);
+    // Avoid zero-duration AnimatedSize's RenderAnimatedSize performLayout assertion under reduced motion.
+    if (fadeDuration == Duration.zero) return content;
     return AnimatedSize(
       duration: fadeDuration,
       curve: AppMotion.glide,
@@ -347,7 +350,7 @@ class _Rise extends StatelessWidget {
             },
           );
         },
-        child: child ?? const SizedBox(key: ValueKey('nothing'), width: double.infinity),
+        child: content,
       ),
     );
   }
@@ -369,7 +372,9 @@ class CompanionSpeech extends StatelessWidget {
     this.onFrame,
     this.speakerName,
     this.activity,
+    this.showProcess = false,
     this.liveTool,
+    this.liveThinking,
     this.onTapLiveTool,
   });
 
@@ -384,11 +389,19 @@ class CompanionSpeech extends StatelessWidget {
   /// Optional live activity to tint the speaker indicator dot.
   final CompanionActivity? activity;
 
+  /// Whether live thinking and tool process pills may appear on the stage.
+  /// Defaults to `false` so the stage stays serene with only [TypingIndicator].
+  final bool showProcess;
+
   /// Currently executing tool on the stage (Full Mode or Light Mode); surfaced
-  /// via [CompanionLiveToolBadge] so the stage is never silent during tool runs.
+  /// via [CompanionLiveProcessPill] only when [showProcess] is enabled.
   final CompanionLiveTool? liveTool;
 
-  /// Optional tap handler on [CompanionLiveToolBadge] (e.g. open the live log).
+  /// Currently streaming thinking/reasoning on the stage; surfaced via
+  /// [CompanionLiveProcessPill] only when [showProcess] is enabled.
+  final CompanionLiveThinking? liveThinking;
+
+  /// Optional tap handler on [CompanionLiveProcessPill] (e.g. open the live log).
   final VoidCallback? onTapLiveTool;
 
   /// Schedules a read after this frame's paint, including a scroll or fade.
@@ -405,10 +418,12 @@ class CompanionSpeech extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final baseGlass = companionCardGlass(context);
     final words = text;
-    final tool = liveTool;
+    final tool = showProcess ? liveTool : null;
+    final thought = showProcess && liveThinking != null && liveThinking!.text.trim().isNotEmpty ? liveThinking : null;
+    final hasLiveProcess = tool != null || thought != null;
 
     Widget? bubble;
-    if (thinking && words == null && tool == null) {
+    if (thinking && words == null && !hasLiveProcess) {
       bubble = Align(
         key: const ValueKey('thinking'),
         alignment: Alignment.centerLeft,
@@ -604,16 +619,16 @@ class CompanionSpeech extends StatelessWidget {
         SmoothSize(
           duration: AppMotion.of(context, AppMotion.quick),
           alignment: Alignment.bottomLeft,
-          child: tool == null
+          child: !hasLiveProcess
               ? const SizedBox.shrink()
               : Padding(
                   padding: EdgeInsets.only(bottom: words != null ? 6 : 0),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: CompanionLiveToolBadge(
-                      name: tool.name,
-                      target: tool.target,
-                      startedAt: tool.startedAt,
+                    child: CompanionLiveProcessPill(
+                      liveTool: tool,
+                      liveThinking: thought?.text,
+                      thinkingStartedAt: thought?.startedAt,
                       grouped: true,
                       onTap: onTapLiveTool,
                     ),

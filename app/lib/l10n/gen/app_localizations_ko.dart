@@ -11038,6 +11038,34 @@ class L10nKo extends L10n {
   }
 
   @override
+  String get companionProcessShowTitle => '생각 및 도구 과정 표시';
+
+  @override
+  String get companionProcessShowHint => '켜면 대화 기록과 무대에서 그녀의 생각 과정과 도구 호출 내역을 보여줍니다';
+
+  @override
+  String get companionProcessToggleShow => '생각 및 도구 과정 표시';
+
+  @override
+  String get companionProcessToggleHide => '생각 및 도구 과정 숨기기';
+
+  @override
+  String get companionProcessThinkingHeader => '생각 과정';
+
+  @override
+  String companionProcessThinkingSpan(String span) {
+    return '$span 생각함';
+  }
+
+  @override
+  String get companionProcessThinkingActive => '생각 중…';
+
+  @override
+  String companionProcessToolsHeader(int count) {
+    return '도구 실행 · $count단계';
+  }
+
+  @override
   String get computerThisComputer => '이 컴퓨터';
 
   @override

@@ -7,7 +7,6 @@ import 'dart:convert';
 import 'package:dsh_app/l10n/gen/app_localizations.dart';
 import 'package:dsh_app/themes/semantic_colors.dart';
 import 'package:dsh_app/ui/chat/tool_view.dart';
-import 'package:dsh_app/ui/chat/widgets/stream_row.dart' show StreamThread;
 import 'package:dsh_app/ui/chat/widgets/tool_row.dart' show ToolDetail;
 import 'package:dsh_app/ui/common/fluid_bits.dart' show DrawnCheck, QuietArc;
 import 'package:dsh_app/ui/common/tool_glyph.dart';
@@ -287,11 +286,13 @@ void main() {
       expect(openedRoom, 'r1');
       expect(find.byKey(const ValueKey('companion-tool-open-room-inv-1')), findsNothing);
 
-      // Tapping card header expands structured parameters & Open Room button.
+      // Tapping row header expands concise non-redundant key-value facts & inline Open Room link.
       await tester.tap(find.byKey(const ValueKey('companion-tool-header-inv-1')));
       await tester.pumpAndSettle();
-      expect(find.text('参数'), findsOneWidget);
-      expect(find.text('结果'), findsOneWidget);
+      expect(find.text('工作目录'), findsOneWidget);
+      expect(find.text('/work/backend'), findsOneWidget);
+      expect(find.text('权限'), findsOneWidget);
+      expect(find.text('成员'), findsNothing);
       expect(find.byKey(const ValueKey('companion-tool-open-room-inv-1')), findsOneWidget);
 
       openedRoom = null;
@@ -546,11 +547,11 @@ void main() {
       // While collapsed, active running item is shown inline below header.
       expect(find.byKey(const ValueKey('companion-tool-group-live-g4')), findsOneWidget);
 
-      // Expand into StreamThread rail with all 4 items.
+      // Expand into CompanionProcessRail with all 4 items.
       await tester.tap(find.byKey(const ValueKey('companion-tool-group-header')));
       await tester.pump(const Duration(milliseconds: 350));
 
-      expect(find.byType(StreamThread), findsOneWidget);
+      expect(find.byType(CompanionProcessRail), findsOneWidget);
       expect(find.byKey(const ValueKey('companion-tool-group-item-g1')), findsOneWidget);
       expect(find.byKey(const ValueKey('companion-tool-group-item-g2')), findsOneWidget);
       expect(find.byKey(const ValueKey('companion-tool-group-item-g3')), findsOneWidget);
@@ -758,5 +759,133 @@ void main() {
       expect(find.textContaining('旅行相册'), findsOneWidget);
       expect(find.textContaining('secret-room-uuid-1234'), findsNothing);
     });
+
+    testWidgets('CompanionToolCard & CompanionToolGroupCard invoke expandedImagesBuilder lazily on expand', (
+      tester,
+    ) async {
+      final img1 = CompanionToolEntry.fromChatItem(
+        const ToolChatItem(
+          callId: 'gen-1',
+          name: 'generate_image',
+          arguments: '{"prompt":"starlight"}',
+          status: ToolStatus.succeeded,
+          resultParts: [ImagePart(ImageAttachment(attachmentId: 'a1', mediaType: 'image/png', bytes: 10, name: '1.png'))],
+        ),
+      );
+      final img2 = CompanionToolEntry.fromChatItem(
+        const ToolChatItem(
+          callId: 'gen-2',
+          name: 'generate_image',
+          arguments: '{"prompt":"aurora"}',
+          status: ToolStatus.running,
+        ),
+      );
+      final built = <String>[];
+
+      await tester.pumpWidget(
+        _wrap(
+          CompanionToolGroupCard(
+            entries: [img1, img2],
+            expandedImagesBuilder: (entry) {
+              built.add(entry.id);
+              return SizedBox(key: ValueKey('lazy-img-${entry.id}'), height: 24);
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+      // Collapsed group + collapsed live row must not build preview images prematurely.
+      expect(built, isEmpty);
+      expect(find.byKey(const ValueKey('lazy-img-gen-1')), findsNothing);
+      expect(find.byKey(const ValueKey('lazy-img-gen-2')), findsNothing);
+
+      // Expanding the group reveals collapsed child rows without invoking expandedImagesBuilder yet.
+      await tester.tap(find.byKey(const ValueKey('companion-tool-group-header')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(built, isEmpty);
+
+      // Expanding gen-1 invokes expandedImagesBuilder only for gen-1.
+      await tester.tap(find.byKey(const ValueKey('companion-tool-header-gen-1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byKey(const ValueKey('lazy-img-gen-1')), findsOneWidget);
+      expect(built.toSet(), {'gen-1'});
+    });
+
+    testWidgets(
+      'expanded recall keeps sanitized result fallback alongside query arg without duplicating represented results',
+      (tester) async {
+        final recall = CompanionToolEntry.fromLight(
+          id: 'recall-1',
+          name: 'recall',
+          status: CompanionToolStatus.succeeded,
+          args: const {'query': '周末想去哪里'},
+          resultJson: const {
+            'ok': true,
+            'room': 'secret-room-uuid-9999',
+            'selection': {
+              'items': [
+                {'id': 'card-1', 'text': '去西湖划船'},
+              ],
+            },
+            'control': {'topic': 'outing', 'state': 'quiet'},
+          },
+          resultText:
+              '{"ok":true,"room":"secret-room-uuid-9999","selection":{"items":[{"id":"card-1","text":"去西湖划船"}]},"control":{"topic":"outing","state":"quiet"}}',
+        );
+        final photo = CompanionToolEntry.fromLight(
+          id: 'photo-rep-1',
+          name: 'photo_view',
+          status: CompanionToolStatus.succeeded,
+          args: const {'id': 'img-7', 'question': '拍的是什么？'},
+          resultJson: const {'id': 'img-7', 'description': '一只橘猫趴在窗台晒太阳'},
+          resultText: '{"id":"img-7","description":"一只橘猫趴在窗台晒太阳"}',
+        );
+        final hiveKick = CompanionToolEntry.fromLight(
+          id: 'kick-rep-1',
+          name: 'hive_kick',
+          status: CompanionToolStatus.succeeded,
+          args: const {'room': 'r1', 'member': '旧助手'},
+          resultJson: const {
+            'ok': true,
+            'room': 'r1',
+            'title': '登录重构',
+            'removed': {'seat': 'codex-2', 'agent': 'codex', 'name': '旧助手'},
+          },
+          resultText:
+              '{"ok":true,"room":"r1","title":"登录重构","removed":{"seat":"codex-2","agent":"codex","name":"旧助手"}}',
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            Column(
+              spacing: 10,
+              children: [
+                CompanionToolCard(entry: recall, initiallyExpanded: true),
+                CompanionToolCard(entry: photo, initiallyExpanded: true),
+                CompanionToolCard(entry: hiveKick, initiallyExpanded: true),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // recall renders BOTH the query arg row (in addition to subtitle) AND the sanitized {selection, control} result fallback.
+        expect(find.text('周末想去哪里'), findsNWidgets(2));
+        expect(find.textContaining('去西湖划船'), findsOneWidget);
+        expect(find.textContaining('outing'), findsOneWidget);
+        expect(find.textContaining('secret-room-uuid-9999'), findsNothing);
+
+        // photo_view represents description in KV rows and does not duplicate raw JSON.
+        expect(find.text('拍的是什么？'), findsOneWidget);
+        expect(find.text('一只橘猫趴在窗台晒太阳'), findsOneWidget);
+        expect(find.textContaining('"description"'), findsNothing);
+        expect(find.textContaining('"img-7"'), findsNothing);
+
+        // Handled Hive results do not dump raw JSON alongside structured rows.
+        expect(find.textContaining('"removed"'), findsNothing);
+      },
+    );
   });
 }

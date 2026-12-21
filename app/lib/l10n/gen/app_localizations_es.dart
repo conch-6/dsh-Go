@@ -11663,6 +11663,35 @@ class L10nEs extends L10n {
   }
 
   @override
+  String get companionProcessShowTitle => 'Mostrar pensamiento y herramientas';
+
+  @override
+  String get companionProcessShowHint =>
+      'Muestra su proceso de pensamiento y las llamadas a herramientas en el registro y el escenario';
+
+  @override
+  String get companionProcessToggleShow => 'Mostrar pensamiento y herramientas';
+
+  @override
+  String get companionProcessToggleHide => 'Ocultar pensamiento y herramientas';
+
+  @override
+  String get companionProcessThinkingHeader => 'Pensamiento';
+
+  @override
+  String companionProcessThinkingSpan(String span) {
+    return 'Pensó $span';
+  }
+
+  @override
+  String get companionProcessThinkingActive => 'Pensando…';
+
+  @override
+  String companionProcessToolsHeader(int count) {
+    return 'Herramientas · $count';
+  }
+
+  @override
   String get computerThisComputer => 'Este equipo';
 
   @override

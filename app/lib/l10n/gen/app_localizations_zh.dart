@@ -10993,6 +10993,34 @@ class L10nZh extends L10n {
   }
 
   @override
+  String get companionProcessShowTitle => '显示思考与工具过程';
+
+  @override
+  String get companionProcessShowHint => '开启后在对话和舞台上展示她的思考过程与工具调用明细';
+
+  @override
+  String get companionProcessToggleShow => '显示思考与工具过程';
+
+  @override
+  String get companionProcessToggleHide => '隐藏思考与工具过程';
+
+  @override
+  String get companionProcessThinkingHeader => '思考过程';
+
+  @override
+  String companionProcessThinkingSpan(String span) {
+    return '思考 $span';
+  }
+
+  @override
+  String get companionProcessThinkingActive => '正在思考…';
+
+  @override
+  String companionProcessToolsHeader(int count) {
+    return '调用过程 · $count 步';
+  }
+
+  @override
   String get computerThisComputer => '这台电脑';
 
   @override

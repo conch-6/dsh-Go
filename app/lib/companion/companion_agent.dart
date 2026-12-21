@@ -67,7 +67,15 @@ import 'companion_widget.dart';
 
 export 'companion_hive_tools.dart'
     show CompanionHiveApprovalDecision, CompanionHiveApprovalReason, CompanionHiveApprovalRequest;
-export 'companion_tool_state.dart' show CompanionLightToolCall, CompanionLightToolStatus, CompanionLiveTool;
+export 'companion_tool_state.dart'
+    show
+        CompanionLightThinking,
+        CompanionLightToolCall,
+        CompanionLightToolStatus,
+        CompanionLiveThinking,
+        CompanionLiveTool,
+        CompanionShowProcess,
+        companionShowProcessProvider;
 
 part 'companion_agent_visit.dart';
 part 'companion_agent_full_session.dart';
@@ -170,6 +178,7 @@ class CompanionAgent extends ChangeNotifier {
   final void Function(CompanionUsage)? _onUsage;
   final void Function(Map<String, Object?>, {required bool partial})? _onUsageSettled;
   _CompanionAgentRun? _run;
+  final _lightThinkingsBySource = <String, List<CompanionLightThinking>>{};
   CompanionAgentModelRequest? _asideRequest;
   DshHttpAbort? _asideAbort;
   int _asideGeneration = 0;
@@ -189,9 +198,93 @@ class CompanionAgent extends ChangeNotifier {
   /// Currently executing tool in either Full Mode or Light Mode, if any.
   CompanionLiveTool? get liveTool => _run?.running == true ? _run?.effectiveLiveTool : null;
 
+  /// Currently streaming thinking/reasoning in either Full Mode or Light Mode, if any.
+  CompanionLiveThinking? get liveThinking => _run?.running == true ? _run?.effectiveLiveThinking : null;
+
   /// Structured tool calls recorded during the current Light Mode run.
   List<CompanionLightToolCall> get lightToolCalls =>
       _run == null ? const [] : List<CompanionLightToolCall>.unmodifiable(_run!.lightToolCalls);
+
+  /// Structured thinking/reasoning segments captured during the current Light Mode run.
+  List<CompanionLightThinking> get lightThinkings =>
+      _run == null ? const [] : List<CompanionLightThinking>.unmodifiable(_run!.lightThinkings);
+
+  /// Captured Light Mode thinking/reasoning segments keyed by original user source ID.
+  Map<String, List<CompanionLightThinking>> get lightThinkingsBySource =>
+      Map<String, List<CompanionLightThinking>>.unmodifiable(_lightThinkingsBySource);
+
+  void _recordLightThinkings(String sourceId, List<CompanionLightThinking> entries) {
+    _lightThinkingsBySource[sourceId] = List<CompanionLightThinking>.unmodifiable(entries);
+    while (_lightThinkingsBySource.length > 60) {
+      _lightThinkingsBySource.remove(_lightThinkingsBySource.keys.first);
+    }
+  }
+
+  void _clearLightThinkings() => _lightThinkingsBySource.clear();
+
+  void _pruneLightThinkings(Set<String> existingSourceIds) {
+    _lightThinkingsBySource.removeWhere((sourceId, _) => !existingSourceIds.contains(sourceId));
+    final run = _run;
+    if (run != null && !existingSourceIds.contains(run.source['id'])) {
+      run.lightThinkings.clear();
+      run.activeLightThinkingIndex = null;
+      run.phoneLiveThinking = null;
+    }
+  }
+
+  void _appendLightThinking(_CompanionAgentRun run, String requestId, String delta) {
+    if (delta.isEmpty || !run.running || run.cancelled || !_current(run)) return;
+    final activeIndex = run.activeLightThinkingIndex;
+    if (activeIndex == null) {
+      if (delta.trim().isEmpty) return;
+      final startedAt = DateTime.now();
+      final index = run.lightThinkings.length;
+      run.lightThinkings.add(
+        CompanionLightThinking(
+          id: 'thinking:$requestId:$index',
+          text: delta,
+          streaming: true,
+          startedAt: startedAt,
+        ),
+      );
+      run.activeLightThinkingIndex = index;
+      run.phoneLiveThinking = CompanionLiveThinking(text: delta, startedAt: startedAt);
+    } else {
+      final current = run.lightThinkings[activeIndex];
+      final nextText = current.text + delta;
+      run.lightThinkings[activeIndex] = current.copyWith(text: nextText);
+      run.phoneLiveThinking = CompanionLiveThinking(text: nextText, startedAt: current.startedAt);
+    }
+    _recordLightThinkings(run.source['id']! as String, run.lightThinkings);
+    if (!_disposed && identical(_run, run)) notifyListeners();
+  }
+
+  void _finishLightThinking(_CompanionAgentRun run, {bool notify = false, DateTime? finishedAt}) {
+    var changed = run.phoneLiveThinking != null;
+    run.phoneLiveThinking = null;
+    run.activeLightThinkingIndex = null;
+    if (run.discard) {
+      if (run.lightThinkings.isNotEmpty) {
+        run.lightThinkings.clear();
+        changed = true;
+      }
+      if (_lightThinkingsBySource.remove(run.source['id']) != null) changed = true;
+    } else {
+      final at = finishedAt ?? DateTime.now();
+      var updated = false;
+      for (var i = 0; i < run.lightThinkings.length; i++) {
+        if (run.lightThinkings[i].streaming) {
+          run.lightThinkings[i] = run.lightThinkings[i].copyWith(streaming: false, finishedAt: at);
+          updated = true;
+        }
+      }
+      if (updated) {
+        _recordLightThinkings(run.source['id']! as String, run.lightThinkings);
+        changed = true;
+      }
+    }
+    if (notify && changed && !_disposed && identical(_run, run)) notifyListeners();
+  }
 
   /// Pending user confirmation for a high-privilege Hive admin tool, if any.
   CompanionHiveApprovalRequest? get pendingHiveApproval =>
@@ -328,6 +421,7 @@ class CompanionAgent extends ChangeNotifier {
       ..usesHostSession = useSession && !phoneOnly
       ..phoneRoute = phoneOnly;
     if (context?.data['noticeReply'] != null) _markNoticeContent(run);
+    _lightThinkingsBySource.remove(run.source['id']);
     _run = run;
     memory.retainReceipt(run.settled.future);
     notifyListeners();
@@ -371,6 +465,9 @@ class CompanionAgent extends ChangeNotifier {
       run.phoneLiveTool = null;
       run.phoneLiveToolCallId = null;
       run.hostLiveTool = null;
+      _finishLightThinking(run);
+      run.hostLiveThinking = null;
+      run.hostLiveThinkingItemId = null;
       _cancelPendingHiveApproval(run);
       if (!_disposed && identical(_run, run)) notifyListeners();
       run.settled.complete();
@@ -593,6 +690,7 @@ class CompanionAgent extends ChangeNotifier {
             );
           }
           final recordLight = run.isLightExecution;
+          if (recordLight) _finishLightThinking(run);
           final lightIndex = recordLight ? run.lightToolCalls.length : -1;
           if (recordLight) {
             run.lightToolCalls.add(
@@ -624,7 +722,7 @@ class CompanionAgent extends ChangeNotifier {
               run.phoneLiveTool = null;
               run.phoneLiveToolCallId = null;
             }
-            if (recordLight && lightIndex >= 0 && lightIndex < run.lightToolCalls.length) {
+            if (recordLight && !run.discard && lightIndex >= 0 && lightIndex < run.lightToolCalls.length) {
               final current = run.lightToolCalls[lightIndex];
               if (current.status == CompanionLightToolStatus.running) {
                 final finishedAt = DateTime.now();
@@ -881,7 +979,11 @@ class CompanionAgent extends ChangeNotifier {
           messages: messages,
           tools: definitions,
           isCurrent: () => route is CompanionHostMemoryTransport ? _turnCurrent(run) : _current(run),
+          onThinking: run.isLightExecution
+              ? (delta) => _appendLightThinking(run, requestId, delta)
+              : null,
           onText: (delta) {
+            if (delta.trim().isNotEmpty) _finishLightThinking(run);
             if (request.text.isEmpty && run.text.isNotEmpty && delta.isNotEmpty) run.text += '\n';
             final sharedText = identical(request.text, run.text);
             request.text += delta;
@@ -990,6 +1092,7 @@ class CompanionAgent extends ChangeNotifier {
               if (!_disposed) notifyListeners();
             }
           } finally {
+            _finishLightThinking(run, notify: true);
             request.settled.complete();
             if (identical(run.request, request)) run.request = null;
           }
@@ -1138,19 +1241,27 @@ class CompanionAgent extends ChangeNotifier {
     run.phoneLiveTool = null;
     run.phoneLiveToolCallId = null;
     run.hostLiveTool = null;
+    _finishLightThinking(run);
+    run.hostLiveThinking = null;
+    run.hostLiveThinkingItemId = null;
     _cancelPendingHiveApproval(run);
-    var updatedLight = false;
-    final cancelledAt = DateTime.now();
-    for (var i = 0; i < run.lightToolCalls.length; i++) {
-      if (run.lightToolCalls[i].status == CompanionLightToolStatus.running) {
-        run.lightToolCalls[i] = run.lightToolCalls[i].copyWith(
-          status: CompanionLightToolStatus.cancelled,
-          finishedAt: cancelledAt,
-        );
-        updatedLight = true;
+    if (discard) {
+      run.lightToolCalls.clear();
+      _visit?.lightToolCallsBySource.remove(run.source['id']);
+    } else {
+      var updatedLight = false;
+      final cancelledAt = DateTime.now();
+      for (var i = 0; i < run.lightToolCalls.length; i++) {
+        if (run.lightToolCalls[i].status == CompanionLightToolStatus.running) {
+          run.lightToolCalls[i] = run.lightToolCalls[i].copyWith(
+            status: CompanionLightToolStatus.cancelled,
+            finishedAt: cancelledAt,
+          );
+          updatedLight = true;
+        }
       }
+      if (updatedLight) _visit?.syncLightToolCalls(run.source['id']! as String, run.lightToolCalls);
     }
-    if (updatedLight) _visit?.syncLightToolCalls(run.source['id']! as String, run.lightToolCalls);
     // A photo she is looking at for this turn is a request of its own.
     for (final abort in run.aborts.toList()) {
       abort();
@@ -1233,6 +1344,13 @@ class _CompanionAgentRun {
   CompanionLiveTool? hostLiveTool;
   CompanionLiveTool? get effectiveLiveTool => phoneLiveTool ?? hostLiveTool;
   final lightToolCalls = <CompanionLightToolCall>[];
+  // Live thinking/reasoning observability (Full Mode and Light Mode).
+  CompanionLiveThinking? phoneLiveThinking;
+  CompanionLiveThinking? hostLiveThinking;
+  String? hostLiveThinkingItemId;
+  CompanionLiveThinking? get effectiveLiveThinking => phoneLiveThinking ?? hostLiveThinking;
+  final lightThinkings = <CompanionLightThinking>[];
+  int? activeLightThinkingIndex;
   final cancelledToolCalls = <String>{};
   // Pending interactive approval for a high-privilege Hive admin tool.
   CompanionHiveApprovalRequest? pendingHiveApproval;

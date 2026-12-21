@@ -12006,6 +12006,34 @@ class L10nRu extends L10n {
   }
 
   @override
+  String get companionProcessShowTitle => 'Показывать мысли и инструменты';
+
+  @override
+  String get companionProcessShowHint => 'Показывать ход её мыслей и вызовы инструментов в диалоге и на сцене';
+
+  @override
+  String get companionProcessToggleShow => 'Показать мысли и инструменты';
+
+  @override
+  String get companionProcessToggleHide => 'Скрыть мысли и инструменты';
+
+  @override
+  String get companionProcessThinkingHeader => 'Размышление';
+
+  @override
+  String companionProcessThinkingSpan(String span) {
+    return 'Думала $span';
+  }
+
+  @override
+  String get companionProcessThinkingActive => 'Думает…';
+
+  @override
+  String companionProcessToolsHeader(int count) {
+    return 'Шаги инструментов · $count';
+  }
+
+  @override
   String get computerThisComputer => 'Этот компьютер';
 
   @override

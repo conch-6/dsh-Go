@@ -11521,6 +11521,34 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get companionProcessShowTitle => 'Show thinking & tool process';
+
+  @override
+  String get companionProcessShowHint => 'Show her thinking steps and tool calls in the log and on stage';
+
+  @override
+  String get companionProcessToggleShow => 'Show thinking & tool process';
+
+  @override
+  String get companionProcessToggleHide => 'Hide thinking & tool process';
+
+  @override
+  String get companionProcessThinkingHeader => 'Thinking';
+
+  @override
+  String companionProcessThinkingSpan(String span) {
+    return 'Thought for $span';
+  }
+
+  @override
+  String get companionProcessThinkingActive => 'Thinking…';
+
+  @override
+  String companionProcessToolsHeader(int count) {
+    return 'Tool steps · $count';
+  }
+
+  @override
   String get computerThisComputer => 'This computer';
 
   @override

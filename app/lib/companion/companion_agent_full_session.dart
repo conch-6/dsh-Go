@@ -421,6 +421,8 @@ class _CompanionFullSession {
       }
       final parts = <String>[];
       var ourInputIsLatest = true;
+      var sawTrailingTool = false;
+      AssistantChatItem? activeReasoningItem;
       for (final item in state.items.reversed) {
         if (item is UserChatItem) {
           if (item.seq == inputSeq) break;
@@ -428,12 +430,27 @@ class _CompanionFullSession {
           // A later person also spoke in this session. Their reply and
           // pending controls do not belong to this room input.
           ourInputIsLatest = false;
+          sawTrailingTool = false;
           parts.clear();
+          activeReasoningItem = null;
+        } else if (item is ToolChatItem) {
+          if (ourInputIsLatest && activeReasoningItem == null) {
+            sawTrailingTool = true;
+          }
         } else if (item is AssistantChatItem &&
             item.rowKey?.startsWith('m${trace.turn}.') == true &&
-            !previousSteps!.contains(item.rowKey) &&
-            item.text.isNotEmpty) {
-          parts.add(item.text);
+            !previousSteps!.contains(item.rowKey)) {
+          if (ourInputIsLatest &&
+              !sawTrailingTool &&
+              activeReasoningItem == null &&
+              item.streaming &&
+              item.reasoning.trim().isNotEmpty &&
+              item.text.trim().isEmpty) {
+            activeReasoningItem = item;
+          }
+          if (item.text.isNotEmpty) {
+            parts.add(item.text);
+          }
         }
       }
       final text = parts.reversed.join('\n');
@@ -487,9 +504,30 @@ class _CompanionFullSession {
           );
         }
       }
+      CompanionLiveThinking? hostThinking;
+      String? hostThinkingItemId;
+      if (ourInputIsLatest &&
+          trace.running &&
+          trace.endSeq == null &&
+          hostLive == null &&
+          activeReasoningItem != null) {
+        final startedAt =
+            run.hostLiveThinkingItemId == activeReasoningItem.id && run.hostLiveThinking != null
+            ? run.hostLiveThinking!.startedAt
+            : DateTime.now();
+        hostThinking = CompanionLiveThinking(text: activeReasoningItem.reasoning, startedAt: startedAt);
+        hostThinkingItemId = activeReasoningItem.id;
+      }
       final previousLive = run.effectiveLiveTool;
+      final previousThinking = run.effectiveLiveThinking;
       run.hostLiveTool = hostLive;
-      final changed = text != run.text || activity != run.sessionActivity || run.effectiveLiveTool != previousLive;
+      run.hostLiveThinking = hostThinking;
+      run.hostLiveThinkingItemId = hostThinkingItemId;
+      final changed =
+          text != run.text ||
+          activity != run.sessionActivity ||
+          run.effectiveLiveTool != previousLive ||
+          run.effectiveLiveThinking != previousThinking;
       run.text = text;
       run.sessionActivity = activity;
       run.sessionWaitingForOwner = sessionWaiting;
@@ -626,6 +664,9 @@ class _CompanionFullSession {
       await ended.future;
     } finally {
       if (identical(observe, listener)) observe = null;
+      run.hostLiveTool = null;
+      run.hostLiveThinking = null;
+      run.hostLiveThinkingItemId = null;
       endInteraction();
       run.stopSession = null;
       devices?.close();

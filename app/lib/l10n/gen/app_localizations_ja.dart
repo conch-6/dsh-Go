@@ -11012,6 +11012,34 @@ class L10nJa extends L10n {
   }
 
   @override
+  String get companionProcessShowTitle => '思考とツール処理を表示';
+
+  @override
+  String get companionProcessShowHint => 'オンにすると、会話ログやステージ上で思考過程とツール呼び出しの詳細を表示します';
+
+  @override
+  String get companionProcessToggleShow => '思考とツール処理を表示';
+
+  @override
+  String get companionProcessToggleHide => '思考とツール処理を隠す';
+
+  @override
+  String get companionProcessThinkingHeader => '思考過程';
+
+  @override
+  String companionProcessThinkingSpan(String span) {
+    return '$span 思考';
+  }
+
+  @override
+  String get companionProcessThinkingActive => '考え中…';
+
+  @override
+  String companionProcessToolsHeader(int count) {
+    return 'ツール実行 · $count件';
+  }
+
+  @override
   String get computerThisComputer => 'このパソコン';
 
   @override

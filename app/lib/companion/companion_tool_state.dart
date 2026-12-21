@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'companion_light.dart' show CompanionAgentToolResult;
 
@@ -100,6 +102,105 @@ class CompanionLiveTool {
     args == null ? null : Object.hashAllUnordered(args!.entries.map((e) => (e.key, e.value))),
   );
 }
+
+/// Snapshot of currently streaming thinking/reasoning in either Full Mode or Light Mode.
+@immutable
+class CompanionLiveThinking {
+  const CompanionLiveThinking({required this.text, required this.startedAt});
+
+  final String text;
+  final DateTime startedAt;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CompanionLiveThinking && other.text == text && other.startedAt == startedAt;
+
+  @override
+  int get hashCode => Object.hash(text, startedAt);
+}
+
+/// Structured thinking/reasoning record captured during a Light Mode turn.
+@immutable
+class CompanionLightThinking {
+  const CompanionLightThinking({
+    required this.id,
+    required this.text,
+    required this.streaming,
+    required this.startedAt,
+    this.finishedAt,
+  });
+
+  final String id;
+  final String text;
+  final bool streaming;
+  final DateTime startedAt;
+  final DateTime? finishedAt;
+
+  Duration? get duration => finishedAt?.difference(startedAt);
+
+  CompanionLightThinking copyWith({
+    String? text,
+    bool? streaming,
+    DateTime? finishedAt,
+  }) => CompanionLightThinking(
+    id: id,
+    text: text ?? this.text,
+    streaming: streaming ?? this.streaming,
+    startedAt: startedAt,
+    finishedAt: finishedAt ?? this.finishedAt,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is CompanionLightThinking &&
+      other.id == id &&
+      other.text == text &&
+      other.streaming == streaming &&
+      other.startedAt == startedAt &&
+      other.finishedAt == finishedAt;
+
+  @override
+  int get hashCode => Object.hash(id, text, streaming, startedAt, finishedAt);
+}
+
+/// Whether Companion shows her thinking process and tool call steps on stage and in chat log.
+class CompanionShowProcess extends Notifier<bool> {
+  static const _key = 'companion.show_process';
+  Future<void>? _loaded;
+  bool _written = false;
+
+  Future<void> get ready => _loaded ?? Future<void>.value();
+
+  @override
+  bool build() {
+    _written = false;
+    _loaded = _load();
+    return false;
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getBool(_key);
+      if (ref.mounted && !_written && saved != null) state = saved;
+    } on Object {
+      // Keep default false when preferences cannot be read.
+    }
+  }
+
+  Future<void> set(bool value) async {
+    _written = true;
+    state = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_key, value);
+  }
+
+  Future<void> toggle() => set(!state);
+}
+
+final companionShowProcessProvider = NotifierProvider<CompanionShowProcess, bool>(
+  CompanionShowProcess.new,
+);
 
 /// Structured tool execution record for Light Mode turns so Light Mode renders
 /// rich tool cards with parity to Full Mode's [ToolChatItem].

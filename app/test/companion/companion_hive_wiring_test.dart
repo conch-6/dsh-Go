@@ -29,8 +29,8 @@ import 'package:dsh_app/ui/companion/companion_hive_card.dart';
 import 'package:dsh_app/ui/companion/companion_hive_sheet.dart';
 import 'package:dsh_app/ui/companion/companion_log.dart';
 import 'package:dsh_app/ui/companion/companion_page.dart';
+import 'package:dsh_app/ui/companion/companion_process_card.dart';
 import 'package:dsh_app/ui/companion/companion_stage.dart';
-import 'package:dsh_app/ui/companion/companion_tool_card.dart';
 import 'package:dsh_app/ui/hive/hive_page.dart' show hiveClockProvider;
 import 'package:dsh_app/ui/hive/room_page.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
@@ -410,6 +410,7 @@ void main() {
                 entries: entries,
                 name: '小鲸',
                 layout: CompanionLogLayout.full,
+                showProcess: true,
                 onClose: () {},
                 onAskCompanion: (prompt) => askedPrompt = prompt,
               ),
@@ -420,10 +421,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      // Consecutive c-look + c-invite render as a CompanionToolGroupCard; single c-rem renders as CompanionToolCard.
-      expect(find.byType(CompanionToolGroupCard), findsOneWidget);
+      // Consecutive c-look + c-invite collapse into one CompanionProcessCard; single c-rem renders as another CompanionProcessCard.
+      expect(find.byType(CompanionProcessCard), findsNWidgets(2));
       expect(find.text('蜂巢管理 2 项'), findsOneWidget);
-      expect(find.byKey(const ValueKey('companion-tool-card-c-rem')), findsOneWidget);
+      expect(find.text('记住这件事'), findsOneWidget);
       expect(find.byType(CompanionHiveCard), findsOneWidget);
 
       // Quick action on upgraded CompanionHiveCard fires onAskCompanion.
@@ -436,13 +437,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('companion-log-filter-hive')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(CompanionToolGroupCard), findsOneWidget);
+      expect(find.byType(CompanionProcessCard), findsOneWidget);
+      expect(find.text('蜂巢管理 2 项'), findsOneWidget);
       expect(find.byType(CompanionHiveCard), findsOneWidget);
-      expect(find.byKey(const ValueKey('companion-tool-card-c-rem')), findsNothing);
+      expect(find.text('记住这件事'), findsNothing);
       expect(find.text('好啦，已经把 Codex前端 拉进群里了。'), findsNothing);
 
-      // Expand the Hive tool group and tap the room pill on c-invite -> pushes RoomPage.
-      await tester.tap(find.byKey(const ValueKey('companion-tool-group-header')));
+      // Expand the Hive process card and tap the room pill on embedded c-invite -> pushes RoomPage.
+      await tester.tap(find.byKey(const ValueKey('companion-process-header')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byKey(const ValueKey('companion-tool-room-pill-c-invite')), findsOneWidget);
@@ -507,6 +509,7 @@ void main() {
               entries: lightEntries,
               name: '小鲸',
               layout: CompanionLogLayout.half,
+              showProcess: true,
               onClose: () {},
               onOpenRoom: (roomId) => openedRoom = roomId,
             ),
@@ -515,10 +518,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(CompanionToolGroupCard), findsOneWidget);
+      expect(find.byType(CompanionProcessCard), findsOneWidget);
       expect(find.text('蜂巢管理 2 项'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('companion-tool-group-header')));
+      await tester.tap(find.byKey(const ValueKey('companion-process-header')));
       await tester.pumpAndSettle();
       expect(find.text('调整成员配置'), findsOneWidget);
       expect(find.text('重开会话'), findsOneWidget);
@@ -702,7 +705,7 @@ void main() {
   });
 
   group('CompanionSpeech liveTool wiring', () {
-    testWidgets('renders CompanionLiveToolBadge when liveTool is active (without requiring L10n delegates)', (
+    testWidgets('renders CompanionLiveProcessPill when showProcess is enabled (without requiring L10n delegates)', (
       tester,
     ) async {
       var tapped = 0;
@@ -720,6 +723,7 @@ void main() {
               alignment: Alignment.bottomCenter,
               child: CompanionSpeech(
                 thinking: true,
+                showProcess: true,
                 liveTool: live,
                 onTapLiveTool: () => tapped++,
               ),
@@ -729,13 +733,13 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byType(CompanionLiveToolBadge), findsOneWidget);
+      expect(find.byType(CompanionLiveProcessPill), findsOneWidget);
       expect(find.text('邀请入群 · Codex前端'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('companion-live-tool-badge')));
+      await tester.tap(find.byKey(const ValueKey('companion-live-process-pill')));
       await tester.pump();
       expect(tapped, 1);
 
-      // While words are also streaming, both badge and speech words stay visible together.
+      // While words are also streaming, both live process pill and speech words stay visible together.
       await tester.pumpWidget(
         MaterialApp(
           theme: buildDarkTheme(),
@@ -744,6 +748,7 @@ void main() {
               alignment: Alignment.bottomCenter,
               child: CompanionSpeech(
                 text: '稍等一下，我把 Codex 拉进群。',
+                showProcess: true,
                 liveTool: live,
               ),
             ),
@@ -751,7 +756,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(CompanionLiveToolBadge), findsOneWidget);
+      expect(find.byType(CompanionLiveProcessPill), findsOneWidget);
       expect(find.text('稍等一下，我把 Codex 拉进群。'), findsOneWidget);
     });
   });
@@ -1084,12 +1089,18 @@ void main() {
           if (find.byKey(const ValueKey('companion-hive-approval-card')).evaluate().isNotEmpty) break;
         }
 
-        // 1. Live stage shows BOTH CompanionLiveToolBadge AND CompanionHiveApprovalCard!
-        expect(find.byType(CompanionLiveToolBadge), findsOneWidget);
+        // 1. Default showProcess=false hides live process pill, while CompanionHiveApprovalCard stays visible!
+        expect(find.byType(CompanionLiveProcessPill), findsNothing);
         expect(find.byKey(const ValueKey('companion-hive-approval-card')), findsOneWidget);
         expect(find.text('允许本次'), findsOneWidget);
         expect(find.text('开启免审批模式'), findsOneWidget);
         expect(find.text('拒绝'), findsOneWidget);
+
+        // Enabling showProcess reveals CompanionLiveProcessPill on stage immediately alongside approval card.
+        final container = ProviderScope.containerOf(tester.element(find.byType(CompanionPage)));
+        await tester.runAsync(() => container.read(companionShowProcessProvider.notifier).set(true));
+        await settle(4);
+        expect(find.byType(CompanionLiveProcessPill), findsOneWidget);
 
         // 2. Opening the full log keeps CompanionHiveApprovalCard reachable over the log!
         await tester.tap(find.byIcon(AppIcons.history).first);
@@ -1108,8 +1119,8 @@ void main() {
         expect(pcWatch.asked.any((call) => call.first == 'removeSeat' && call[1] == 'r1'), isTrue);
         expect(find.byKey(const ValueKey('companion-hive-approval-card')), findsNothing);
 
-        // 4. Light Mode CompanionLog projects BOTH Light Mode tools into CompanionToolGroupCard!
-        expect(find.byType(CompanionToolGroupCard), findsOneWidget);
+        // 4. Light Mode CompanionLog projects BOTH Light Mode tools into unified CompanionProcessCard!
+        expect(find.byType(CompanionProcessCard), findsOneWidget);
         expect(find.text('蜂巢管理 2 项'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox());

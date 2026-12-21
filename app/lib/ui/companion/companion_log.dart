@@ -22,7 +22,7 @@ import 'package:flutter/material.dart';
 import '../../companion/companion_light.dart';
 import '../../companion/companion_reply.dart';
 import '../../companion/companion_tool_state.dart'
-    show CompanionLightToolCall, CompanionLightToolStatus, companionLiveToolTarget;
+    show CompanionLightThinking, CompanionLightToolCall, CompanionLightToolStatus, companionLiveToolTarget;
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_notes.dart';
@@ -47,7 +47,8 @@ import '../theme/typography.dart';
 import 'companion_chrome.dart';
 import 'companion_hive_card.dart';
 import 'companion_hive_sheet.dart' show CompanionHiveBadgeButton;
-import 'companion_tool_card.dart';
+import 'companion_process_card.dart' show CompanionProcessCard, CompanionProcessToggleButton;
+import 'companion_tool_card.dart' show CompanionToolEntry, CompanionToolStatus;
 
 /// Her colour in the log: the pink of her bond pearls.
 const companionLogHerTone = Color(0xFFFF9DB5);
@@ -78,6 +79,8 @@ class CompanionLogEntry {
   const CompanionLogEntry.her(this.text, {this.who, this.tone, this.messageId, this.at, this.screen = false})
     : speaker = CompanionLogSpeaker.her,
       code = false,
+      streaming = false,
+      duration = null,
       tool = null,
       toolEntry = null,
       files = null;
@@ -89,9 +92,32 @@ class CompanionLogEntry {
       tone = null,
       messageId = null,
       screen = false,
+      streaming = false,
+      duration = null,
       tool = null,
       toolEntry = null,
       files = null;
+
+  /// What she thought before speaking or acting; hidden by default until
+  /// process visibility is enabled.
+  const CompanionLogEntry.thinking(this.text, {this.streaming = false, this.duration, this.at, this.messageId})
+    : speaker = CompanionLogSpeaker.thinking,
+      code = false,
+      who = null,
+      tone = null,
+      screen = false,
+      tool = null,
+      toolEntry = null,
+      files = null;
+
+  /// Projects a Light Mode thinking segment into [CompanionLogEntry.thinking].
+  factory CompanionLogEntry.fromLightThinking(CompanionLightThinking item) => CompanionLogEntry.thinking(
+    item.text,
+    streaming: item.streaming,
+    duration: item.duration,
+    at: item.startedAt,
+    messageId: item.id,
+  );
 
   /// What she did, not said: [text] is the verb and what it was done to, and
   /// [toolEntry] carries structured metadata for rich expandable tool cards.
@@ -101,6 +127,8 @@ class CompanionLogEntry {
       tone = null,
       messageId = null,
       screen = false,
+      streaming = false,
+      duration = null,
       files = null;
 
   /// Projects a Light Mode tool call into a rich [CompanionLogEntry.did] with
@@ -135,6 +163,8 @@ class CompanionLogEntry {
       messageId = null,
       at = null,
       screen = false,
+      streaming = false,
+      duration = null,
       tool = null,
       toolEntry = null;
 
@@ -147,6 +177,8 @@ class CompanionLogEntry {
       messageId = null,
       at = null,
       screen = false,
+      streaming = false,
+      duration = null,
       tool = null,
       toolEntry = null,
       files = null;
@@ -172,19 +204,26 @@ class CompanionLogEntry {
   /// Something she said about the screen.
   final bool screen;
 
+  /// Whether a [CompanionLogSpeaker.thinking] entry is still streaming.
+  final bool streaming;
+
+  /// Elapsed thinking duration when known ([CompanionLogSpeaker.thinking]).
+  final Duration? duration;
+
   /// What she used, when it brought images back.
   final ToolView? tool;
 
-  /// Rich tool snapshot for [CompanionToolCard] / [CompanionToolGroupCard].
+  /// Rich tool snapshot for [CompanionProcessCard].
   final CompanionToolEntry? toolEntry;
 
   final TurnArtifacts? files;
 
   /// More than words: drawn as the chat draws it.
-  bool get rich => messageId != null && _looksRich(text);
+  bool get rich => speaker == CompanionLogSpeaker.her && messageId != null && _looksRich(text);
 
   /// Something to look at (the log's 图片和文件).
-  bool get media => files != null || tool != null || (messageId != null && text.contains('!['));
+  bool get media =>
+      files != null || tool != null || (speaker == CompanionLogSpeaker.her && messageId != null && text.contains('!['));
 
   /// Hive room cards and Hive tool invocations (the log's 蜂巢 filter).
   bool get isHive => speaker == CompanionLogSpeaker.room || (toolEntry?.isHiveTool ?? false);
@@ -211,6 +250,8 @@ class CompanionLogEntry {
       other.code == code &&
       other.who == who &&
       other.tone == tone &&
+      other.streaming == streaming &&
+      other.duration == duration &&
       _sameToolEntry(other.toolEntry, toolEntry);
 
   @override
@@ -220,6 +261,8 @@ class CompanionLogEntry {
     code,
     who,
     tone,
+    streaming,
+    duration,
     toolEntry?.id,
     toolEntry?.name,
     toolEntry?.status,
@@ -240,7 +283,7 @@ CompanionToolStatus _toolStatusFromLight(CompanionLightToolStatus status) => swi
   CompanionLightToolStatus.cancelled => CompanionToolStatus.cancelled,
 };
 
-enum CompanionLogSpeaker { her, you, narration, files, room }
+enum CompanionLogSpeaker { her, you, thinking, narration, files, room }
 
 /// How the log sits: the tavern's whole-screen veil, or her room's drawer at
 /// half or full height.
@@ -287,6 +330,8 @@ String companionLogScreenWords(String text) {
 /// merge by speaking time; other host items keep journal order. [artifacts]
 /// are the files her turns left, each after its turn;
 /// [olderToCome] while earlier turns are still to be fetched.
+/// [includeThinking] controls whether [AssistantChatItem.reasoning] emits
+/// [CompanionLogEntry.thinking] entries (defaults to `true`).
 List<CompanionLogEntry> companionLogFromChat(
   List<ChatItem> items, {
   Map<String, String> emotions = const {},
@@ -297,6 +342,7 @@ List<CompanionLogEntry> companionLogFromChat(
   List<TurnTrace> turns = const [],
   String? Function(String roomId)? roomTitleFor,
   bool olderToCome = false,
+  bool includeThinking = true,
 }) {
   // Items don't change once made (an update is a new item), so what one reads
   // as is kept with it; her labels changing starts over.
@@ -309,11 +355,33 @@ List<CompanionLogEntry> companionLogFromChat(
     _read = Expando();
     _readLabels = labels;
   }
-  final spansByCallId = <String, TraceSpan>{
-    for (final turn in turns)
-      for (final span in turn.spans)
-        if (span.kind == TraceKind.tool && span.callId != null) span.callId!: span,
-  };
+  final spansByCallId = <String, TraceSpan>{};
+  final modelSpansBySeq = <int, TraceSpan>{};
+  final modelSpansByStep = <(int, int), TraceSpan>{};
+  for (final turn in turns) {
+    for (final span in turn.spans) {
+      if (span.kind == TraceKind.tool && span.callId != null) {
+        spansByCallId[span.callId!] = span;
+      } else if (span.kind == TraceKind.model) {
+        if (span.seq >= 0) modelSpansBySeq[span.seq] = span;
+        modelSpansByStep[(turn.turn, span.step)] = span;
+      }
+    }
+  }
+  TraceSpan? modelSpanFor(AssistantChatItem item) {
+    if (item.seq case final seq?) {
+      if (modelSpansBySeq[seq] case final span?) return span;
+    }
+    if (item.rowKey case final rowKey?) {
+      final match = _modelRowKey.firstMatch(rowKey);
+      if (match != null) {
+        final turn = int.tryParse(match.group(1)!);
+        final step = int.tryParse(match.group(2)!);
+        if (turn != null && step != null) return modelSpansByStep[(turn, step)];
+      }
+    }
+    return null;
+  }
   final out = <CompanionLogEntry>[];
   // A late host append can carry an earlier speaking time than its predecessor.
   final start = olderToCome
@@ -347,7 +415,8 @@ List<CompanionLogEntry> companionLogFromChat(
     final at = first == null ? -1 : artifacts.indexWhere((group) => group.endSeq >= first);
     file = at < 0 ? artifacts.length : at;
   }
-  for (final item in items) {
+  for (var index = 0; index < items.length; index++) {
+    final item = items[index];
     final seq = _seqOf(item);
     while (seq != null && file < artifacts.length && artifacts[file].endSeq < seq) {
       out.add(CompanionLogEntry.files(artifacts[file++]));
@@ -360,11 +429,32 @@ List<CompanionLogEntry> companionLogFromChat(
     while (at != null && aside < asides.length && asides[aside].$2.at!.isBefore(at)) {
       out.add(asides[aside++].$2);
     }
-    // Tool items resolve live TraceSpan duration & room titles dynamically so
-    // they never freeze stale running durations or unresolved titles.
-    final kept = item is ToolChatItem
-        ? [?_entryOf(item, emotions, actions, span: spansByCallId[item.callId], roomTitleFor: roomTitleFor)]
-        : (_read[item] ??= [?_entryOf(item, emotions, actions)]);
+    // Tool items and reasoning-bearing replies resolve live TraceSpan durations
+    // and room titles dynamically so they never freeze stale running snapshots.
+    final List<CompanionLogEntry> kept;
+    if (item is ToolChatItem) {
+      kept = [?_entryOf(item, emotions, actions, span: spansByCallId[item.callId], roomTitleFor: roomTitleFor)];
+    } else if (includeThinking && item is AssistantChatItem && !item.screenLine && item.reasoning.trim().isNotEmpty) {
+      final modelSpan = modelSpanFor(item);
+      final rawDuration = modelSpan?.duration;
+      final thinkingDuration = rawDuration != null && !rawDuration.isNegative ? rawDuration : null;
+      final thinkingStreaming =
+          item.streaming &&
+          item.text.trim().isEmpty &&
+          !(index + 1 < items.length && items[index + 1] is ToolChatItem);
+      kept = [
+        CompanionLogEntry.thinking(
+          item.reasoning,
+          streaming: thinkingStreaming,
+          duration: thinkingStreaming ? null : thinkingDuration,
+          at: modelSpan?.start ?? item.time,
+          messageId: item.id,
+        ),
+        ?_entryOf(item, emotions, actions),
+      ];
+    } else {
+      kept = _read[item] ??= [?_entryOf(item, emotions, actions)];
+    }
     for (final entry in kept) {
       if (entry.speaker == CompanionLogSpeaker.room) {
         rooms.add(entry);
@@ -389,6 +479,7 @@ List<CompanionLogEntry> companionLogFromChat(
 
 Expando<List<CompanionLogEntry>> _read = Expando();
 int? _readLabels;
+final _modelRowKey = RegExp(r'^m([0-9]+)[.]([0-9]+)$');
 
 DateTime? _timeOf(ChatItem item) => switch (item) {
   UserChatItem(:final time) => time,
@@ -550,6 +641,8 @@ class CompanionLog extends StatefulWidget {
     this.onOrbFrame,
     this.onLeave,
     this.onShrink,
+    this.showProcess = false,
+    this.onToggleShowProcess,
   });
 
   final List<CompanionLogEntry> entries;
@@ -620,6 +713,14 @@ class CompanionLog extends StatefulWidget {
   /// Full to half: its top pulled down. A double tap on her ball is
   /// [onClose], her stage again.
   final VoidCallback? onShrink;
+
+  /// Whether thinking and tool process details are shown in the log.
+  /// Defaults to `false` for a serene companion chat experience.
+  final bool showProcess;
+
+  /// When non-null, renders [CompanionProcessToggleButton] in the full-screen
+  /// log top bar to toggle process visibility.
+  final VoidCallback? onToggleShowProcess;
 
   @override
   State<CompanionLog> createState() => _CompanionLogState();
@@ -824,7 +925,7 @@ class _CompanionLogState extends State<CompanionLog> {
   /// One with nothing to show yet has no list at all: fetch on.
   void _fillUp() {
     if (!mounted || _stalled || _narrowed) return;
-    if (widget.entries.isEmpty || (_scroll.hasClients && _scroll.position.extentAfter < 240)) unawaited(_load());
+    if (_shown.isEmpty || (_scroll.hasClients && _scroll.position.extentAfter < 240)) unawaited(_load());
   }
 
   /// A filter or a search is on: earlier history comes a page per tap, not on
@@ -834,12 +935,28 @@ class _CompanionLogState extends State<CompanionLog> {
   bool get _narrowed =>
       widget.layout == CompanionLogLayout.full && (_filter != CompanionLogFilter.all || _query.trim().isNotEmpty);
 
-  /// What the filter and the search leave; the entries themselves when neither is on.
+  bool _visibleUnderProcessToggle(CompanionLogEntry entry) {
+    if (widget.showProcess) return true;
+    return switch (entry.speaker) {
+      CompanionLogSpeaker.thinking => false,
+      // Keep generated/captured images visible even when tool process cards are hidden.
+      CompanionLogSpeaker.narration => entry.tool?.hasImages == true,
+      _ => true,
+    };
+  }
+
+  /// What the process toggle, filter, and search leave.
   List<CompanionLogEntry> get _shown {
-    if (!_narrowed) return widget.entries;
+    final base = widget.showProcess
+        ? widget.entries
+        : [
+            for (final entry in widget.entries)
+              if (_visibleUnderProcessToggle(entry)) entry,
+          ];
+    if (!_narrowed) return base;
     final query = _query.trim().toLowerCase();
     return [
-      for (final entry in widget.entries)
+      for (final entry in base)
         if (switch (_filter) {
               CompanionLogFilter.all => true,
               CompanionLogFilter.hive => entry.isHive,
@@ -985,6 +1102,13 @@ class _CompanionLogState extends State<CompanionLog> {
     );
   }
 
+  static bool _isRichProcess(CompanionLogEntry entry) =>
+      entry.speaker == CompanionLogSpeaker.thinking ||
+      (entry.speaker == CompanionLogSpeaker.narration && entry.toolEntry != null);
+
+  static Object _processKeyOf(CompanionLogEntry entry) =>
+      entry.toolEntry?.id ?? entry.messageId ?? entry.at?.microsecondsSinceEpoch ?? entry.text.hashCode;
+
   List<_Row> _rowsOf(List<CompanionLogEntry> entries, {required bool fold, required bool stamps}) {
     final rows = <_Row>[];
     CompanionLogEntry? before;
@@ -997,12 +1121,22 @@ class _CompanionLogState extends State<CompanionLog> {
         if (lastAt == null || at.difference(lastAt).inMinutes >= 20) stamp = at;
         lastAt = at;
       }
-      if (fold && entry.speaker == CompanionLogSpeaker.narration) {
-        final hasToolCard = entry.toolEntry != null;
+      if (widget.showProcess && _isRichProcess(entry)) {
+        var end = i + 1;
+        while (end < entries.length && _isRichProcess(entries[end])) {
+          if (stamps && entries[end].at != null) lastAt = entries[end].at!.toLocal();
+          end++;
+        }
+        rows.add(_Row(entry, processSteps: entries.sublist(i, end), first: before == null, stamp: stamp));
+        before = entries[end - 1];
+        i = end - 1;
+        continue;
+      }
+      if (widget.showProcess && fold && entry.speaker == CompanionLogSpeaker.narration && entry.toolEntry == null) {
         var end = i + 1;
         while (end < entries.length &&
             entries[end].speaker == CompanionLogSpeaker.narration &&
-            (entries[end].toolEntry != null) == hasToolCard) {
+            entries[end].toolEntry == null) {
           end++;
         }
         if (end - i > 1) {
@@ -1028,36 +1162,53 @@ class _CompanionLogState extends State<CompanionLog> {
 
   Widget _row(_Row row) {
     Widget child;
-    if (row.steps case final steps?) {
-      if (steps.every((step) => step.toolEntry != null)) {
-        final stepsByEntry = Map<CompanionToolEntry, CompanionLogEntry>.identity();
-        for (final step in steps) {
-          stepsByEntry[step.toolEntry!] = step;
+    if (row.processSteps case final processSteps?) {
+      final thinkingParts = <String>[];
+      var thinkingStreaming = false;
+      var thinkingDurationMs = 0;
+      var hasThinkingDuration = false;
+      final tools = <CompanionToolEntry>[];
+      final stepsByEntry = Map<CompanionToolEntry, CompanionLogEntry>.identity();
+      for (final step in processSteps) {
+        if (step.speaker == CompanionLogSpeaker.thinking) {
+          final trimmed = step.text.trim();
+          if (trimmed.isNotEmpty) thinkingParts.add(trimmed);
+          if (step.streaming) thinkingStreaming = true;
+          if (step.duration case final d?) {
+            thinkingDurationMs += d.inMilliseconds;
+            hasThinkingDuration = true;
+          }
+        } else if (step.toolEntry case final tool?) {
+          tools.add(tool);
+          stepsByEntry[tool] = step;
         }
-        child = Padding(
-          padding: EdgeInsets.only(top: row.first ? 0 : 10),
-          child: CompanionToolGroupCard(
-            key: ValueKey('companion-log-tool-group-${steps.first.toolEntry!.id}'),
-            entries: [for (final step in steps) step.toolEntry!],
-            onOpenRoom: _openRoom,
-            expandedImagesBuilder: (entry) {
-              final step = stepsByEntry[entry];
-              final tool = step?.tool;
-              if (step == null || tool == null || !tool.hasImages) return null;
-              return _scoped(widget.richScope, step, ToolImages(view: tool));
-            },
-          ),
-        );
-      } else {
-        final open = _opened.contains(steps.first);
-        child = _Steps(
-          steps: steps,
-          first: row.first,
-          open: open,
-          onToggle: () => setState(() => open ? _opened.remove(steps.first) : _opened.add(steps.first)),
-          richScope: widget.richScope,
-        );
       }
+      child = Padding(
+        padding: EdgeInsets.only(top: row.first ? 0 : 12, bottom: 2),
+        child: CompanionProcessCard(
+          key: ValueKey('companion-log-process-${_processKeyOf(processSteps.first)}'),
+          thinkingText: thinkingParts.isEmpty ? null : thinkingParts.join('\n\n'),
+          thinkingStreaming: thinkingStreaming,
+          thinkingDuration: hasThinkingDuration ? Duration(milliseconds: thinkingDurationMs) : null,
+          tools: tools,
+          onOpenRoom: _openRoom,
+          expandedImagesBuilder: (entry) {
+            final step = stepsByEntry[entry];
+            final tool = step?.tool;
+            if (step == null || tool == null || !tool.hasImages) return null;
+            return _scoped(widget.richScope, step, ToolImages(view: tool));
+          },
+        ),
+      );
+    } else if (row.steps case final steps?) {
+      final open = _opened.contains(steps.first);
+      child = _Steps(
+        steps: steps,
+        first: row.first,
+        open: open,
+        onToggle: () => setState(() => open ? _opened.remove(steps.first) : _opened.add(steps.first)),
+        richScope: widget.richScope,
+      );
     } else {
       child = _LogLine(
         entry: row.entry,
@@ -1067,6 +1218,7 @@ class _CompanionLogState extends State<CompanionLog> {
         named: row.named,
         first: row.first,
         bubbleCards: widget.layout != CompanionLogLayout.page,
+        showProcess: widget.showProcess,
         richScope: widget.richScope,
         sessionId: widget.sessionId,
         onOpenRoom: _openRoom,
@@ -1250,6 +1402,15 @@ class _CompanionLogState extends State<CompanionLog> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final center = Offset(constraints.maxWidth / 2, padding.top + _orbTop + radius);
+        final hasProcessToggle = widget.onToggleShowProcess != null;
+        // Top-bar right cluster (40 + 6 + 44 + 6 + 44 = 140dp) clears the 76dp
+        // center orb on >= 384dp viewports; narrower phones drop it into the filter row.
+        final topBarProcessToggle = hasProcessToggle && constraints.maxWidth >= 384;
+        void onToggleProcess() {
+          _frameEnd();
+          if (_framing) setState(() => _framing = false);
+          widget.onToggleShowProcess!();
+        }
         if (_portrait != (center, radius)) {
           _portrait = (center, radius);
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1375,6 +1536,13 @@ class _CompanionLogState extends State<CompanionLog> {
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
+                                          if (topBarProcessToggle) ...[
+                                            CompanionProcessToggleButton(
+                                              enabled: widget.showProcess,
+                                              onToggle: onToggleProcess,
+                                            ),
+                                            const SizedBox(width: 6),
+                                          ],
                                           CompanionRoundButton(
                                             icon: AppIcons.search,
                                             label: l10n.companionLogSearch,
@@ -1390,7 +1558,7 @@ class _CompanionLogState extends State<CompanionLog> {
                                               });
                                             },
                                           ),
-                                          const SizedBox(width: 8),
+                                          SizedBox(width: topBarProcessToggle ? 6 : 8),
                                           CompanionRoundButton(
                                             icon: AppIcons.keyDown,
                                             label: widget.onShrink == null
@@ -1456,13 +1624,15 @@ class _CompanionLogState extends State<CompanionLog> {
                   ),
                   const SizedBox(height: 10),
                   SizedBox(
-                    height: widget.onOpenHive != null && !_framing ? 44 : 36,
+                    height: (widget.onOpenHive != null || (hasProcessToggle && !topBarProcessToggle)) && !_framing
+                        ? 44
+                        : 36,
                     child: AnimatedSwitcher(
                       duration: AppMotion.of(context, AppMotion.quick),
                       child: _framing
                           ? _frameBar(context)
                           : Row(
-                              key: ValueKey((_searching, widget.onOpenHive != null)),
+                              key: ValueKey((_searching, widget.onOpenHive != null, hasProcessToggle && !topBarProcessToggle)),
                               children: [
                                 Expanded(
                                   child: SizedBox(
@@ -1470,6 +1640,18 @@ class _CompanionLogState extends State<CompanionLog> {
                                     child: _searching ? _searchField(context) : _filters(context),
                                   ),
                                 ),
+                                if (hasProcessToggle && !topBarProcessToggle) ...[
+                                  const SizedBox(width: 6),
+                                  Padding(
+                                    padding: EdgeInsets.only(right: widget.onOpenHive == null ? companionEdge : 0),
+                                    child: GlassOverNativeView(
+                                      child: CompanionProcessToggleButton(
+                                        enabled: widget.showProcess,
+                                        onToggle: onToggleProcess,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                                 if (widget.onOpenHive case final openHive?) ...[
                                   const SizedBox(width: 6),
                                   Padding(
@@ -1604,12 +1786,13 @@ class _CompanionLogState extends State<CompanionLog> {
   }
 }
 
-/// One row of the log: a line, or a run of narration folded into one.
+/// One row of the log: a line, a unified process card, or a run of legacy narration.
 class _Row {
-  const _Row(this.entry, {this.steps, this.named = false, required this.first, this.stamp});
+  const _Row(this.entry, {this.steps, this.processSteps, this.named = false, required this.first, this.stamp});
 
   final CompanionLogEntry entry;
   final List<CompanionLogEntry>? steps;
+  final List<CompanionLogEntry>? processSteps;
   final bool named;
   final bool first;
 
@@ -1843,8 +2026,7 @@ class _Stamp extends StatelessWidget {
   }
 }
 
-/// A run of what she did, one line until opened. Images any of it brought
-/// back stay in sight either way.
+/// A run of what she did, one line until opened.
 class _Steps extends StatelessWidget {
   const _Steps({required this.steps, required this.first, required this.open, required this.onToggle, this.richScope});
 
@@ -1973,6 +2155,7 @@ class _LogLine extends StatelessWidget {
     required this.named,
     required this.first,
     this.bubbleCards = false,
+    this.showProcess = false,
     this.herTone = companionLogHerTone,
     this.youTone = companionLogYouTone,
     this.richScope,
@@ -1988,6 +2171,7 @@ class _LogLine extends StatelessWidget {
   final bool named;
   final bool first;
   final bool bubbleCards;
+  final bool showProcess;
   final CompanionLogRichScope? richScope;
   final String? sessionId;
   final ValueChanged<String>? onOpenRoom;
@@ -2002,19 +2186,17 @@ class _LogLine extends StatelessWidget {
     final surfaces = DshSurfaces.of(context);
     final gap = first ? 0.0 : (named ? 18.0 : 8.0);
     switch (entry.speaker) {
+      case CompanionLogSpeaker.thinking:
+        return const SizedBox.shrink();
       case CompanionLogSpeaker.narration:
-        if (entry.toolEntry case final toolEntry?) {
-          final tool = entry.tool;
-          return Padding(
-            padding: EdgeInsets.only(top: first ? 0 : 10),
-            child: CompanionToolCard(
-              entry: toolEntry,
-              onOpenRoom: onOpenRoom,
-              expandedImagesBuilder: tool != null && tool.hasImages
-                  ? (_) => _scoped(richScope, entry, ToolImages(view: tool))
-                  : null,
-            ),
-          );
+        if (!showProcess) {
+          if (entry.tool case final tool? when tool.hasImages) {
+            return Padding(
+              padding: EdgeInsets.only(top: first ? 0 : 8),
+              child: _scoped(richScope, entry, ToolImages(view: tool)),
+            );
+          }
+          return const SizedBox.shrink();
         }
         return _Narration(entry: entry, first: first, richScope: richScope);
       case CompanionLogSpeaker.files:
