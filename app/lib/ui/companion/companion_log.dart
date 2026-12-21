@@ -1030,23 +1030,22 @@ class _CompanionLogState extends State<CompanionLog> {
     Widget child;
     if (row.steps case final steps?) {
       if (steps.every((step) => step.toolEntry != null)) {
+        final stepsByEntry = Map<CompanionToolEntry, CompanionLogEntry>.identity();
+        for (final step in steps) {
+          stepsByEntry[step.toolEntry!] = step;
+        }
         child = Padding(
           padding: EdgeInsets.only(top: row.first ? 0 : 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              CompanionToolGroupCard(
-                key: ValueKey('companion-log-tool-group-${steps.first.toolEntry!.id}'),
-                entries: [for (final step in steps) step.toolEntry!],
-                onOpenRoom: _openRoom,
-              ),
-              for (final step in steps)
-                if (step.tool case final tool?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: _scoped(widget.richScope, step, ToolImages(view: tool)),
-                  ),
-            ],
+          child: CompanionToolGroupCard(
+            key: ValueKey('companion-log-tool-group-${steps.first.toolEntry!.id}'),
+            entries: [for (final step in steps) step.toolEntry!],
+            onOpenRoom: _openRoom,
+            expandedImagesBuilder: (entry) {
+              final step = stepsByEntry[entry];
+              final tool = step?.tool;
+              if (step == null || tool == null || !tool.hasImages) return null;
+              return _scoped(widget.richScope, step, ToolImages(view: tool));
+            },
           ),
         );
       } else {
@@ -1916,17 +1915,11 @@ class _Steps extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final step in steps) _Narration(entry: step, first: false, images: false),
+                  for (final step in steps) _Narration(entry: step, first: false, images: true, richScope: richScope),
                 ],
               ),
             ),
           ),
-          for (final step in steps)
-            if (step.tool case final tool?)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: _scoped(richScope, step, ToolImages(view: tool)),
-              ),
         ],
       ),
     );
@@ -2011,18 +2004,15 @@ class _LogLine extends StatelessWidget {
     switch (entry.speaker) {
       case CompanionLogSpeaker.narration:
         if (entry.toolEntry case final toolEntry?) {
+          final tool = entry.tool;
           return Padding(
             padding: EdgeInsets.only(top: first ? 0 : 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                CompanionToolCard(entry: toolEntry, onOpenRoom: onOpenRoom),
-                if (entry.tool case final tool?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: _scoped(richScope, entry, ToolImages(view: tool)),
-                  ),
-              ],
+            child: CompanionToolCard(
+              entry: toolEntry,
+              onOpenRoom: onOpenRoom,
+              expandedImagesBuilder: tool != null && tool.hasImages
+                  ? (_) => _scoped(richScope, entry, ToolImages(view: tool))
+                  : null,
             ),
           );
         }

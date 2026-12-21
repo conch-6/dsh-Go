@@ -216,12 +216,17 @@ class CompanionToolCard extends StatefulWidget {
     super.key,
     required this.entry,
     this.onOpenRoom,
+    this.expandedImagesBuilder,
     this.initiallyExpanded = false,
     this.nested = false,
   });
 
   final CompanionToolEntry entry;
   final ValueChanged<String>? onOpenRoom;
+
+  /// Optional lazy builder for tool-output image previews, invoked only when
+  /// the expanded body is built so collapsed tool folds never leak images.
+  final Widget? Function(BuildContext context)? expandedImagesBuilder;
   final bool initiallyExpanded;
 
   /// Slightly lighter visual weight when placed inside [CompanionToolGroupCard].
@@ -365,6 +370,7 @@ class _CompanionToolCardState extends State<CompanionToolCard> {
               entry: entry,
               onOpenRoom: canTapRoom ? () => widget.onOpenRoom!(entry.resolvedRoomId!) : null,
               openRoomLabel: l10n.companionToolOpenRoom,
+              expandedImagesBuilder: widget.expandedImagesBuilder,
             ),
           ),
         ],
@@ -843,11 +849,13 @@ class CompanionToolGroupCard extends StatefulWidget {
     super.key,
     required this.entries,
     this.onOpenRoom,
+    this.expandedImagesBuilder,
     this.initiallyExpanded = false,
   });
 
   final List<CompanionToolEntry> entries;
   final ValueChanged<String>? onOpenRoom;
+  final Widget? Function(CompanionToolEntry entry)? expandedImagesBuilder;
   final bool initiallyExpanded;
 
   @override
@@ -870,6 +878,9 @@ class _CompanionToolGroupCardState extends State<CompanionToolGroupCard> {
       return CompanionToolCard(
         entry: entries.single,
         onOpenRoom: widget.onOpenRoom,
+        expandedImagesBuilder: widget.expandedImagesBuilder == null
+            ? null
+            : (_) => widget.expandedImagesBuilder!(entries.single),
         initiallyExpanded: widget.initiallyExpanded,
       );
     }
@@ -946,6 +957,7 @@ class _CompanionToolGroupCardState extends State<CompanionToolGroupCard> {
           )
         : ToolGlyph(name: hiveCount > 0 ? 'hive_look' : entries.first.name, size: 22);
 
+    final liveEntry = !_expanded ? activeEntry : null;
     return GlassSurface(
       key: const ValueKey('companion-tool-group-card'),
       tier: GlassTier.card,
@@ -1016,13 +1028,16 @@ class _CompanionToolGroupCardState extends State<CompanionToolGroupCard> {
               ),
             ),
           ),
-          if (!_expanded && activeEntry != null)
+          if (liveEntry != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
               child: CompanionToolCard(
-                key: ValueKey('companion-tool-group-live-${activeEntry.id}'),
-                entry: activeEntry,
+                key: ValueKey('companion-tool-group-live-${liveEntry.id}'),
+                entry: liveEntry,
                 onOpenRoom: widget.onOpenRoom,
+                expandedImagesBuilder: widget.expandedImagesBuilder == null
+                    ? null
+                    : (_) => widget.expandedImagesBuilder!(liveEntry),
                 nested: true,
               ),
             ),
@@ -1043,6 +1058,9 @@ class _CompanionToolGroupCardState extends State<CompanionToolGroupCard> {
                         key: ValueKey('companion-tool-group-item-${entry.id}'),
                         entry: entry,
                         onOpenRoom: widget.onOpenRoom,
+                        expandedImagesBuilder: widget.expandedImagesBuilder == null
+                            ? null
+                            : (_) => widget.expandedImagesBuilder!(entry),
                         nested: true,
                       ),
                   ],
@@ -1361,11 +1379,17 @@ class _ToneTag extends StatelessWidget {
 }
 
 class _ExpandedBody extends StatelessWidget {
-  const _ExpandedBody({required this.entry, required this.onOpenRoom, required this.openRoomLabel});
+  const _ExpandedBody({
+    required this.entry,
+    required this.onOpenRoom,
+    required this.openRoomLabel,
+    this.expandedImagesBuilder,
+  });
 
   final CompanionToolEntry entry;
   final VoidCallback? onOpenRoom;
   final String openRoomLabel;
+  final Widget? Function(BuildContext context)? expandedImagesBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -1374,12 +1398,23 @@ class _ExpandedBody extends StatelessWidget {
     final scheme = theme.colorScheme;
     final dsh = DshColors.of(context);
     final dark = theme.brightness == Brightness.dark;
+    final expandedImages = expandedImagesBuilder?.call(context);
 
     // Host tools (bash / edit / read / grep / ...) reuse the full chat ToolDetail.
     if (entry.toolView != null && entry.isHostTool) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-        child: ToolDetail(view: entry.toolView!),
+        child: expandedImages == null
+            ? ToolDetail(view: entry.toolView!)
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  ToolDetail(view: entry.toolView!, showImages: false),
+                  expandedImages,
+                ],
+              ),
       );
     }
 
@@ -1472,6 +1507,7 @@ class _ExpandedBody extends StatelessWidget {
                     ),
                   ),
                 ),
+              ?expandedImages,
               if (onOpenRoom != null)
                 Align(
                   alignment: AlignmentDirectional.centerEnd,

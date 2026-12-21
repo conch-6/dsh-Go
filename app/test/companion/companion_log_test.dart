@@ -1213,4 +1213,52 @@ void main() {
     expect(entries[2].toolEntry!.resolvedRoomTitle, '登录重构');
     expect(entries[2].toolEntry!.canOpenRoom, isTrue);
   });
+
+  testWidgets('collapsed companion tool cards keep tool images inside their fold until expanded (#3613)', (
+    tester,
+  ) async {
+    final entries = companionLogFromChat(const [
+      ToolChatItem(
+        callId: 'c-img-1',
+        name: 'generate_image',
+        arguments: '{"prompt":"blue whale"}',
+        status: ToolStatus.succeeded,
+        seq: 11,
+        resultParts: [ImagePart(ImageAttachment(attachmentId: 'img-1', mediaType: 'image/png', bytes: 10, name: 'a.png'))],
+      ),
+    ]);
+    final scoped = <String>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: buildDarkTheme(),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          locale: const Locale('zh'),
+          home: Scaffold(
+            body: CompanionLog(
+              entries: entries,
+              name: '小鲸',
+              onClose: () {},
+              layout: CompanionLogLayout.half,
+              richScope: (entry, child) {
+                scoped.add('tool:${entry.tool?.item.seq}');
+                return const SizedBox(key: ValueKey('scoped-tool-images'), height: 40);
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Collapsed by default: tool images must NOT render outside the tool card.
+    expect(find.byKey(const ValueKey('scoped-tool-images')), findsNothing);
+    expect(scoped, isEmpty);
+
+    // Expanding the tool card reveals the scoped tool images inside it.
+    await tester.tap(find.byKey(const ValueKey('companion-tool-header-c-img-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('scoped-tool-images')), findsOneWidget);
+    expect(scoped.toSet(), {'tool:11'});
+  });
 }
