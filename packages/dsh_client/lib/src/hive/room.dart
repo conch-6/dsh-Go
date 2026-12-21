@@ -185,6 +185,9 @@ class RoomTask {
   String rev = '';
   int time = 0;
 
+  /// Optional claims from the member. Only [made] describes files located by the Host.
+  JsonMap? report;
+
   /// The files it made, as the member that finished it listed them; empty when none.
   List<RoomMade> get made => [
     for (final file in _made)
@@ -220,6 +223,8 @@ class RoomTask {
           step = asInt(value) ?? step;
         case 'result':
           result = asString(value);
+        case 'report':
+          report = asMap(value);
         case 'question':
           question = asString(value);
         case 'options':

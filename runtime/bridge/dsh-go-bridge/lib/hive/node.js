@@ -32,6 +32,8 @@ import { Feed, newId, sizeOf } from './feed.js';
 // making whatever comes next wait longer than DELAY. Messages do not queue behind it.
 const CHUNK = 16 * 1024, DELAY = 150, LEAST = 2 * 1024, MOST = 1024 * 1024, MESSAGES = 64 * 1024;
 const FORGET = 10 * 60_000; // a node out of reach this long is no longer told about
+// Immutable body feeds are pull-only. Only a mailbox is created by a reader and trimmed by ACKs.
+const mailbox = name => name.startsWith('to/') && !name.includes('/body/');
 const split = feed => { const i = feed.indexOf('/'); return [feed.slice(0, i), feed.slice(i + 1)]; };
 
 export class Node {
@@ -282,7 +284,7 @@ export class Node {
   // ── serving ────────────────────────────────────────────────────────────────
 
   #serve(link, ch, name, from = {}) {
-    const [owner, own] = split(name), mine = owner === this.id, addressed = own.startsWith('to/');
+    const [owner, own] = split(name), mine = owner === this.id, addressed = mailbox(own);
     if (!this.may(link.peer, name) || (mine && !addressed && !this.feeds.has(own))) return link.post(['data', ch, null]);
     const copy = mine ? undefined : this.#copy(name, from);
     const feed = copy?.feed ?? this.feed(own);
@@ -311,7 +313,7 @@ export class Node {
 
   /** This node's copy of another's feed, reaching back at least as far as this reader needs. */
   #copy(name, from) {
-    const relay = split(name)[1].startsWith('to/'), held = this.copies.get(name);
+    const relay = mailbox(split(name)[1]), held = this.copies.get(name);
     if (held) {
       const { feed, sub } = held, need = feed.agrees(from) ? from.after ?? 0 : 0;
       if (need >= feed.floor) return held;

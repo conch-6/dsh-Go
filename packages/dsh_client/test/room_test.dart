@@ -52,6 +52,40 @@ void main() {
     });
   }
 
+  test('a reported file or check is distinct from files found by the Host', () {
+    final log = RoomLog();
+    final report = {
+      'summary': 'done',
+      'changed': ['a.txt'],
+      'checks': [
+        {'name': 'build', 'state': 'passed'},
+      ],
+    };
+    log.know(
+      RoomRecord.fromJson({
+        'id': 'r1',
+        'at': [1, 'A'],
+        'time': 1,
+        'by': 'agent',
+        'add': {'id': 't1', 'title': 'test'},
+      })!,
+    );
+    log.know(
+      RoomRecord.fromJson({
+        'id': 'r2',
+        'at': [2, 'A'],
+        'time': 2,
+        'by': 'agent',
+        'task': 't1',
+        'on': 'r1',
+        'change': {'state': 'done', 'result': 'ok', 'report': report},
+      })!,
+    );
+    final task = log.view().tasks['t1']!;
+    expect(task.report, report);
+    expect(task.made, isEmpty);
+  });
+
   test('a room can be seen as it was', () {
     final log = RoomLog();
     for (final json in recordings.first['records'] as List) {

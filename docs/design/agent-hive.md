@@ -6,8 +6,8 @@ Claude、Codex、DSH 和其他 Agent 地位相同，在同一台主机上、在�
 |---|---|---|
 | 流 | 设备之间怎样把内容送到、断线后怎样接上 | `lib/hive/feed.js`、`node.js`，App 侧 `hive/feed.dart`、`node.dart` |
 | 交谈 | Agent 怎样互相提问而不卡死 | `lib/agents/peers.js`、`peer-tools.js`、`peer-server.js` |
-| 设备之间 | 别的主机上的 Agent 怎样成为其中一员 | `lib/agents/neighbours.js` |
-| 群 | 几个 Agent 怎样一起做一件事 | `lib/hive/room.js`、`lib/agents/rooms.js`，App 侧 `hive/room.dart` |
+| 设备之间 | 别的主机上的 Agent 怎样成为其中一员 | `lib/agents/neighbours.js`、`peer-bodies.js` |
+| 群 | 几个 Agent 怎样一起做一件事 | `lib/hive/room.js`、`lib/agents/rooms.js`、`room-sync.js`、`room-view.js`，App 侧 `hive/room.dart` |
 | 界面 | 让人看懂、能插手 | `app/lib/ui/hive/`、`app/lib/ui/chat/widgets/peer_message.dart` |
 
 `lib/` 在 `runtime/agent-host` 和 `runtime/bridge/dsh-go-bridge` 各有一份，内容必须相同；桥多一个 `dsh-peer.js`，让 DSH 会话也成为其中一员。电脑上没有桥，DSH 用自己的 ACP 模式（`dsh --profile acp`）加入，在列表里是 `acp:dsh`；已经有桥的主机不再列它。
@@ -21,10 +21,12 @@ Claude、Codex、DSH 和其他 Agent 地位相同，在同一台主机上、在�
 | `['node', id, seq, links, boot]` | 节点的名片，更新时转发 |
 | `['open', ch, feed, {epoch, after, mark, done}]` | 从某个位置开始读 `节点/名字` |
 | `['data', ch, entries, {head, epoch, floor}?]` | 内容；带 `epoch` 表示从头来；`entries` 为 `null` 表示没有这条流 |
-| `['ack', ch, epoch, done]` | 到这里为止都处理完了 |
+| `['ack', ch, epoch, done]` | 流接收到这个位置，Agent 接手和任务完成另有回执 |
 | `['close', ch]` | 不读了 |
 
 条目是 `[位置, 内容, 备注?]`。备注 `k` 是键，`x: k` 取代这个键以前的所有条目，所以读得慢的一方只收到仍然有用的。落盘的流还带写入者这次运行的标记 `b`：位置和标记都相同，两份拷贝才算一致。
+
+链路按条目序列化后的 UTF-8 字节数计算在途预算，中文和表情也按实际字节计。控制消息使用独立的信箱预算，正文分块与普通流共享带宽。
 
 App 在 Agent 通道上发 `{op:"link", node}`，主机回 `{node}`，之后同一个连接上的数组就是帧。Remote 走 `agentBackends/watch` 的 `{node}` 和 `agentBackends/call` 的 `{op:"frames"}`。旧主机回 `unknown-op`，App 改用原来的附着方式。
 
@@ -64,16 +66,24 @@ App 在 Agent 通道上发 `{op:"link", node}`，主机回 `{node}`，之后同�
 | `codex/<会话>@k3f9a` | 接着那一次 |
 | `room/<群>/<成员>@k3f9a` | 群里在那台主机上的成员 |
 
-主机之间用节点消息（`to/…`）说这些：
+主机也可以用 `remote/client-hive.js` 经 Remote 的 Agent 通道连到其他主机。`here.features` 按能力分别协商，`receipts`、`bodies`、`seatSession`、`roomSync` 值为 `1` 时支持对应行为。缺少字段时使用旧协议。
+
+主机之间的消息写入 `to/<接收节点>`。
 
 | 消息 | 含义 |
 |---|---|
-| `{ask, from, label, to, folder, text, limit}` | 这边有 Agent 提问 |
-| `{opened, to}` | 对方接在哪个会话上 |
+| `{ask, from, label, to, folder, text, limit, root?, parent?}` | 一次提问，`root` 与 `parent` 分别标明提问链起点与上级请求 |
+| `{opened, to}` | 对方将提问分配到哪个会话 |
+| `{accepted}` | 驱动已接手，或运行中的 Agent 通过 `wait` 取走问题 |
 | `{answer, state, text, spent}` | 结果 |
-| `{withdraw}`、`{note, …}` | 撤回；留言 |
+| `{withdraw, confirm?}`、`{withdrawn, status}` | 撤回，以及按需返回的处理状态 |
+| `{note, …}` | 留言 |
 | `{room: {id, after, wake \| passed}}` | 叫醒你那边的成员；它这一轮没有接那件事。`after` 是发出时知道的最后一条记录，没收到它之前先不处理 |
 
+- 本地工具沿用 `a1` 等编号，跨机的 `ask` 带本次运行的节点 ID。应答原样带回收到的编号，接收方同时核对来源主机和运行实例。旧版发来的短编号仍原样应答。
+- 来自同一节点、发往同一会话地址的留言和提问按序准备。新开会话和不同目的地可并行。撤回直接标记准备中的请求并取消正在读取的正文。已有回答被驱动明确拒收时，留到下一次空闲通知或主动 `wait`。投递抛错且接手情况未知时不自动重发，发问者可用 `read` 取回答。
+- 显式撤回最多等 1.5 秒。`cancelled` 表示取消了排队的请求，`stopping` 表示已请求停止，`delivered` 表示反问已在另一个工作轮次中取走，该轮仍继续，`finished` 表示对端已无待处理请求。超时、断线或旧主机只能确认本地撤回。流的 `ack` 不保证 Agent 执行或持久化。
+- 双方支持 `bodies` 时，超过 16 KiB 的提问用 `content: {ref, length}` 代替 `text`，接收方先分块取齐再交给会话。超过 4,000 个 UTF-16 码元的回答只随消息发送首块和 `content`，`read` 再读全文并缓存在发问方。分块避开代理对，`length` 按 UTF-16 码元计。旧版仍接收完整文本。发送主机仅保留最近 32 份长回答，重启或淘汰后未取回的全文可能不可用，读取会明确报错。
 - 一次提问暂借剩余次数的一半（在途借出与实际已消耗分开记账，不推高群暂停阈值），答完、撤回或对端失联时归还，所以绕几台设备也不会越问越多。
 - 会话随主机的这次运行结束。主机以新的节点回来，或 30 分钟够不着，没答的提问就作废并告诉等它的一方，其名下未完任务放回群里。
 - 每台设备有自己的文件。没指定文件夹时，用那台设备上同名的、最近用过的，没有则在 `~/dsh-go-work` 下建专属子目录（不落进主目录）。
@@ -112,7 +122,11 @@ App 在 Agent 通道上发 `{op:"link", node}`，主机回 `{node}`，之后同�
 - 两台主机在断线时把同一件事派给了两个人，连上后按上面的规则留一条，另一位会被告知放下。
 - 「各想各的」（`each`）：每人一件同样的事，互相看不到结果；都答完后，第一个成员拿到全部回答，合成一个结论。
 
-`work` 的参数：`title`+`with` 开群；`add` 加任务；`take` 认领；`step` 报进度；`done` 完成（可附 `made`：这件事产出的文件，至多 12 个，相对成员的工作文件夹或绝对路径）；`drop` 放回；`ask`+`options` 请人决定。每次都返回当前的任务和上次之后的新消息；`details` 只给正在做或可以认领的那一位。
+`work` 的参数：`title`+`with` 开群；`add` 加任务；`take` 认领；`step` 报进度；`done` 完成（可附 `made`：这件事产出的文件，至多 12 个，相对成员的工作文件夹或绝对路径）；`drop` 放回；`ask`+`options` 请人决定。`details` 只给正在做或可以认领的那一位。
+
+新一轮唤醒返回完整任务板，同批次、同上下文的唤醒共用一份。连续修改任务时按席位对比可见内容，只回变化的任务和新消息，包含刚解除依赖的任务。空参数查询或指定 `full: true` 可取全量。`with` 指定远端会话时，主机按原会话绑定或恢复。旧主机不支持精确绑定时会提示更新，仍可按 Agent 名称邀请。
+
+`done` 可附 `report`，含可选的 `summary`、`changed` 文件名列表、`checks` 检查列表和 `remaining` 待办列表。每项检查带 `name` 与 `state`（`passed`、`failed` 或 `skipped`）。序列化后最多 4,000 个 UTF-16 码元。`read` 把成员自述与主机查到的 `made` 文件分开列出。
 
 任务完成时，主机把 `made` 里真实存在的普通文件记成任务改动里的 `made: [{path, size, host}]`：`path` 在工作文件夹内时是相对路径（正斜杠），否则是绝对路径；`host` 同附件的 `host`，是字节所在的主机；记录里没有字节，找不到的路径不记，`work` 的回复里会说一声，任务照样完成。
 
@@ -122,9 +136,14 @@ App 在 Agent 通道上发 `{op:"link", node}`，主机回 `{node}`，之后同�
 
 | 流 | 内容 |
 |---|---|
-| `节点/hive` | `{here:{id,name,agents,sessions}}`，以及每个群一条 `{room,title,cwd}`；在忙的会话带 `doing:{name,args}`，是它正在调用的工具和对象（文件、命令、查询，每项最多 200 字）；超过 90 秒没有任何动静的带 `still`，是最后一次动静的时间 |
+| `节点/hive` | `{here:{id,name,agents,sessions,features?}}`，以及每个群一条 `{room,title,cwd,nodes,sync?}`；在忙的会话带 `doing:{name,args}`，是它正在调用的工具和对象（文件、命令、查询，每项最多 200 字）；超过 90 秒没有任何动静的带 `still`，是最后一次动静的时间 |
 | `节点/talk` | 群外的来往：`{time,from,to,kind,text,ask?}`，`kind` 为 `ask`、`answer`、`silent`、`note`；留最近 500 条 |
-| `节点/t/<群>` | 群的全部记录 |
+| `节点/t/<群>` | App 和旧主机读取的群记录，普通聊天保留最近 500 条，任务各分支仍保留 |
+| `节点/t/<群>/log` | 跨机群的完整记录，供新主机加入和断线补齐 |
+| `节点/t/<群>/live` | 与 `log` 共用流版本和位置，实时转发本机写入和原作者不可达的记录 |
+| `节点/to/<接收节点>/body/<ref>` | 按需订阅的正文，允许重复读取，收到 ACK 后仍按正文生命周期保留 |
+
+群索引带 `sync: 1` 时，主机先读 `log` 到已知末尾，再从同一位置接 `live`。只推进连续收到的检查点。原作者掉线时从可达副本补齐，重连时从对端补齐，重复记录按 ID 去重。遇到旧索引或没有新流的主机，仍订阅 `t/<群>`，此时断线补齐受普通聊天窗口限制。
 
 会话在等人决定的事放在它的 `asks` 里（没有就没有这个字段；`waiting` 照旧）：`{id, kind: 'permission' | 'question', title, text?, options: [{id, label, kind}], free}`。权限的 `kind` 是 Agent 自己给的（`allow-once`、`allow-always`、`reject`），问题的选项是 `choice`；`free` 表示问题也收人自己的话。多个部分的问题一次只给一个，`id` 是 `<请求>#<第几个>`，答完下一个才出现。在这里答了、在 Agent 自己的对话里答了、伴侣答了、这一轮结束或会话没了，`asks` 里的就没了；后一个答案不算错，什么也不做。登录用的密钥和链接不在其中。主机来源：外部 Agent（Claude、Codex、ACP 的 `acp:dsh`）由 `hub.js` 从 `permission.request`、`question.request` 记下；手机上 DSH 自己的会话由 `dsh-peer.js` 站在 `approval/request`、`user-questions/request` 链的最前面记下，再原样传下去，两边谁先答谁算。
 
@@ -171,7 +190,6 @@ App 在 Agent 通道上发 `{op:"link", node}`，主机回 `{node}`，之后同�
 
 ## 现在还没有的
 
-- 主机之间直接相连：现在要经过开着 App 的手机。
 - 设备之间传文件。到时按这条规矩做：**发出去不等于到了**。文件的描述带内容的摘要，哪台主机存下并核对过，由那台主机自己记一笔；`ack` 只说明记录收到了，任务的「完成」只说明做的人说做完了，都不能当成文件已经在对方设备上。现在 `files` 里的 `host` 就是这个意思的雏形。
 - 朋友的设备。
 - 各成员用各自的工作区；现在靠约定「不同的任务不碰同样的文件」。
@@ -180,7 +198,7 @@ App 在 Agent 通道上发 `{op:"link", node}`，主机回 `{node}`，之后同�
 
 ```sh
 node --test runtime/tests/hive-*.test.mjs runtime/tests/room-conformance.test.mjs \
-  runtime/tests/agent-peers.test.mjs runtime/tests/agent-rooms.test.mjs runtime/tests/agent-neighbours.test.mjs
+  runtime/tests/agent-peers.test.mjs runtime/tests/agent-rooms.test.mjs runtime/tests/agent-neighbours.test.mjs runtime/tests/agent-room-members.test.mjs
 (cd packages/dsh_client && dart test test/hive_test.dart test/room_test.dart test/hive_watch_test.dart)
 (cd app && flutter test test/hive)
 ```

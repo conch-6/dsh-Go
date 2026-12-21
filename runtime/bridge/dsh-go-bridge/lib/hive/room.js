@@ -36,6 +36,7 @@ export class RoomLog {
   records = new Map();
   clock = 0;
   #board;
+  #sorted;
 
   constructor(node) {
     this.node = node;
@@ -51,12 +52,13 @@ export class RoomLog {
     if (this.records.has(record.id)) return false;
     this.records.set(record.id, record);
     this.clock = Math.max(this.clock, record.at[0]);
-    this.#board = undefined;
+    this.#sorted = undefined;
+    if (record.add || record.on) this.#board = undefined;
     return true;
   }
 
   all() {
-    return [...this.records.values()].sort(before);
+    return this.#sorted ??= [...this.records.values()].sort(before);
   }
 
   get about() {
