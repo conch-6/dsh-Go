@@ -57,6 +57,7 @@ import { DEFAULT_MODE_OPTION, isAutoApprovablePermission, isBypassMode, SessionM
 import { SessionSettings } from './session-settings.js';
 import { FileUploads } from './file-upload.js';
 import { readInstructionFile, writeInstructionFile } from './instruction-files.js';
+import { normalizeCatalogRows } from './catalog-filter.js';
 import { newId } from '../hive/feed.js';
 import { Node } from '../hive/node.js';
 
@@ -1182,17 +1183,11 @@ export class AgentHub {
         await this.#channelOp(channels =>
           channels.syncGatewayForBackend(backendId, target => this.#ensureGateway(target)));
       }
-      const query = backend.catalog.list(cwd ? { cwd } : { allProjects: true });
+      const query = backend.catalog.list(cwd ? { cwd } : { allProjects: true })
+        .then(raw => normalizeCatalogRows(raw, { backendId, cwd }));
       const querying = query.catch(() => {}).finally(() => this.#querying.delete(querying));
       this.#querying.add(querying);
-      const rows = (await query).map(row => ({
-        id: row.id,
-        title: row.title?.text ?? '',
-        cwd: row.cwd,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        model: row.model,
-      }));
+      const rows = await query;
       if (current() && sequence > entry.committed) {
         entry.rows = rows;
         entry.committed = sequence;
