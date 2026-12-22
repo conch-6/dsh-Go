@@ -25,6 +25,7 @@ import 'hive_bits.dart';
 import 'hive_how.dart';
 import 'hive_member_config_sheet.dart';
 import 'hive_mode_badge.dart';
+import 'new_room_who.dart';
 
 /// The room opened, once it is there; null when the person left it.
 Future<String?> showNewRoomSheet(BuildContext context) =>
@@ -43,21 +44,21 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
 
   /// Draft members in the order they were added; null before the first user edit
   /// (defaults to up to 3 agents on the preferred device).
-  List<_DraftMember>? _drafts;
+  List<RoomDraftMember>? _drafts;
 
   /// Draft member ids that start on the opening prompt at once.
   Set<int> _firstIds = const {};
 
   bool _each = false, _opening = false;
 
-  String _modeOf(_DraftMember member) {
+  String _modeOf(RoomDraftMember member) {
     if (member.mode case final chosen? when chosen.isNotEmpty) return chosen;
     final saved = member.device.defaultModes[member.agent.id];
     if (saved != null && saved.isNotEmpty) return saved;
     return hiveDefaultModeFor(member.agent.id);
   }
 
-  String _displayName(List<_DraftMember> picked, _DraftMember member) {
+  String _displayName(List<RoomDraftMember> picked, RoomDraftMember member) {
     if (member.name case final custom? when custom.trim().isNotEmpty) return custom.trim();
     final base = hiveAgentName(member.agent.id, member.agent.label);
     final sameGroup = [
@@ -69,7 +70,7 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
     return '$base #$ordinal';
   }
 
-  String _configSummary(_DraftMember member) {
+  String _configSummary(RoomDraftMember member) {
     final parts = <String>[
       if (member.name != null && member.name!.trim().isNotEmpty) hiveAgentName(member.agent.id, member.agent.label),
       if (member.model != null && member.model!.trim().isNotEmpty) hiveShortModelLabel(member.model),
@@ -79,12 +80,11 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
     return parts.join(' · ');
   }
 
-  bool _sameBackend(_DraftMember a, _DraftMember b) =>
-      a.device.host == b.device.host && a.agent.id == b.agent.id;
+  bool _sameBackend(RoomDraftMember a, RoomDraftMember b) => a.device.host == b.device.host && a.agent.id == b.agent.id;
 
-  List<_DraftMember> _materialize(List<_DraftMember> current) {
+  List<RoomDraftMember> _materialize(List<RoomDraftMember> current) {
     if (_drafts != null) return List.of(current);
-    final seeded = <_DraftMember>[];
+    final seeded = <RoomDraftMember>[];
     final remappedFirst = <int>{};
     for (final member in current) {
       final id = _nextId++;
@@ -95,7 +95,11 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
     return seeded;
   }
 
-  Future<void> _pickMode(List<_DraftMember> current, _DraftMember member) async {
+  /// Where [member] is in [list], also right after everybody there got an id of their own.
+  int _indexOf(List<RoomDraftMember> list, RoomDraftMember member) =>
+      list.indexWhere((each) => each.id == member.id || (member.id < 0 && _sameBackend(each, member)));
+
+  Future<void> _pickMode(List<RoomDraftMember> current, RoomDraftMember member) async {
     final chosen = await showHiveSeatModeSheet(
       context,
       agentId: member.agent.id,
@@ -105,13 +109,18 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
     if (chosen == null || !mounted) return;
     setState(() {
       final list = _materialize(current);
-      final idx = list.indexWhere((each) => each.id == member.id || (member.id < 0 && _sameBackend(each, member)));
+      final idx = _indexOf(list, member);
       if (idx >= 0) list[idx] = list[idx].copyWith(mode: chosen);
       _drafts = list;
     });
   }
 
-  Future<void> _editMember(List<_DraftMember> current, List<HiveSource> devices, bool across, _DraftMember member) async {
+  Future<void> _editMember(
+    List<RoomDraftMember> current,
+    List<HiveSource> devices,
+    bool across,
+    RoomDraftMember member,
+  ) async {
     final result = await showDraftHiveMemberSheet(
       context,
       devices: devices,
@@ -132,7 +141,7 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
     if (result == null || !mounted) return;
     setState(() {
       final updated = _materialize(current);
-      final pos = updated.indexWhere((each) => each.id == member.id || (member.id < 0 && _sameBackend(each, member)));
+      final pos = _indexOf(updated, member);
       if (pos < 0) return;
       final targetId = updated[pos].id;
       switch (result) {
@@ -150,13 +159,16 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
           );
         case HiveDraftMemberRemoved():
           updated.removeAt(pos);
-          _firstIds = {for (final id in _firstIds) if (id != targetId) id};
+          _firstIds = {
+            for (final id in _firstIds)
+              if (id != targetId) id,
+          };
       }
       _drafts = updated;
     });
   }
 
-  Future<void> _addMemberViaSheet(List<_DraftMember> current, List<HiveSource> devices, bool across) async {
+  Future<void> _addMemberViaSheet(List<RoomDraftMember> current, List<HiveSource> devices, bool across) async {
     if (current.length >= hiveMaxRoomSeats) return;
     final counts = <String, int>{};
     for (final member in current) {
@@ -173,7 +185,8 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
     );
     if (result is! HiveDraftMemberSaved || !mounted) return;
     final draft = result.draft;
-    final agent = draft.device.view.agents.where((a) => a.id == draft.agentId).firstOrNull ??
+    final agent =
+        draft.device.view.agents.where((a) => a.id == draft.agentId).firstOrNull ??
         (id: draft.agentId, label: draft.agentLabel);
     setState(() {
       final list = _materialize(current);
@@ -181,7 +194,7 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
         list.removeWhere((each) => each.device.host != draft.device.host);
       }
       list.add(
-        _DraftMember(
+        RoomDraftMember(
           id: _nextId++,
           device: draft.device,
           agent: agent,
@@ -196,13 +209,13 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
     });
   }
 
-  void _duplicateMember(List<_DraftMember> current, _DraftMember member) {
+  void _duplicateMember(List<RoomDraftMember> current, RoomDraftMember member) {
     if (current.length >= hiveMaxRoomSeats) return;
     Feel.tick();
     setState(() {
       final list = _materialize(current);
       list.add(
-        _DraftMember(
+        RoomDraftMember(
           id: _nextId++,
           device: member.device,
           agent: member.agent,
@@ -223,7 +236,7 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
   }
 
   /// The room lives on the device of the first member; others on different devices are named with theirs.
-  Future<void> _start(List<_DraftMember> picked, List<_DraftMember> starters) async {
+  Future<void> _start(List<RoomDraftMember> picked, List<RoomDraftMember> starters) async {
     if (_opening) return;
     Feel.press();
     setState(() => _opening = true);
@@ -232,7 +245,7 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
     final hostId = home.direct ? home.view.id : home.watch!.view.id;
     final far = [for (final member in picked) member.device].where((device) => device != home && device.host == active);
     final starterIds = {for (final member in starters) member.id};
-    String specOf(_DraftMember member) => (hostId.isEmpty ? member.device == home : member.device.view.id == hostId)
+    String specOf(RoomDraftMember member) => (hostId.isEmpty ? member.device == home : member.device.view.id == hostId)
         ? member.agent.id
         : '${member.agent.id}@${member.device.view.id}';
     final memberSpecs = [
@@ -276,68 +289,53 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
       for (final device in devices)
         for (final agent in device.view.agents) (device: device, agent: agent),
     ];
-    bool samePick(_Pick a, _Pick b) => a.device.host == b.device.host && a.agent.id == b.agent.id;
+    bool samePick(RoomPick a, RoomPick b) => a.device.host == b.device.host && a.agent.id == b.agent.id;
     // Where most can join, unless the person says otherwise.
     final preferred = devices.isEmpty
         ? null
         : devices.reduce((a, b) => b.view.agents.length >= a.view.agents.length ? b : a);
-    final rawPicked = _drafts ??
+    final rawPicked =
+        _drafts ??
         [
           if (preferred != null)
             for (final (i, pick) in all.where((p) => p.device == preferred).take(3).indexed)
-              _DraftMember(id: -(i + 1), device: pick.device, agent: pick.agent),
+              RoomDraftMember(id: -(i + 1), device: pick.device, agent: pick.agent),
         ];
-    final picked = <_DraftMember>[
+    final picked = <RoomDraftMember>[
       for (final member in rawPicked)
         if (all.where((each) => samePick(each, (device: member.device, agent: member.agent))).firstOrNull
             case final live?)
           member.copyWith(device: live.device, agent: live.agent),
     ];
 
-    int countOf(_Pick pick) =>
-        picked.where((each) => each.device.host == pick.device.host && each.agent.id == pick.agent.id).length;
-
-    void toggle(_Pick pick) => setState(() {
+    void add(RoomPick pick) => setState(() {
       final list = _materialize(picked);
-      final on = list.any((each) => each.device.host == pick.device.host && each.agent.id == pick.agent.id);
-      if (on) {
-        final removedIds = {
-          for (final each in list)
-            if (each.device.host == pick.device.host && each.agent.id == pick.agent.id) each.id,
-        };
-        list.removeWhere((each) => removedIds.contains(each.id));
-        _firstIds = {for (final id in _firstIds) if (!removedIds.contains(id)) id};
-      } else {
-        if (!across) {
-          final kept = list.where((each) => each.device.host == pick.device.host).toList();
-          list
-            ..clear()
-            ..addAll(kept);
-          final keptIds = {for (final each in list) each.id};
-          _firstIds = {for (final id in _firstIds) if (keptIds.contains(id)) id};
-        }
-        if (list.length < hiveMaxRoomSeats) {
-          list.add(_DraftMember(id: _nextId++, device: pick.device, agent: pick.agent));
-        }
+      // Kept to one device, somebody from another starts it over there.
+      if (!across) list.removeWhere((each) => each.device.host != pick.device.host);
+      final here = {for (final each in list) each.id};
+      _firstIds = _firstIds.intersection(here);
+      if (list.length < hiveMaxRoomSeats) {
+        list.add(RoomDraftMember(id: _nextId++, device: pick.device, agent: pick.agent));
       }
       _drafts = list;
     });
+    void drop(RoomDraftMember member) => setState(() {
+      final list = _materialize(picked), at = _indexOf(list, member);
+      if (at >= 0) _firstIds = _firstIds.difference({list.removeAt(at).id});
+      _drafts = list;
+    });
 
-    final cwd = ref.watch(agentNewChatCwdProvider), spread = {for (final member in picked) member.device.host}.length > 1;
+    final cwd = ref.watch(agentNewChatCwdProvider),
+        spread = {for (final member in picked) member.device.host}.length > 1;
     final head = theme.textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant);
     final quiet = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
-    Widget part(String title, Widget child, {Widget? trailing}) => Padding(
-      padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset + 4, 16, SheetTitleBar.inset + 4, 0),
+    Widget part(String title, Widget child) => Padding(
+      padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 20, SheetTitleBar.inset, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text(title, style: head)),
-              ?trailing,
-            ],
-          ),
+          Text(title, style: head),
           child,
         ],
       ),
@@ -353,9 +351,6 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
         .skip(1)
         .map((member) => _displayName(picked, member))
         .join(l10n.localeName.startsWith('zh') ? '、' : ', ');
-
-    // Keep first-instance mode badge keys stable for single-instance lookups while uniquely keying duplicates.
-    final seenModeKeys = <String>{};
 
     return SafeArea(
       top: false,
@@ -401,171 +396,40 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
                   ],
                 ),
               ),
-              part(
-                l10n.hiveNewRoomWho,
-                Column(
-                  key: const ValueKey('new-room-who'),
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
-                  children: [
-                    for (final device in devices) ...[
-                      if (devices.length > 1)
-                        Row(
-                          spacing: 6,
-                          children: [
-                            Icon(device.mobile ? AppIcons.thisPhone : AppIcons.computer, size: 14, color: quiet?.color),
-                            Flexible(
-                              child: Text(device.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet),
-                            ),
-                          ],
-                        ),
-                      Padding(
-                        padding: EdgeInsets.only(bottom: device == devices.last ? 0 : 4),
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final pick in all.where((each) => each.device == device))
-                              () {
-                                final count = countOf(pick);
-                                final baseName = hiveAgentName(pick.agent.id, pick.agent.label);
-                                return HiveKey(
-                                  label: count > 1 ? '$baseName ×$count' : baseName,
-                                  leading: HiveMark(pick.agent.id, name: pick.agent.label),
-                                  on: count > 0,
-                                  height: 36,
-                                  onTap: () => toggle(pick),
-                                );
-                              }(),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+              // Who could join, and who does: one list, set up where they stand.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 20, SheetTitleBar.inset, 2),
+                child: Text(l10n.hiveNewRoomWho, style: head),
               ),
-              // Per-member setup: each instance has independent name, model, effort, cwd, and permission mode.
-              if (picked.isNotEmpty)
-                part(
-                  l10n.hiveNewRoomMembers,
-                  HivePane(
-                    key: const ValueKey('new-room-modes'),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (index, member) in picked.indexed) ...[
-                            if (index > 0)
-                              Divider(
-                                height: 1,
-                                thickness: 0.5,
-                                indent: 12,
-                                endIndent: 12,
-                                color: dsh.textTertiary.withValues(alpha: 0.2),
-                              ),
-                            () {
-                              final label = _displayName(picked, member);
-                              final summary = _configSummary(member);
-                              final baseKey = '${member.device.view.id}/${member.agent.id}';
-                              final badgeKey = seenModeKeys.add(baseKey)
-                                  ? 'new-room-mode-$baseKey'
-                                  : 'new-room-mode-$baseKey#${member.id}';
-                              final baseAgent = hiveAgentName(member.agent.id, member.agent.label);
-                              return InkWell(
-                                key: ValueKey('new-room-member-${member.id}'),
-                                onTap: () => unawaited(_editMember(picked, devices, across, member)),
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
-                                  child: Row(
-                                    spacing: 8,
-                                    children: [
-                                      HiveMark(member.agent.id, name: member.agent.label, size: 22),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          spacing: 2,
-                                          children: [
-                                            Text.rich(
-                                              TextSpan(
-                                                children: [
-                                                  TextSpan(
-                                                    text: label,
-                                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                                      fontWeight: FontWeight.w500,
-                                                    ),
-                                                  ),
-                                                  if (spread)
-                                                    TextSpan(
-                                                      text: ' · ${member.device.name}',
-                                                      style: quiet,
-                                                    ),
-                                                ],
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                            Text(
-                                              summary.isNotEmpty ? summary : l10n.hiveNewRoomTapToConfigure,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: theme.textTheme.labelSmall?.copyWith(
-                                                color: summary.isNotEmpty ? scheme.onSurfaceVariant : dsh.textTertiary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      HiveModeBadge(
-                                        key: ValueKey(badgeKey),
-                                        mode: _modeOf(member),
-                                        memberName: label,
-                                        onTap: () => unawaited(_pickMode(picked, member)),
-                                      ),
-                                      if (picked.length < hiveMaxRoomSeats)
-                                        IconButton(
-                                          key: ValueKey('new-room-add-another-${member.id}'),
-                                          tooltip: l10n.hiveNewRoomAddAnother(baseAgent),
-                                          iconSize: 15,
-                                          visualDensity: VisualDensity.compact,
-                                          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-                                          padding: EdgeInsets.zero,
-                                          color: scheme.onSurfaceVariant,
-                                          onPressed: () => _duplicateMember(picked, member),
-                                          icon: const Icon(AppIcons.add),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            }(),
-                          ],
-                        ],
+              NewRoomWho(
+                key: const ValueKey('new-room-who'),
+                devices: devices,
+                picked: picked,
+                nameOf: (member) => _displayName(picked, member),
+                aboutOf: _configSummary,
+                modeOf: _modeOf,
+                full: picked.length >= hiveMaxRoomSeats,
+                onAdd: add,
+                onDrop: drop,
+                onMode: (member) => unawaited(_pickMode(picked, member)),
+                onSetUp: (member) => unawaited(_editMember(picked, devices, across, member)),
+                onAnother: (member) => _duplicateMember(picked, member),
+              ),
+              if (devices.isNotEmpty && picked.isNotEmpty)
+                picked.length < hiveMaxRoomSeats
+                    ? _More(
+                        key: const ValueKey('new-room-add-member'),
+                        label: l10n.roomAddMember,
+                        onTap: () => unawaited(_addMemberViaSheet(picked, devices, across)),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 8, SheetTitleBar.inset, 0),
+                        child: Text(
+                          l10n.hiveRoomSeatLimitReached(hiveMaxRoomSeats),
+                          key: const ValueKey('new-room-seat-limit'),
+                          style: theme.textTheme.labelMedium?.copyWith(color: dsh.textTertiary),
+                        ),
                       ),
-                    ),
-                  ),
-                  trailing: devices.isNotEmpty
-                      ? picked.length < hiveMaxRoomSeats
-                            ? TextButton.icon(
-                                key: const ValueKey('new-room-add-member'),
-                                style: TextButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  minimumSize: const Size(0, 28),
-                                  textStyle: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-                                ),
-                                onPressed: () => unawaited(_addMemberViaSheet(picked, devices, across)),
-                                icon: const Icon(AppIcons.addMember, size: 14),
-                                label: Text(l10n.roomAddMember),
-                              )
-                            : Text(
-                                l10n.hiveRoomSeatLimitReached(hiveMaxRoomSeats),
-                                key: const ValueKey('new-room-seat-limit'),
-                                style: theme.textTheme.labelSmall?.copyWith(color: dsh.textTertiary),
-                              )
-                      : null,
-                ),
               // Who starts on it, when there is somebody to leave out.
               ExpandReveal(
                 open: !_each && picked.length > 1,
@@ -579,7 +443,10 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
                       for (final member in picked)
                         HiveKey(
                           label: _displayName(picked, member),
-                          leading: HiveMark(member.agent.id, name: member.agent.label),
+                          leading: Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 4),
+                            child: HiveGlyph(member.agent.id, name: member.agent.label, size: 17),
+                          ),
                           on: starters.any((each) => each.id == member.id),
                           height: 36,
                           onTap: () => setState(() {
@@ -599,28 +466,42 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
                   ),
                 ),
               ),
-              part(
-                l10n.hiveNewRoomWhere,
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 18, SheetTitleBar.inset, 0),
+                child: Row(
+                  spacing: 12,
                   children: [
-                    HiveKey(
-                      label: cwd == null || cwd.isEmpty ? l10n.hiveNewRoomHome : hiveFolderTail(cwd),
-                      leading: const Icon(AppIcons.folder, size: 17),
-                      height: 36,
-                      onTap: () => showWorkspaceSheet(
-                        context,
-                        onManage: () =>
-                            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WorkspacesPage())),
+                    Text(l10n.hiveNewRoomWhere, style: head),
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: HiveKey(
+                          label: cwd == null || cwd.isEmpty ? l10n.hiveNewRoomHome : hiveFolderTail(cwd),
+                          leading: Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 4),
+                            child: Icon(AppIcons.folder, size: 16, color: scheme.onSurfaceVariant),
+                          ),
+                          height: 36,
+                          onTap: () => showWorkspaceSheet(
+                            context,
+                            onManage: () =>
+                                Navigator.of(context)
+                                    .push(MaterialPageRoute<void>(builder: (_) => const WorkspacesPage())),
+                          ),
+                        ),
                       ),
                     ),
-                    if (spread) Text(l10n.hiveNewRoomElsewhere, style: quiet),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              ExpandReveal(
+                open: spread,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 6, SheetTitleBar.inset, 0),
+                  child: Text(l10n.hiveNewRoomElsewhere, textAlign: TextAlign.end, style: quiet),
+                ),
+              ),
+              const SizedBox(height: 22),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: SheetTitleBar.inset),
                 child: FilledButton(
@@ -655,52 +536,34 @@ class _NewRoomSheetState extends ConsumerState<_NewRoomSheet> {
   }
 }
 
-/// An agent and the device it is on.
-typedef _Pick = ({HiveSource device, ({String id, String label}) agent});
+/// The last line of the list: one more, set up before it joins.
+class _More extends StatelessWidget {
+  const _More({super.key, required this.label, required this.onTap});
 
-@immutable
-class _DraftMember {
-  const _DraftMember({
-    required this.id,
-    required this.device,
-    required this.agent,
-    this.name,
-    this.model,
-    this.effort,
-    this.cwd,
-    this.mode,
-  });
+  final String label;
+  final VoidCallback onTap;
 
-  final int id;
-  final HiveSource device;
-  final ({String id, String label}) agent;
-  final String? name;
-  final String? model;
-  final String? effort;
-  final String? cwd;
-  final String? mode;
-
-  _DraftMember copyWith({
-    int? id,
-    HiveSource? device,
-    ({String id, String label})? agent,
-    String? name,
-    bool clearName = false,
-    String? model,
-    bool clearModel = false,
-    String? effort,
-    bool clearEffort = false,
-    String? cwd,
-    bool clearCwd = false,
-    String? mode,
-  }) => _DraftMember(
-    id: id ?? this.id,
-    device: device ?? this.device,
-    agent: agent ?? this.agent,
-    name: clearName ? null : (name ?? this.name),
-    model: clearModel ? null : (model ?? this.model),
-    effort: clearEffort ? null : (effort ?? this.effort),
-    cwd: clearCwd ? null : (cwd ?? this.cwd),
-    mode: mode ?? this.mode,
-  );
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), scheme = theme.colorScheme;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: feelTap(onTap),
+        child: SizedBox(
+          height: 46,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: SheetTitleBar.inset),
+            child: Row(
+              spacing: 13,
+              children: [
+                SizedBox(width: 24, child: Icon(AppIcons.add, size: 17, color: scheme.primary)),
+                Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.primary)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

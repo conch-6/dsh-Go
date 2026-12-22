@@ -14773,6 +14773,36 @@ abstract class L10n {
   /// **'搜索聊天记录'**
   String get companionLogSearch;
 
+  /// No description provided for @companionLogLatest.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到最新'**
+  String get companionLogLatest;
+
+  /// No description provided for @companionLogProcess.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考与工具'**
+  String get companionLogProcess;
+
+  /// No description provided for @companionStarterDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'想跟你说说我今天'**
+  String get companionStarterDay;
+
+  /// No description provided for @companionStarterPlan.
+  ///
+  /// In zh, this message translates to:
+  /// **'帮我理一理今天要做的事'**
+  String get companionStarterPlan;
+
+  /// No description provided for @companionStarterTale.
+  ///
+  /// In zh, this message translates to:
+  /// **'随便讲点什么给我听'**
+  String get companionStarterTale;
+
   /// No description provided for @companionLogNoMatch.
   ///
   /// In zh, this message translates to:
@@ -15304,7 +15334,7 @@ abstract class L10n {
   /// No description provided for @companionMemoryScope.
   ///
   /// In zh, this message translates to:
-  /// **'保存在{host}，两种模式共用。你可以随时改或忘。'**
+  /// **'保存在{host}'**
   String companionMemoryScope(String host);
 
   /// No description provided for @companionMemoryAdd.
@@ -15352,7 +15382,7 @@ abstract class L10n {
   /// No description provided for @companionMemoryEmptyHint.
   ///
   /// In zh, this message translates to:
-  /// **'聊过的事她会慢慢记住；想让她特别记牢的，直接写在这里就行。'**
+  /// **'聊过的事，她会慢慢记住。'**
   String get companionMemoryEmptyHint;
 
   /// No description provided for @companionMemoryUnsupported.
@@ -15505,12 +15535,6 @@ abstract class L10n {
   /// **'她的模型'**
   String get companionModelTitle;
 
-  /// No description provided for @companionModelFullHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'看屏吐槽、整理记忆也用它'**
-  String get companionModelFullHint;
-
   /// No description provided for @companionModelFlash.
   ///
   /// In zh, this message translates to:
@@ -15630,12 +15654,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'电脑那边暂时接不了这次对话。检查连接和更新后再试，或在「对话方式」里换成轻量模式。'**
   String get companionHostUnavailable;
-
-  /// No description provided for @companionMenuRestartLightHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'开始新对话，保留旧记录'**
-  String get companionMenuRestartLightHint;
 
   /// No description provided for @companionMenuRestartLightConfirm.
   ///
@@ -15894,12 +15912,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'离开小屋她也在通知栏陪着你，可以直接回她一句。'**
   String get companionAlwaysOnHint;
-
-  /// No description provided for @companionAlwaysOnRunning.
-  ///
-  /// In zh, this message translates to:
-  /// **'她在通知栏里陪着你'**
-  String get companionAlwaysOnRunning;
 
   /// No description provided for @companionAlwaysOnNoNotify.
   ///
@@ -16956,6 +16968,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'你还没交代我什么事呢。'**
   String get companionTasksEmpty;
+
+  /// No description provided for @companionTasksEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟我说一句「明早九点叫我」就好。'**
+  String get companionTasksEmptyHint;
 
   /// No description provided for @companionTasksEarlier.
   ///
@@ -19469,6 +19487,30 @@ abstract class L10n {
   /// **'房间背景'**
   String get companionAppearanceBackdrop;
 
+  /// No description provided for @companionAppearanceTalk.
+  ///
+  /// In zh, this message translates to:
+  /// **'聊天样式'**
+  String get companionAppearanceTalk;
+
+  /// No description provided for @companionTalkPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'平铺'**
+  String get companionTalkPage;
+
+  /// No description provided for @companionTalkBubbles.
+  ///
+  /// In zh, this message translates to:
+  /// **'气泡'**
+  String get companionTalkBubbles;
+
+  /// No description provided for @companionTalkSample.
+  ///
+  /// In zh, this message translates to:
+  /// **'好呀。\n\n慢慢说，我听着呢。'**
+  String get companionTalkSample;
+
   /// No description provided for @companionBackdropTheme.
   ///
   /// In zh, this message translates to:
@@ -19570,12 +19612,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'绑定已有会话'**
   String get companionBindSessionTitle;
-
-  /// No description provided for @companionBindSessionHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'切回之前留在主机上的伙伴小屋对话'**
-  String get companionBindSessionHint;
 
   /// No description provided for @companionBindSessionSheetHint.
   ///
@@ -20248,12 +20284,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'显示思考与工具过程'**
   String get companionProcessShowTitle;
-
-  /// No description provided for @companionProcessShowHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'开启后在对话和舞台上展示她的思考过程与工具调用明细'**
-  String get companionProcessShowHint;
 
   /// No description provided for @companionProcessToggleShow.
   ///
@@ -27644,8 +27674,8 @@ abstract class L10n {
   /// No description provided for @hiveBackToNow.
   ///
   /// In zh, this message translates to:
-  /// **'{time} · 回到现在'**
-  String hiveBackToNow(String time);
+  /// **'回到现在'**
+  String get hiveBackToNow;
 
   /// No description provided for @hiveJustNow.
   ///
@@ -28256,7 +28286,7 @@ abstract class L10n {
   /// No description provided for @hiveNewRoomSplit.
   ///
   /// In zh, this message translates to:
-  /// **'{agent} 先看怎么分，别的来认领。可按成员单独设置权限，进群后也能随时改。'**
+  /// **'{agent} 先看怎么分，别的来认领。'**
   String hiveNewRoomSplit(String agent);
 
   /// No description provided for @hiveNewRoomFirst.
@@ -28268,13 +28298,13 @@ abstract class L10n {
   /// No description provided for @hiveNewRoomSplitWith.
   ///
   /// In zh, this message translates to:
-  /// **'{agent} 先看怎么分，{others} 同时开始熟悉情况，别的来认领。可按成员单独设置权限，进群后也能随时改。'**
+  /// **'{agent} 先看怎么分，{others} 同时开始熟悉情况，别的来认领。'**
   String hiveNewRoomSplitWith(String agent, String others);
 
   /// No description provided for @hiveNewRoomEach.
   ///
   /// In zh, this message translates to:
-  /// **'互相看不到，都答完了由 {agent} 合成一个结论。可按成员单独设置权限。'**
+  /// **'互相看不到，都答完了由 {agent} 合成一个结论。'**
   String hiveNewRoomEach(String agent);
 
   /// No description provided for @hiveNewRoomElsewhere.
@@ -28433,6 +28463,18 @@ abstract class L10n {
   /// **'刚才：{what}'**
   String roomLiveBefore(String what);
 
+  /// No description provided for @roomLatest.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到最新'**
+  String get roomLatest;
+
+  /// No description provided for @roomMadeCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个文件'**
+  String roomMadeCount(int count);
+
   /// No description provided for @roomMade.
   ///
   /// In zh, this message translates to:
@@ -28457,12 +28499,6 @@ abstract class L10n {
   /// **'正在进行'**
   String get hiveNowTitle;
 
-  /// No description provided for @hiveLastHourCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'{count} 条动态'**
-  String hiveLastHourCount(int count);
-
   /// No description provided for @roomDigestProgress.
   ///
   /// In zh, this message translates to:
@@ -28480,12 +28516,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'等你'**
   String get roomDigestYours;
-
-  /// No description provided for @roomDigestNothing.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没有做完的事'**
-  String get roomDigestNothing;
 
   /// No description provided for @roomDigestSilent.
   ///
@@ -28919,23 +28949,11 @@ abstract class L10n {
   /// **'从列表中移除'**
   String get roomMemberRemoveFromDraft;
 
-  /// No description provided for @hiveNewRoomMembers.
-  ///
-  /// In zh, this message translates to:
-  /// **'已选成员与配置'**
-  String get hiveNewRoomMembers;
-
   /// No description provided for @hiveNewRoomAddAnother.
   ///
   /// In zh, this message translates to:
   /// **'再加一个 {name}'**
   String hiveNewRoomAddAnother(String name);
-
-  /// No description provided for @hiveNewRoomTapToConfigure.
-  ///
-  /// In zh, this message translates to:
-  /// **'点击配置模型、目录与昵称'**
-  String get hiveNewRoomTapToConfigure;
 
   /// No description provided for @hiveRoomSeatLimitReached.
   ///
@@ -52078,6 +52096,684 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'未命名会话'**
   String get autoResumeUntitled;
+
+  /// No description provided for @skydiveTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Skydive'**
+  String get skydiveTitle;
+
+  /// No description provided for @skydiveSignIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录 ChatGPT'**
+  String get skydiveSignIn;
+
+  /// No description provided for @skydiveLoginHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要支持 Skydive 的订阅，登录凭据加密保存在本机'**
+  String get skydiveLoginHint;
+
+  /// No description provided for @skydiveLoginWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待浏览器授权'**
+  String get skydiveLoginWaiting;
+
+  /// No description provided for @skydiveLoginOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'ChatGPT 登录成功'**
+  String get skydiveLoginOk;
+
+  /// No description provided for @skydiveLoginFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录失败'**
+  String get skydiveLoginFailed;
+
+  /// No description provided for @skydiveLoggedOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'已退出 ChatGPT 账号'**
+  String get skydiveLoggedOut;
+
+  /// No description provided for @skydiveAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'ChatGPT 账号'**
+  String get skydiveAccount;
+
+  /// No description provided for @skydiveAccountId.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号 {id}'**
+  String skydiveAccountId(String id);
+
+  /// No description provided for @skydiveExpires.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权到 {date}'**
+  String skydiveExpires(String date);
+
+  /// No description provided for @skydiveExpiring.
+  ///
+  /// In zh, this message translates to:
+  /// **'即将过期'**
+  String get skydiveExpiring;
+
+  /// No description provided for @skydiveFree.
+  ///
+  /// In zh, this message translates to:
+  /// **'免费套餐可能用不了 Skydive'**
+  String get skydiveFree;
+
+  /// No description provided for @skydiveLoginAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'用浏览器重新登录'**
+  String get skydiveLoginAgain;
+
+  /// No description provided for @skydivePasteCallback.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴回调链接'**
+  String get skydivePasteCallback;
+
+  /// No description provided for @skydivePasteCallbackHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'浏览器没有自动跳回时用'**
+  String get skydivePasteCallbackHint;
+
+  /// No description provided for @skydiveCopyAuth.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制授权链接'**
+  String get skydiveCopyAuth;
+
+  /// No description provided for @skydiveCopyAuthHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'换一个浏览器登录'**
+  String get skydiveCopyAuthHint;
+
+  /// No description provided for @skydiveCopySuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制授权链接'**
+  String get skydiveCopySuccess;
+
+  /// No description provided for @skydivePasteHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录后，复制浏览器地址栏里 localhost:1455 开头的链接'**
+  String get skydivePasteHelp;
+
+  /// No description provided for @skydivePaste.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴'**
+  String get skydivePaste;
+
+  /// No description provided for @skydivePasteEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先粘贴回调链接'**
+  String get skydivePasteEmpty;
+
+  /// No description provided for @skydiveLoginFinish.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成登录'**
+  String get skydiveLoginFinish;
+
+  /// No description provided for @skydivePickScreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'操控方式'**
+  String get skydivePickScreen;
+
+  /// No description provided for @skydiveBackground.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台屏'**
+  String get skydiveBackground;
+
+  /// No description provided for @skydivePrivileged.
+  ///
+  /// In zh, this message translates to:
+  /// **'主屏'**
+  String get skydivePrivileged;
+
+  /// No description provided for @skydiveAccessibility.
+  ///
+  /// In zh, this message translates to:
+  /// **'主屏 · 无障碍'**
+  String get skydiveAccessibility;
+
+  /// No description provided for @skydiveBackgroundHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在另一块屏幕上操作，你照常用手机'**
+  String get skydiveBackgroundHint;
+
+  /// No description provided for @skydiveMainHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'操作你眼前的屏幕'**
+  String get skydiveMainHint;
+
+  /// No description provided for @skydiveAccessHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'也是眼前的屏幕，不用 Shizuku'**
+  String get skydiveAccessHint;
+
+  /// No description provided for @skydiveNeedsChannel.
+  ///
+  /// In zh, this message translates to:
+  /// **'先连接 Shizuku、无线 ADB 或 Root'**
+  String get skydiveNeedsChannel;
+
+  /// No description provided for @skydiveNeedsAccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'先开启无障碍服务'**
+  String get skydiveNeedsAccess;
+
+  /// No description provided for @skydiveConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'去连接'**
+  String get skydiveConnect;
+
+  /// No description provided for @skydiveEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'去开启'**
+  String get skydiveEnable;
+
+  /// No description provided for @skydiveOpenSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'去设置'**
+  String get skydiveOpenSettings;
+
+  /// No description provided for @skydiveTaskHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'想让 Skydive 帮你做什么？'**
+  String get skydiveTaskHint;
+
+  /// No description provided for @skydiveVoiceHintText.
+  ///
+  /// In zh, this message translates to:
+  /// **'写下任务，或留空后直接说话'**
+  String get skydiveVoiceHintText;
+
+  /// No description provided for @skydivePromptBattery.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开设置查看电池'**
+  String get skydivePromptBattery;
+
+  /// No description provided for @skydiveBrowser.
+  ///
+  /// In zh, this message translates to:
+  /// **'浏览器'**
+  String get skydiveBrowser;
+
+  /// No description provided for @skydivePromptBrowser.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回桌面并打开浏览器'**
+  String get skydivePromptBrowser;
+
+  /// No description provided for @skydiveVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统版本'**
+  String get skydiveVersion;
+
+  /// No description provided for @skydivePromptVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开设置查看系统版本'**
+  String get skydivePromptVersion;
+
+  /// No description provided for @skydiveVoice.
+  ///
+  /// In zh, this message translates to:
+  /// **'实时语音'**
+  String get skydiveVoice;
+
+  /// No description provided for @skydiveMicBlocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'麦克风权限被拒绝了'**
+  String get skydiveMicBlocked;
+
+  /// No description provided for @skydiveMicDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'未授予麦克风权限'**
+  String get skydiveMicDenied;
+
+  /// No description provided for @skydiveStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始'**
+  String get skydiveStart;
+
+  /// No description provided for @skydiveSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始后，所选屏幕将共享给 ChatGPT'**
+  String get skydiveSubtitle;
+
+  /// No description provided for @skydiveVoiceSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始后，屏幕和麦克风声音将共享给 ChatGPT'**
+  String get skydiveVoiceSubtitle;
+
+  /// No description provided for @skydiveSharing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在与 ChatGPT 共享所选屏幕'**
+  String get skydiveSharing;
+
+  /// No description provided for @skydiveVoiceSharing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在与 ChatGPT 共享屏幕和麦克风声音'**
+  String get skydiveVoiceSharing;
+
+  /// No description provided for @skydiveConnecting.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接中'**
+  String get skydiveConnecting;
+
+  /// No description provided for @skydiveReconnecting.
+  ///
+  /// In zh, this message translates to:
+  /// **'重连中'**
+  String get skydiveReconnecting;
+
+  /// No description provided for @skydiveApproval.
+  ///
+  /// In zh, this message translates to:
+  /// **'等你确认'**
+  String get skydiveApproval;
+
+  /// No description provided for @skydivePaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'安全暂停'**
+  String get skydivePaused;
+
+  /// No description provided for @skydiveMic.
+  ///
+  /// In zh, this message translates to:
+  /// **'麦克风'**
+  String get skydiveMic;
+
+  /// No description provided for @skydiveSpeaker.
+  ///
+  /// In zh, this message translates to:
+  /// **'外放'**
+  String get skydiveSpeaker;
+
+  /// No description provided for @skydiveListening.
+  ///
+  /// In zh, this message translates to:
+  /// **'直接说出你想做的事'**
+  String get skydiveListening;
+
+  /// No description provided for @skydiveInterrupt.
+  ///
+  /// In zh, this message translates to:
+  /// **'打断播报'**
+  String get skydiveInterrupt;
+
+  /// No description provided for @skydiveClearDrawings.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除标注 {count}'**
+  String skydiveClearDrawings(int count);
+
+  /// No description provided for @skydiveFollowUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'追加指令…'**
+  String get skydiveFollowUp;
+
+  /// No description provided for @skydiveResume.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入指令以恢复操作…'**
+  String get skydiveResume;
+
+  /// No description provided for @skydiveDraft.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接后即可发送…'**
+  String get skydiveDraft;
+
+  /// No description provided for @skydiveBlocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'已拦截'**
+  String get skydiveBlocked;
+
+  /// No description provided for @skydiveHandoff.
+  ///
+  /// In zh, this message translates to:
+  /// **'移到主屏接管'**
+  String get skydiveHandoff;
+
+  /// No description provided for @skydiveDeny.
+  ///
+  /// In zh, this message translates to:
+  /// **'拒绝'**
+  String get skydiveDeny;
+
+  /// No description provided for @skydiveApprove.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许'**
+  String get skydiveApprove;
+
+  /// No description provided for @skydiveLastStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停止 · {reason}'**
+  String skydiveLastStop(String reason);
+
+  /// No description provided for @skydiveSendFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未能发送，已保留输入内容'**
+  String get skydiveSendFailed;
+
+  /// No description provided for @skydiveStopFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未能停止会话，请重试'**
+  String get skydiveStopFailed;
+
+  /// No description provided for @skydiveHandoffFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未能移到主屏，请重试'**
+  String get skydiveHandoffFailed;
+
+  /// No description provided for @skydiveTranscript.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话记录'**
+  String get skydiveTranscript;
+
+  /// No description provided for @skydiveHistory.
+  ///
+  /// In zh, this message translates to:
+  /// **'记录 · {count}'**
+  String skydiveHistory(int count);
+
+  /// No description provided for @skydiveLatest.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到最新'**
+  String get skydiveLatest;
+
+  /// No description provided for @skydiveSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'速度'**
+  String get skydiveSpeed;
+
+  /// No description provided for @skydiveStandard.
+  ///
+  /// In zh, this message translates to:
+  /// **'标准'**
+  String get skydiveStandard;
+
+  /// No description provided for @skydiveFast.
+  ///
+  /// In zh, this message translates to:
+  /// **'极速'**
+  String get skydiveFast;
+
+  /// No description provided for @skydiveCost.
+  ///
+  /// In zh, this message translates to:
+  /// **'极速会多用额度'**
+  String get skydiveCost;
+
+  /// No description provided for @skydiveReasoning.
+  ///
+  /// In zh, this message translates to:
+  /// **'推理'**
+  String get skydiveReasoning;
+
+  /// No description provided for @skydiveLow.
+  ///
+  /// In zh, this message translates to:
+  /// **'低'**
+  String get skydiveLow;
+
+  /// No description provided for @skydiveMedium.
+  ///
+  /// In zh, this message translates to:
+  /// **'中'**
+  String get skydiveMedium;
+
+  /// No description provided for @skydiveHigh.
+  ///
+  /// In zh, this message translates to:
+  /// **'高'**
+  String get skydiveHigh;
+
+  /// No description provided for @skydiveDraw.
+  ///
+  /// In zh, this message translates to:
+  /// **'标注'**
+  String get skydiveDraw;
+
+  /// No description provided for @skydiveOverlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'胶囊'**
+  String get skydiveOverlay;
+
+  /// No description provided for @skydivePointer.
+  ///
+  /// In zh, this message translates to:
+  /// **'指针'**
+  String get skydivePointer;
+
+  /// No description provided for @skydivePointerFast.
+  ///
+  /// In zh, this message translates to:
+  /// **'速度优先'**
+  String get skydivePointerFast;
+
+  /// No description provided for @skydivePointerSmooth.
+  ///
+  /// In zh, this message translates to:
+  /// **'丝滑优先'**
+  String get skydivePointerSmooth;
+
+  /// No description provided for @skydiveGlow.
+  ///
+  /// In zh, this message translates to:
+  /// **'边缘光'**
+  String get skydiveGlow;
+
+  /// No description provided for @skydiveSketchCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'省电模式已打开'**
+  String get skydiveSketchCaption;
+
+  /// No description provided for @skydiveOverlayMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'未开启无障碍或悬浮窗，只在本应用内显示'**
+  String get skydiveOverlayMissing;
+
+  /// No description provided for @skydiveLocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话进行中，停止后可以改'**
+  String get skydiveLocked;
+
+  /// No description provided for @skydivePlayback.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放语音回复'**
+  String get skydivePlayback;
+
+  /// No description provided for @skydiveExperiment.
+  ///
+  /// In zh, this message translates to:
+  /// **'手机任务优先用 Skydive'**
+  String get skydiveExperiment;
+
+  /// No description provided for @skydiveOptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'高级选项'**
+  String get skydiveOptions;
+
+  /// No description provided for @skydiveSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许操作系统设置'**
+  String get skydiveSettings;
+
+  /// No description provided for @skydiveSettingsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'只放行系统设置，金融和安全页面仍受保护'**
+  String get skydiveSettingsHint;
+
+  /// No description provided for @skydiveContext.
+  ///
+  /// In zh, this message translates to:
+  /// **'智能界面辅助'**
+  String get skydiveContext;
+
+  /// No description provided for @skydiveContextHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'用屏幕上的控件信息定位和核对操作，只随你的文字指令附上'**
+  String get skydiveContextHint;
+
+  /// No description provided for @skydiveInitialApp.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台屏先打开的应用'**
+  String get skydiveInitialApp;
+
+  /// No description provided for @skydiveInitialAppHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如 com.android.settings'**
+  String get skydiveInitialAppHint;
+
+  /// No description provided for @skydiveTest.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接自检'**
+  String get skydiveTest;
+
+  /// No description provided for @skydiveTesting.
+  ///
+  /// In zh, this message translates to:
+  /// **'检测中'**
+  String get skydiveTesting;
+
+  /// No description provided for @skydiveCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'自检'**
+  String get skydiveCheck;
+
+  /// No description provided for @skydivePassed.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接正常'**
+  String get skydivePassed;
+
+  /// No description provided for @skydiveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'自检失败'**
+  String get skydiveFailed;
+
+  /// No description provided for @skydiveHandshake.
+  ///
+  /// In zh, this message translates to:
+  /// **'握手 {time} ms'**
+  String skydiveHandshake(int time);
+
+  /// No description provided for @skydiveReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'就绪 {time} ms'**
+  String skydiveReady(int time);
+
+  /// No description provided for @skydiveUnknownError.
+  ///
+  /// In zh, this message translates to:
+  /// **'未知错误'**
+  String get skydiveUnknownError;
+
+  /// No description provided for @skydiveHintPlan.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查套餐和地区是否支持 Skydive。'**
+  String get skydiveHintPlan;
+
+  /// No description provided for @skydiveHintAuth.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录已失效，请通过浏览器重新登录。'**
+  String get skydiveHintAuth;
+
+  /// No description provided for @skydiveHintRtc.
+  ///
+  /// In zh, this message translates to:
+  /// **'实时通道连接失败，如使用代理，请检查 UDP 转发。'**
+  String get skydiveHintRtc;
+
+  /// No description provided for @skydiveFrames.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 帧'**
+  String skydiveFrames(int count);
+
+  /// No description provided for @skydiveForeground.
+  ///
+  /// In zh, this message translates to:
+  /// **'前台应用 · {name}'**
+  String skydiveForeground(String name);
+
+  /// No description provided for @skydiveActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近操作'**
+  String get skydiveActions;
+
+  /// No description provided for @skydiveClearActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空'**
+  String get skydiveClearActions;
 
   /// No description provided for @slimTitle.
   ///

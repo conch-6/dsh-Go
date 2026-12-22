@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../chat/support/harness.dart';
 import 'hive_sample.dart';
+import 'hive_seats.dart';
 
 class _ManageWatch extends HiveWatch {
   _ManageWatch(HiveHostView initial) : super(AgentChannel(() => throw const DshClosedException('a test'))) {
@@ -171,6 +172,7 @@ void main() {
       ),
     );
 
+    await unfoldSeats(tester, cell: codexCellId);
     final manageBtn = find.byKey(ValueKey('room-seat-manage-$codexCellId'));
     expect(manageBtn, findsOneWidget);
 
@@ -264,6 +266,7 @@ void main() {
     // Open members sheet from the recipient dial button in the room header.
     await tester.tap(find.byType(HiveDial));
     await tester.pumpAndSettle();
+    await unfoldSeats(tester, cell: codexCellId);
     expect(find.byKey(ValueKey('room-seat-manage-$codexCellId')), findsOneWidget);
     final deleteBtn = find.byKey(const ValueKey('room-members-delete-button'));
     expect(deleteBtn, findsOneWidget);
@@ -344,6 +347,7 @@ void main() {
       ),
     );
 
+    await unfoldSeats(tester, cell: codexCellId);
     await tester.tap(find.byKey(ValueKey('room-seat-manage-$codexCellId')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('room-seat-rebind-agent')));
@@ -365,8 +369,9 @@ void main() {
     );
 
     // Unstarted seat has no live session yet, so RoomMemberRow must still display seat.name.
-    expect(find.text('薄荷'), findsOneWidget);
+    expect(seatText('薄荷'), findsOneWidget);
 
+    await unfoldSeats(tester, cell: codexCellId);
     final manageBtn = find.byKey(ValueKey('room-seat-manage-$codexCellId'));
     await tester.tap(manageBtn);
     await tester.pumpAndSettle();
@@ -442,7 +447,7 @@ void main() {
     expect(manageBtn, findsOneWidget);
     await tester.tap(manageBtn);
     await tester.pumpAndSettle();
-    expect(find.text('薄荷'), findsOneWidget);
+    expect(seatText('薄荷'), findsOneWidget);
     expect(find.byKey(const ValueKey('room-members-delete-button')), findsOneWidget);
   });
 

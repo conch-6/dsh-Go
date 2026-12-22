@@ -97,7 +97,6 @@
   "companionHiveBadgeLabel": "Colmena, {rooms} salas activas",
   "companionHiveBadgeAttention": "Colmena, {count} pendientes",
   "companionProcessShowTitle": "Mostrar pensamiento y herramientas",
-  "companionProcessShowHint": "Muestra su proceso de pensamiento y las llamadas a herramientas en el registro y el escenario",
   "companionProcessToggleShow": "Mostrar pensamiento y herramientas",
   "companionProcessToggleHide": "Ocultar pensamiento y herramientas",
   "companionProcessThinkingHeader": "Pensamiento",

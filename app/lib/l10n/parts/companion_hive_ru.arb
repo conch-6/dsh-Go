@@ -97,7 +97,6 @@
   "companionHiveBadgeLabel": "Улей, активных комнат: {rooms}",
   "companionHiveBadgeAttention": "Улей, ждёт внимания: {count}",
   "companionProcessShowTitle": "Показывать мысли и инструменты",
-  "companionProcessShowHint": "Показывать ход её мыслей и вызовы инструментов в диалоге и на сцене",
   "companionProcessToggleShow": "Показать мысли и инструменты",
   "companionProcessToggleHide": "Скрыть мысли и инструменты",
   "companionProcessThinkingHeader": "Размышление",

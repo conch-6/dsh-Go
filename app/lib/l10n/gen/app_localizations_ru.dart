@@ -8929,6 +8929,21 @@ class L10nRu extends L10n {
   String get companionLogSearch => 'Поиск по переписке';
 
   @override
+  String get companionLogLatest => 'К последнему';
+
+  @override
+  String get companionLogProcess => 'Мысли и инструменты';
+
+  @override
+  String get companionStarterDay => 'Можно я расскажу, как прошёл мой день?';
+
+  @override
+  String get companionStarterPlan => 'Помоги разобраться с делами на сегодня';
+
+  @override
+  String get companionStarterTale => 'Расскажи мне что-нибудь';
+
+  @override
   String get companionLogNoMatch => 'Ничего не найдено.';
 
   @override
@@ -9218,7 +9233,7 @@ class L10nRu extends L10n {
 
   @override
   String companionMemoryScope(String host) {
-    return 'Хранится на «$host», общее для обоих режимов. Можно изменить или забыть в любой момент.';
+    return 'Хранится на «$host»';
   }
 
   @override
@@ -9243,8 +9258,7 @@ class L10nRu extends L10n {
   String get companionMemoryEmpty => 'Пока ничего не записано';
 
   @override
-  String get companionMemoryEmptyHint =>
-      'Она запоминает детали по ходу общения — а всё самое важное можно записать прямо сюда.';
+  String get companionMemoryEmptyHint => 'Она запоминает понемногу, пока вы общаетесь.';
 
   @override
   String get companionMemoryUnsupported => 'Этот хост пока не умеет хранить её память';
@@ -9322,9 +9336,6 @@ class L10nRu extends L10n {
   String get companionModelTitle => 'Её модель';
 
   @override
-  String get companionModelFullHint => 'Используется также для комментариев к экрану и работы с памятью';
-
-  @override
   String get companionModelFlash => 'DeepSeek Flash';
 
   @override
@@ -9389,9 +9400,6 @@ class L10nRu extends L10n {
   @override
   String get companionHostUnavailable =>
       'Пока не удаётся начать этот чат через компьютер. Проверь подключение и обновления или выбери Лёгкий режим.';
-
-  @override
-  String get companionMenuRestartLightHint => 'Начать новый разговор, сохранив старые записи';
 
   @override
   String get companionMenuRestartLightConfirm =>
@@ -9526,9 +9534,6 @@ class L10nRu extends L10n {
   @override
   String get companionAlwaysOnHint =>
       'Остаётся с тобой в шторке уведомлений, чтобы можно было ответить ей даже вне комнаты.';
-
-  @override
-  String get companionAlwaysOnRunning => 'Она с тобой в уведомлениях';
 
   @override
   String get companionAlwaysOnNoNotify => 'Уведомления отключены — включи их, чтобы отвечать ей оттуда';
@@ -10099,6 +10104,9 @@ class L10nRu extends L10n {
 
   @override
   String get companionTasksEmpty => 'Ты пока ничего мне не поручал.';
+
+  @override
+  String get companionTasksEmptyHint => 'Просто скажи: «Разбуди меня завтра в девять».';
 
   @override
   String get companionTasksEarlier => 'Прошлые поручения';
@@ -11565,6 +11573,18 @@ class L10nRu extends L10n {
   String get companionAppearanceBackdrop => 'Фон комнаты';
 
   @override
+  String get companionAppearanceTalk => 'Вид переписки';
+
+  @override
+  String get companionTalkPage => 'Простой';
+
+  @override
+  String get companionTalkBubbles => 'Облачка';
+
+  @override
+  String get companionTalkSample => 'Давай.\n\nНе торопись, я слушаю.';
+
+  @override
   String get companionBackdropTheme => 'Мягкий градиент';
 
   @override
@@ -11614,9 +11634,6 @@ class L10nRu extends L10n {
 
   @override
   String get companionBindSessionTitle => 'Привязать существующий чат';
-
-  @override
-  String get companionBindSessionHint => 'Вернуться к прежнему чату Комнаты компаньона на этом хосте';
 
   @override
   String get companionBindSessionSheetHint =>
@@ -12007,9 +12024,6 @@ class L10nRu extends L10n {
 
   @override
   String get companionProcessShowTitle => 'Показывать мысли и инструменты';
-
-  @override
-  String get companionProcessShowHint => 'Показывать ход её мыслей и вызовы инструментов в диалоге и на сцене';
 
   @override
   String get companionProcessToggleShow => 'Показать мысли и инструменты';
@@ -16381,9 +16395,7 @@ class L10nRu extends L10n {
   String get hiveLastHour => 'Последний час';
 
   @override
-  String hiveBackToNow(String time) {
-    return '$time · К текущему моменту';
-  }
+  String get hiveBackToNow => 'К текущему моменту';
 
   @override
   String get hiveJustNow => 'Только что';
@@ -16768,7 +16780,7 @@ class L10nRu extends L10n {
 
   @override
   String hiveNewRoomSplit(String agent) {
-    return '$agent разберёт задачу на части, остальные их возьмут. Права можно задать каждому агенту сейчас или позже в комнате.';
+    return '$agent разберёт задачу на части, остальные их возьмут.';
   }
 
   @override
@@ -16776,12 +16788,12 @@ class L10nRu extends L10n {
 
   @override
   String hiveNewRoomSplitWith(String agent, String others) {
-    return '$agent разберёт задачу на части, пока $others изучают контекст; остальные возьмут оставшееся. Права можно задать каждому агенту сейчас или позже в комнате.';
+    return '$agent разберёт задачу на части, пока $others изучают контекст; остальные возьмут оставшееся.';
   }
 
   @override
   String hiveNewRoomEach(String agent) {
-    return 'Агенты не видят ответов друг друга; когда все закончат, $agent сведёт итоги. Права можно задать каждому агенту.';
+    return 'Агенты не видят ответов друг друга; когда все закончат, $agent сведёт итоги.';
   }
 
   @override
@@ -16883,6 +16895,22 @@ class L10nRu extends L10n {
   }
 
   @override
+  String get roomLatest => 'К последним';
+
+  @override
+  String roomMadeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count файла',
+      many: '$count файлов',
+      few: '$count файла',
+      one: '$count файл',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get roomMade => 'Результаты';
 
   @override
@@ -16895,11 +16923,6 @@ class L10nRu extends L10n {
   String get hiveNowTitle => 'Сейчас';
 
   @override
-  String hiveLastHourCount(int count) {
-    return 'Событий: $count';
-  }
-
-  @override
   String get roomDigestProgress => 'Прогресс';
 
   @override
@@ -16907,9 +16930,6 @@ class L10nRu extends L10n {
 
   @override
   String get roomDigestYours => 'Ждёт вас';
-
-  @override
-  String get roomDigestNothing => 'Пока ничего не завершено';
 
   @override
   String roomDigestSilent(String agent, String task, int minutes) {
@@ -17194,15 +17214,9 @@ class L10nRu extends L10n {
   String get roomMemberRemoveFromDraft => 'Убрать из списка';
 
   @override
-  String get hiveNewRoomMembers => 'Участники и настройки';
-
-  @override
   String hiveNewRoomAddAnother(String name) {
     return 'Добавить ещё $name';
   }
-
-  @override
-  String get hiveNewRoomTapToConfigure => 'Нажмите, чтобы настроить модель, папку или имя';
 
   @override
   String hiveRoomSeatLimitReached(int count) {
@@ -31150,6 +31164,368 @@ class L10nRu extends L10n {
 
   @override
   String get autoResumeUntitled => 'Безымянная сессия';
+
+  @override
+  String get skydiveTitle => 'Skydive';
+
+  @override
+  String get skydiveSignIn => 'Войти в ChatGPT';
+
+  @override
+  String get skydiveLoginHint =>
+      'Нужен тариф с поддержкой Skydive. Данные для входа хранятся на устройстве в зашифрованном виде';
+
+  @override
+  String get skydiveLoginWaiting => 'Ожидание подтверждения в браузере';
+
+  @override
+  String get skydiveLoginOk => 'Вход в ChatGPT выполнен';
+
+  @override
+  String get skydiveLoginFailed => 'Не удалось войти';
+
+  @override
+  String get skydiveLoggedOut => 'Вы вышли из ChatGPT';
+
+  @override
+  String get skydiveAccount => 'Аккаунт ChatGPT';
+
+  @override
+  String skydiveAccountId(String id) {
+    return 'Аккаунт $id';
+  }
+
+  @override
+  String skydiveExpires(String date) {
+    return 'Доступ до $date';
+  }
+
+  @override
+  String get skydiveExpiring => 'Скоро истекает';
+
+  @override
+  String get skydiveFree => 'В бесплатном тарифе Skydive может быть недоступен';
+
+  @override
+  String get skydiveLoginAgain => 'Войти заново через браузер';
+
+  @override
+  String get skydivePasteCallback => 'Вставить ссылку возврата';
+
+  @override
+  String get skydivePasteCallbackHint => 'Если браузер не вернул вас сюда сам';
+
+  @override
+  String get skydiveCopyAuth => 'Скопировать ссылку для входа';
+
+  @override
+  String get skydiveCopyAuthHint => 'Для входа в другом браузере';
+
+  @override
+  String get skydiveCopySuccess => 'Ссылка скопирована';
+
+  @override
+  String get skydivePasteHelp =>
+      'После входа скопируйте из адресной строки ссылку, которая начинается с localhost:1455';
+
+  @override
+  String get skydivePaste => 'Вставить';
+
+  @override
+  String get skydivePasteEmpty => 'Сначала вставьте ссылку возврата';
+
+  @override
+  String get skydiveLoginFinish => 'Завершить вход';
+
+  @override
+  String get skydivePickScreen => 'Где работать';
+
+  @override
+  String get skydiveBackground => 'Фоновый экран';
+
+  @override
+  String get skydivePrivileged => 'Основной экран';
+
+  @override
+  String get skydiveAccessibility => 'Основной · Спецвозможности';
+
+  @override
+  String get skydiveBackgroundHint => 'Работает на отдельном экране, телефон остаётся вам';
+
+  @override
+  String get skydiveMainHint => 'Работает на экране перед вами';
+
+  @override
+  String get skydiveAccessHint => 'Тот же экран, но без Shizuku';
+
+  @override
+  String get skydiveNeedsChannel => 'Сначала подключите Shizuku, ADB по Wi‑Fi или root';
+
+  @override
+  String get skydiveNeedsAccess => 'Сначала включите службу спецвозможностей';
+
+  @override
+  String get skydiveConnect => 'Подключить';
+
+  @override
+  String get skydiveEnable => 'Включить';
+
+  @override
+  String get skydiveOpenSettings => 'Настройки';
+
+  @override
+  String get skydiveTaskHint => 'Что поручить Skydive?';
+
+  @override
+  String get skydiveVoiceHintText => 'Напишите задачу или оставьте поле пустым и говорите';
+
+  @override
+  String get skydivePromptBattery => 'Открой настройки и проверь заряд';
+
+  @override
+  String get skydiveBrowser => 'Браузер';
+
+  @override
+  String get skydivePromptBrowser => 'Вернись на главный экран и открой браузер';
+
+  @override
+  String get skydiveVersion => 'Версия системы';
+
+  @override
+  String get skydivePromptVersion => 'Открой настройки и посмотри версию системы';
+
+  @override
+  String get skydiveVoice => 'Живой голос';
+
+  @override
+  String get skydiveMicBlocked => 'Доступ к микрофону запрещён';
+
+  @override
+  String get skydiveMicDenied => 'Нет доступа к микрофону';
+
+  @override
+  String get skydiveStart => 'Начать';
+
+  @override
+  String get skydiveSubtitle => 'После запуска выбранный экран будет передаваться в ChatGPT';
+
+  @override
+  String get skydiveVoiceSubtitle => 'После запуска экран и звук с микрофона будут передаваться в ChatGPT';
+
+  @override
+  String get skydiveSharing => 'Выбранный экран передаётся в ChatGPT';
+
+  @override
+  String get skydiveVoiceSharing => 'Экран и звук с микрофона передаются в ChatGPT';
+
+  @override
+  String get skydiveConnecting => 'Подключение';
+
+  @override
+  String get skydiveReconnecting => 'Переподключение';
+
+  @override
+  String get skydiveApproval => 'Ждёт вашего решения';
+
+  @override
+  String get skydivePaused => 'Пауза ради безопасности';
+
+  @override
+  String get skydiveMic => 'Микрофон';
+
+  @override
+  String get skydiveSpeaker => 'Динамик';
+
+  @override
+  String get skydiveListening => 'Просто скажите, что нужно';
+
+  @override
+  String get skydiveInterrupt => 'Прервать речь';
+
+  @override
+  String skydiveClearDrawings(int count) {
+    return 'Убрать пометки $count';
+  }
+
+  @override
+  String get skydiveFollowUp => 'Добавить указание…';
+
+  @override
+  String get skydiveResume => 'Напишите указание, чтобы продолжить…';
+
+  @override
+  String get skydiveDraft => 'Отправить можно после подключения…';
+
+  @override
+  String get skydiveBlocked => 'Заблокировано';
+
+  @override
+  String get skydiveHandoff => 'Продолжить на основном экране';
+
+  @override
+  String get skydiveDeny => 'Отклонить';
+
+  @override
+  String get skydiveApprove => 'Разрешить';
+
+  @override
+  String skydiveLastStop(String reason) {
+    return 'Остановлено · $reason';
+  }
+
+  @override
+  String get skydiveSendFailed => 'Не удалось отправить. Текст сохранён';
+
+  @override
+  String get skydiveStopFailed => 'Не удалось остановить сеанс. Попробуйте ещё раз';
+
+  @override
+  String get skydiveHandoffFailed => 'Не удалось перейти на основной экран. Попробуйте ещё раз';
+
+  @override
+  String get skydiveTranscript => 'Запись сеанса';
+
+  @override
+  String skydiveHistory(int count) {
+    return 'Записи · $count';
+  }
+
+  @override
+  String get skydiveLatest => 'К последнему';
+
+  @override
+  String get skydiveSpeed => 'Скорость';
+
+  @override
+  String get skydiveStandard => 'Обычная';
+
+  @override
+  String get skydiveFast => 'Быстрая';
+
+  @override
+  String get skydiveCost => 'Быстрая расходует больше лимита';
+
+  @override
+  String get skydiveReasoning => 'Рассуждение';
+
+  @override
+  String get skydiveLow => 'Низк.';
+
+  @override
+  String get skydiveMedium => 'Средн.';
+
+  @override
+  String get skydiveHigh => 'Высок.';
+
+  @override
+  String get skydiveDraw => 'Пометки';
+
+  @override
+  String get skydiveOverlay => 'Капсула';
+
+  @override
+  String get skydivePointer => 'Указатель';
+
+  @override
+  String get skydivePointerFast => 'Быстрее';
+
+  @override
+  String get skydivePointerSmooth => 'Плавнее';
+
+  @override
+  String get skydiveGlow => 'Подсветка';
+
+  @override
+  String get skydiveSketchCaption => 'Энергосбережение включено';
+
+  @override
+  String get skydiveOverlayMissing => 'Без спецвозможностей и показа поверх окон видно только в этом приложении';
+
+  @override
+  String get skydiveLocked => 'Чтобы изменить, остановите сеанс';
+
+  @override
+  String get skydivePlayback => 'Озвучивать ответы';
+
+  @override
+  String get skydiveExperiment => 'Задачи на телефоне — сначала через Skydive';
+
+  @override
+  String get skydiveOptions => 'Дополнительно';
+
+  @override
+  String get skydiveSettings => 'Разрешить действия в настройках';
+
+  @override
+  String get skydiveSettingsHint =>
+      'Только системные настройки. Финансовые экраны и экраны безопасности остаются под защитой';
+
+  @override
+  String get skydiveContext => 'Умная помощь по интерфейсу';
+
+  @override
+  String get skydiveContextHint =>
+      'Находит и проверяет элементы по данным с экрана. Отправляется только с вашими текстовыми указаниями';
+
+  @override
+  String get skydiveInitialApp => 'Что открыть первым на фоновом экране';
+
+  @override
+  String get skydiveInitialAppHint => 'Например, com.android.settings';
+
+  @override
+  String get skydiveTest => 'Проверка связи';
+
+  @override
+  String get skydiveTesting => 'Проверка';
+
+  @override
+  String get skydiveCheck => 'Проверить';
+
+  @override
+  String get skydivePassed => 'Связь в порядке';
+
+  @override
+  String get skydiveFailed => 'Проверка не пройдена';
+
+  @override
+  String skydiveHandshake(int time) {
+    return 'Рукопожатие $time мс';
+  }
+
+  @override
+  String skydiveReady(int time) {
+    return 'Готово $time мс';
+  }
+
+  @override
+  String get skydiveUnknownError => 'Неизвестная ошибка';
+
+  @override
+  String get skydiveHintPlan => 'Проверьте, доступен ли Skydive в вашем тарифе и регионе.';
+
+  @override
+  String get skydiveHintAuth => 'Срок входа истёк. Войдите заново через браузер.';
+
+  @override
+  String get skydiveHintRtc =>
+      'Не удалось открыть канал реального времени. Если используете прокси, проверьте пересылку UDP.';
+
+  @override
+  String skydiveFrames(int count) {
+    return 'Кадров: $count';
+  }
+
+  @override
+  String skydiveForeground(String name) {
+    return 'На переднем плане · $name';
+  }
+
+  @override
+  String get skydiveActions => 'Последние действия';
+
+  @override
+  String get skydiveClearActions => 'Очистить';
 
   @override
   String get slimTitle => 'Упрощённый режим';

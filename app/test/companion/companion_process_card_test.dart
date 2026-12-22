@@ -1,8 +1,6 @@
 // Widget tests for unified Companion Thinking + Tool Process UI:
-// `CompanionProcessCard`, `CompanionLiveProcessPill`,
+// `CompanionProcessCard`, `CompanionLiveProcess`,
 // `CompanionProcessToggleButton`, and `CompanionToolCard(embedded: true)`.
-
-import 'dart:ui' show Tristate;
 
 import 'package:dsh_app/companion/companion_appearance.dart';
 import 'package:dsh_app/companion/companion_tool_state.dart' show CompanionLiveTool;
@@ -11,9 +9,9 @@ import 'package:dsh_app/ui/chat/render/markdown_body.dart';
 import 'package:dsh_app/ui/chat/widgets/thinking_pill.dart' show ThinkingTicker;
 import 'package:dsh_app/ui/common/think_glyph.dart';
 import 'package:dsh_app/ui/companion/companion_backdrop.dart';
+import 'package:dsh_app/ui/companion/companion_live_process.dart';
 import 'package:dsh_app/ui/companion/companion_process_card.dart';
 import 'package:dsh_app/ui/companion/companion_tool_card.dart';
-import 'package:dsh_app/ui/fx/beam/border_beam.dart';
 import 'package:dsh_app/ui/fx/orbs/thinking_orb.dart' show OrbFrozenTime, OrbState, ThinkingOrb;
 import 'package:dsh_app/ui/theme/accent.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
@@ -341,183 +339,56 @@ void main() {
     });
   });
 
-  group('CompanionLiveProcessPill', () {
-    testWidgets('renders SizedBox.shrink when both liveTool and liveThinking are absent', (tester) async {
-      await tester.pumpWidget(_wrap(const CompanionLiveProcessPill()));
-      await tester.pump();
-      expect(find.byKey(const ValueKey('companion-live-process-pill')), findsNothing);
-      expect(find.byKey(const ValueKey('companion-live-process-empty')), findsOneWidget);
-    });
-
-    testWidgets('renders live tool execution with >=2s elapsed threshold and tap callback', (tester) async {
+  group('CompanionLiveProcess', () {
+    testWidgets('says what she is doing, for how long once it is a wait, and opens the log', (tester) async {
       var tapped = false;
-      final tool = CompanionLiveTool(
-        name: 'companion_hive_member_config',
-        target: 'Codex审查',
-        startedAt: DateTime(2026, 12, 21, 10, 0),
-      );
-
-      await tester.pumpWidget(
-        _wrap(
-          Align(
-            alignment: Alignment.centerLeft,
-            child: CompanionLiveProcessPill(
-              liveTool: tool,
-              elapsed: const Duration(milliseconds: 1200),
-              onTap: () => tapped = true,
-            ),
+      Widget live(Duration since) => _wrap(
+        CompanionLiveProcess(
+          tool: CompanionLiveTool(
+            name: 'companion_hive_member_config',
+            target: 'Codex审查',
+            startedAt: DateTime.now().subtract(since),
           ),
+          onTap: () => tapped = true,
         ),
       );
+      await tester.pumpWidget(live(const Duration(milliseconds: 900)));
       await tester.pump();
-
       expect(find.byIcon(AppIcons.configure), findsOneWidget);
       expect(find.text('调整成员配置 · Codex审查'), findsOneWidget);
       expect(find.byKey(const ValueKey('companion-live-process-elapsed')), findsNothing);
 
-      await tester.pumpWidget(
-        _wrap(
-          Align(
-            alignment: Alignment.centerLeft,
-            child: CompanionLiveProcessPill(
-              liveTool: tool,
-              elapsed: const Duration(seconds: 4),
-              onTap: () => tapped = true,
-            ),
-          ),
-        ),
-      );
+      await tester.pumpWidget(live(const Duration(milliseconds: 4200)));
       await tester.pump(const Duration(milliseconds: 220));
-
-      expect(find.byType(BorderBeam), findsOneWidget);
-      expect(tester.widget<BorderBeam>(find.byType(BorderBeam)).active, isTrue);
-      expect(find.byKey(const ValueKey('companion-live-process-elapsed')), findsOneWidget);
       expect(find.text('4 秒'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('companion-live-process-pill')));
+      await tester.tap(find.byKey(const ValueKey('companion-live-process')));
       await tester.pump();
       expect(tapped, isTrue);
     });
 
-    testWidgets('renders live thinking preview with BorderBeam, weaving Orb, shrink-wrapped mist preview, and >=2s elapsed even in unbounded Row', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _wrap(
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: const [
-              CompanionLiveProcessPill(
-                liveThinking: '先对比一下两个分支的改动范围，再给主人一个清晰的结论…',
-                elapsed: Duration(seconds: 3),
-              ),
-            ],
+    testWidgets('shows the end of a thought on two lines, and none of it while a tool is at work', (tester) async {
+      const thought = '先对比一下两个分支的改动范围，再看看登录那块的重试，最后给主人一个清晰的结论，还要记得把测试补上，顺便看看文档要不要改…';
+      for (final reduced in [false, true]) {
+        await tester.pumpWidget(_wrap(const CompanionLiveProcess(thinking: thought), disableAnimations: reduced));
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(find.text('正在思考…'), findsOneWidget);
+        expect(tester.getSize(find.byKey(const ValueKey('companion-live-thinking'))).height, lessThan(44));
+
+        await tester.pumpWidget(
+          _wrap(
+            CompanionLiveProcess(
+              tool: CompanionLiveTool(name: 'hive_look', target: '登录重构', startedAt: DateTime.now()),
+              thinking: thought,
+            ),
+            disableAnimations: reduced,
           ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 220));
-
-      expect(tester.takeException(), isNull);
-      expect(find.byType(BorderBeam), findsOneWidget);
-      expect(tester.widget<BorderBeam>(find.byType(BorderBeam)).active, isTrue);
-      expect(find.byType(ThinkingOrb), findsOneWidget);
-      expect(tester.widget<ThinkingOrb>(find.byType(ThinkingOrb)).state, OrbState.weaving);
-      expect(find.text('正在思考…'), findsOneWidget);
-      expect(find.byKey(const ValueKey('companion-live-thinking-preview')), findsOneWidget);
-      expect(find.text('3 秒'), findsOneWidget);
-      // Shrink-wrapped to content height (no empty 3-row void below 2 lines).
-      expect(tester.getSize(find.byKey(const ValueKey('companion-live-process-pill'))).height, lessThan(88));
-    });
-
-    testWidgets('transitions between thinking, tool, and empty cleanly under reduced motion', (tester) async {
-      final tool = CompanionLiveTool(
-        name: 'hive_look',
-        target: '登录重构',
-        startedAt: DateTime(2026, 12, 21, 10, 0),
-      );
-
-      await tester.pumpWidget(
-        _wrap(
-          const CompanionLiveProcessPill(
-            liveThinking: '让我看看蜂巢状态…',
-            elapsed: Duration(seconds: 3),
-          ),
-          disableAnimations: true,
-        ),
-      );
-      await tester.pump();
-      expect(find.byKey(const ValueKey('companion-live-thinking-preview')), findsOneWidget);
-      expect(tester.widget<BorderBeam>(find.byType(BorderBeam)).active, isFalse);
-
-      await tester.pumpWidget(
-        _wrap(
-          CompanionLiveProcessPill(
-            liveTool: tool,
-            liveThinking: '让我看看蜂巢状态…',
-            elapsed: const Duration(seconds: 3),
-          ),
-          disableAnimations: true,
-        ),
-      );
-      await tester.pump();
-      expect(find.text('查看蜂巢 · 登录重构'), findsOneWidget);
-      expect(find.byKey(const ValueKey('companion-live-thinking-preview')), findsNothing);
-      expect(tester.widget<BorderBeam>(find.byType(BorderBeam)).active, isFalse);
-
-      await tester.pumpWidget(_wrap(const CompanionLiveProcessPill(), disableAnimations: true));
-      await tester.pump();
-      expect(find.byKey(const ValueKey('companion-live-process-pill')), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-  });
-
-  group('CompanionProcessToggleButton', () {
-    testWidgets('exposes 40dp hit area, localized tooltip, toggled semantics, and onToggle callback', (tester) async {
-      final handle = tester.ensureSemantics();
-      var toggled = 0;
-
-      await tester.pumpWidget(
-        _wrap(
-          Center(
-            child: CompanionProcessToggleButton(enabled: false, onToggle: () => toggled++),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final buttonFinder = find.byKey(const ValueKey('companion-process-toggle-button'));
-      expect(tester.getSize(buttonFinder), const Size(40, 40));
-      expect(find.byIcon(AppIcons.trajectory), findsOneWidget);
-      final tooltipOff = tester.widget<Tooltip>(find.byType(Tooltip));
-      expect(tooltipOff.message, '显示思考与工具过程');
-
-      final semOff = tester.getSemantics(buttonFinder);
-      expect(semOff.flagsCollection.isButton, isTrue);
-      expect(semOff.flagsCollection.isToggled, Tristate.isFalse);
-      expect(semOff.label, '显示思考与工具过程');
-
-      await tester.tap(buttonFinder);
-      await tester.pump();
-      expect(toggled, 1);
-
-      await tester.pumpWidget(
-        _wrap(
-          Center(
-            child: CompanionProcessToggleButton(enabled: true, onToggle: () => toggled++),
-          ),
-          dark: false,
-          scene: CompanionScenePreset.sakura,
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final tooltipOn = tester.widget<Tooltip>(find.byType(Tooltip));
-      expect(tooltipOn.message, '隐藏思考与工具过程');
-      final semOn = tester.getSemantics(buttonFinder);
-      expect(semOn.flagsCollection.isToggled, Tristate.isTrue);
-      expect(semOn.label, '隐藏思考与工具过程');
-
-      handle.dispose();
+        );
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(find.text('查看蜂巢 · 登录重构'), findsOneWidget);
+        expect(find.byKey(const ValueKey('companion-live-thinking')), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 }

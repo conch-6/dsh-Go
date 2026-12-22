@@ -26,7 +26,9 @@ import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/companion/companion_chrome.dart';
 import 'package:dsh_app/ui/companion/companion_hive_approval_card.dart';
 import 'package:dsh_app/ui/companion/companion_hive_card.dart';
+import 'package:dsh_app/ui/companion/companion_hive_dock.dart';
 import 'package:dsh_app/ui/companion/companion_hive_sheet.dart';
+import 'package:dsh_app/ui/companion/companion_live_process.dart';
 import 'package:dsh_app/ui/companion/companion_log.dart';
 import 'package:dsh_app/ui/companion/companion_page.dart';
 import 'package:dsh_app/ui/companion/companion_process_card.dart';
@@ -428,12 +430,18 @@ void main() {
       expect(find.byType(CompanionHiveCard), findsOneWidget);
 
       // Quick action on upgraded CompanionHiveCard fires onAskCompanion.
+      await tester.tap(find.byKey(const ValueKey('companion-hive-line-r1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.ensureVisible(find.byKey(const ValueKey('companion-hive-action-report-r1')));
       await tester.tap(find.byKey(const ValueKey('companion-hive-action-report-r1')));
       await tester.pump();
       expect(askedPrompt, '帮我看看「登录重构」现在进展怎么样');
 
       // Tap "蜂巢" filter chip: keeps Hive tools + Hive room card, hides non-Hive remember card and chat bubbles.
+      await tester.tap(find.bySemanticsLabel('搜索聊天记录'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.byKey(const ValueKey('companion-log-filter-hive')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -549,7 +557,6 @@ void main() {
             args: const {'room': 'r1', 'member': 'Codex测试'},
             createdAt: DateTime.utc(2026, 12, 20, 12),
           ),
-          expectedReason: '等待你的确认',
           decisionKey: const ValueKey('companion-hive-approval-allow-once'),
           expectedDecision: CompanionHiveApprovalDecision.allowOnce,
         ),
@@ -564,7 +571,6 @@ void main() {
             args: const {'room': 'r2'},
             createdAt: DateTime.utc(2026, 12, 20, 12, 1),
           ),
-          expectedReason: '等待你的确认',
           decisionKey: const ValueKey('companion-hive-approval-deny'),
           expectedDecision: CompanionHiveApprovalDecision.deny,
         ),
@@ -582,7 +588,6 @@ void main() {
             args: const {'room': 'r1', 'member': 'Codex前端', 'mode': 'bypassPermissions'},
             createdAt: DateTime.utc(2026, 12, 20, 12, 2),
           ),
-          expectedReason: '全部放行',
           decisionKey: const ValueKey('companion-hive-approval-auto-approve'),
           expectedDecision: CompanionHiveApprovalDecision.enableAutoApprove,
         ),
@@ -597,7 +602,6 @@ void main() {
             args: const {'room': 'r1', 'text': '进展如何？'},
             createdAt: DateTime.utc(2026, 12, 20, 12, 3),
           ),
-          expectedReason: '等待你的确认',
           decisionKey: const ValueKey('companion-hive-approval-allow-once'),
           expectedDecision: CompanionHiveApprovalDecision.allowOnce,
         ),
@@ -628,12 +632,13 @@ void main() {
 
         expect(find.byKey(const ValueKey('companion-hive-approval-card')), findsOneWidget);
         expect(find.text(c.req.summary), findsOneWidget);
-        expect(find.text(c.expectedReason), findsWidgets);
         expect(find.text('允许本次'), findsOneWidget);
         expect(find.text('开启免审批模式'), findsOneWidget);
         expect(find.text('拒绝'), findsOneWidget);
-        if (c.req.roomTitle != null) expect(find.text(c.req.roomTitle!), findsOneWidget);
-        if (c.req.memberName != null) expect(find.text(c.req.memberName!), findsOneWidget);
+        // Where it is and whom it is about, on one line.
+        final where = tester.widget<Text>(find.byKey(const ValueKey('companion-hive-approval-where'))).data;
+        expect(where, contains(c.req.roomTitle));
+        if (c.req.memberName case final name?) expect(where, contains(name));
 
         await tester.tap(find.byKey(c.decisionKey));
         await tester.pump();
@@ -697,15 +702,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Both the reason badge AND HiveModeBadge show 全部放行; never grey 询问.
-        expect(find.text('全部放行'), findsNWidgets(2), reason: 'alias=$alias');
-        expect(find.text('询问'), findsNothing, reason: 'alias=$alias');
+        final where = tester.widget<Text>(find.byKey(const ValueKey('companion-hive-approval-where'))).data;
+        expect(where, '登录重构 · Codex前端 · 全部放行', reason: 'alias=$alias');
       }
     });
   });
 
   group('CompanionSpeech liveTool wiring', () {
-    testWidgets('renders CompanionLiveProcessPill when showProcess is enabled (without requiring L10n delegates)', (
+    testWidgets('renders CompanionLiveProcess when showProcess is enabled (without requiring L10n delegates)', (
       tester,
     ) async {
       var tapped = 0;
@@ -733,9 +737,9 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byType(CompanionLiveProcessPill), findsOneWidget);
+      expect(find.byType(CompanionLiveProcess), findsOneWidget);
       expect(find.text('邀请入群 · Codex前端'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('companion-live-process-pill')));
+      await tester.tap(find.byKey(const ValueKey('companion-live-process')));
       await tester.pump();
       expect(tapped, 1);
 
@@ -756,7 +760,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(CompanionLiveProcessPill), findsOneWidget);
+      expect(find.byType(CompanionLiveProcess), findsOneWidget);
       expect(find.text('稍等一下，我把 Codex 拉进群。'), findsOneWidget);
     });
   });
@@ -1090,17 +1094,17 @@ void main() {
         }
 
         // 1. Default showProcess=false hides live process pill, while CompanionHiveApprovalCard stays visible!
-        expect(find.byType(CompanionLiveProcessPill), findsNothing);
+        expect(find.byType(CompanionLiveProcess), findsNothing);
         expect(find.byKey(const ValueKey('companion-hive-approval-card')), findsOneWidget);
         expect(find.text('允许本次'), findsOneWidget);
         expect(find.text('开启免审批模式'), findsOneWidget);
         expect(find.text('拒绝'), findsOneWidget);
 
-        // Enabling showProcess reveals CompanionLiveProcessPill on stage immediately alongside approval card.
+        // Enabling showProcess reveals CompanionLiveProcess on stage immediately alongside approval card.
         final container = ProviderScope.containerOf(tester.element(find.byType(CompanionPage)));
         await tester.runAsync(() => container.read(companionShowProcessProvider.notifier).set(true));
         await settle(4);
-        expect(find.byType(CompanionLiveProcessPill), findsOneWidget);
+        expect(find.byType(CompanionLiveProcess), findsOneWidget);
 
         // 2. Opening the full log keeps CompanionHiveApprovalCard reachable over the log!
         await tester.tap(find.byIcon(AppIcons.history).first);
@@ -1233,12 +1237,12 @@ void main() {
 
         // 2. Open and close the log: CompanionHiveDock remounts, yet r2 stays dismissed!
         await tester.tap(find.byIcon(AppIcons.history).first);
-        await settle(6);
+        await settle(8);
         expect(find.byType(CompanionLog), findsOneWidget);
         await tester.tap(find.byIcon(AppIcons.keyDown));
-        await settle(5);
+        await settle(8);
         await tester.tap(find.byIcon(AppIcons.history).first);
-        await settle(6);
+        await settle(9);
         expect(find.byType(CompanionLog), findsNothing);
         expect(find.text('登录重构'), findsOneWidget);
         expect(find.text('发版检查'), findsNothing);

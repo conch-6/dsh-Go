@@ -97,7 +97,6 @@
   "companionHiveBadgeLabel": "하이브, 활성 방 {rooms}개",
   "companionHiveBadgeAttention": "하이브, 확인 필요 {count}건",
   "companionProcessShowTitle": "생각 및 도구 과정 표시",
-  "companionProcessShowHint": "켜면 대화 기록과 무대에서 그녀의 생각 과정과 도구 호출 내역을 보여줍니다",
   "companionProcessToggleShow": "생각 및 도구 과정 표시",
   "companionProcessToggleHide": "생각 및 도구 과정 숨기기",
   "companionProcessThinkingHeader": "생각 과정",

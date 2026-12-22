@@ -1,35 +1,22 @@
-// Unified borderless editorial Thinking + Tool Call Process UI for 伙伴小屋:
-// - [CompanionProcessCard]: zero-box, zero-nesting editorial process row with a
-//   single delicate vertical hairline rail unifying thinking prose and tool steps.
-// - [CompanionLiveProcessPill]: sleek, slim live stage pill for active tool runs
-//   or live thinking previews when the user opts into showing process details.
-// - [CompanionProcessToggleButton]: restrained circular frosted-glass top-bar toggle.
-
-import 'dart:math' as math;
+// What she thought and did for one answer, among her words: one line that says it all, and
+// opened, the thought and each step along a single hairline.
 
 import 'package:flutter/material.dart';
 
-import '../../companion/companion_tool_state.dart' show CompanionLiveTool;
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../chat/render/markdown_body.dart';
 import '../chat/run_info.dart' show formatSpan;
-import '../chat/widgets/live_clock.dart';
-import '../chat/widgets/thinking_pill.dart' show ThinkingTicker, thinkingPreview, thinkingTickerText;
-import '../common/edge_fade.dart';
+import '../chat/widgets/thinking_pill.dart' show ThinkingTicker, thinkingPreview;
 import '../common/expand_reveal.dart';
-import '../common/fluid_bits.dart' show QuietArc;
-import '../common/pressable.dart';
 import '../common/smooth_size.dart';
 import '../common/text_shimmer.dart';
 import '../common/think_glyph.dart';
 import '../common/tool_glyph.dart';
-import '../fx/beam/border_beam.dart';
 import '../fx/orbs/thinking_orb.dart';
-import '../hive/hive_map.dart' show HiveTint;
+import '../hive/hive_tint.dart' show HiveTint;
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import 'companion_backdrop.dart' show companionCardGlass;
 import 'companion_tool_card.dart';
 
 /// Borderless editorial process row unifying a Companion turn's thinking and
@@ -201,11 +188,7 @@ class _CompanionProcessCardState extends State<CompanionProcessCard> {
                         turns: _expanded ? 0.5 : 0.0,
                         duration: AppMotion.of(context, AppMotion.quick),
                         curve: AppMotion.collapseCurve,
-                        child: Icon(
-                          AppIcons.expand,
-                          size: CompanionProcessGrid.chevronSize,
-                          color: dsh.textTertiary,
-                        ),
+                        child: Icon(AppIcons.expand, size: CompanionProcessGrid.chevronSize, color: dsh.textTertiary),
                       ),
                     ],
                   ),
@@ -313,11 +296,7 @@ class _CompanionProcessCardState extends State<CompanionProcessCard> {
       height: 1.25,
     );
     final activeStyle = primaryStyle?.copyWith(fontWeight: FontWeight.w600, color: scheme.onSurface);
-    final subtleStyle = theme.textTheme.bodySmall?.copyWith(
-      fontSize: 12.5,
-      color: dsh.textTertiary,
-      height: 1.25,
-    );
+    final subtleStyle = theme.textTheme.bodySmall?.copyWith(fontSize: 12.5, color: dsh.textTertiary, height: 1.25);
 
     // 1. Active tool running.
     if (activeTool != null) {
@@ -377,12 +356,7 @@ class _CompanionProcessCardState extends State<CompanionProcessCard> {
           if (preview.isNotEmpty) ...[
             const _InlineDot(),
             Expanded(
-              child: Text(
-                preview,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: subtleStyle,
-              ),
+              child: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis, style: subtleStyle),
             ),
           ],
         ],
@@ -399,12 +373,7 @@ class _CompanionProcessCardState extends State<CompanionProcessCard> {
       return Row(
         children: [
           Flexible(
-            child: Text(
-              single.verb,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: primaryStyle,
-            ),
+            child: Text(single.verb, maxLines: 1, overflow: TextOverflow.ellipsis, style: primaryStyle),
           ),
           if (hasRoom) ...[
             const _InlineDot(),
@@ -419,12 +388,7 @@ class _CompanionProcessCardState extends State<CompanionProcessCard> {
           ] else if (target != null && target.isNotEmpty) ...[
             const _InlineDot(),
             Flexible(
-              child: Text(
-                target,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: subtleStyle,
-              ),
+              child: Text(target, maxLines: 1, overflow: TextOverflow.ellipsis, style: subtleStyle),
             ),
           ],
           if (failedCount > 0) _FailedInline(label: l10n.companionToolFailedCount(failedCount)),
@@ -485,159 +449,6 @@ class _CompanionProcessCardState extends State<CompanionProcessCard> {
   }
 }
 
-/// Sleek, slim live stage pill for 伙伴小屋 when the user enabled `showProcess`.
-///
-/// Renders [SizedBox.shrink] when neither [liveTool] nor [liveThinking] is
-/// active. Uses [SmoothSize] and a reduced-motion-safe fade to transition
-/// between live tool execution and live thinking preview, showing elapsed time
-/// only once `>= 2s` per `flutter-motion` §5.
-class CompanionLiveProcessPill extends StatelessWidget {
-  const CompanionLiveProcessPill({
-    super.key,
-    this.liveTool,
-    this.liveThinking,
-    this.thinkingStartedAt,
-    this.onTap,
-    this.elapsed,
-    this.grouped = false,
-  });
-
-  final CompanionLiveTool? liveTool;
-  final String? liveThinking;
-  final DateTime? thinkingStartedAt;
-  final VoidCallback? onTap;
-
-  /// Optional explicit elapsed override for deterministic tests & previews.
-  final Duration? elapsed;
-
-  /// Shares one backdrop filter sample when placed inside a `BackdropGroup`.
-  final bool grouped;
-
-  static const _showElapsedAfter = Duration(seconds: 2);
-
-  @override
-  Widget build(BuildContext context) {
-    final tool = liveTool;
-    final cleanThinking = liveThinking?.trim() ?? '';
-    final hasThinking = cleanThinking.isNotEmpty;
-
-    final Widget content;
-    if (tool != null) {
-      content = _LiveToolStagePill(
-        key: ValueKey('companion-live-process-tool-${tool.name}'),
-        tool: tool,
-        elapsed: elapsed,
-        grouped: grouped,
-        onTap: onTap,
-      );
-    } else if (hasThinking) {
-      content = _LiveThinkingStagePill(
-        key: const ValueKey('companion-live-process-thinking'),
-        text: liveThinking!,
-        startedAt: thinkingStartedAt,
-        elapsed: elapsed,
-        grouped: grouped,
-        onTap: onTap,
-      );
-    } else {
-      content = const SizedBox.shrink(key: ValueKey('companion-live-process-empty'));
-    }
-
-    final duration = AppMotion.of(context, AppMotion.quick);
-    if (duration == Duration.zero) {
-      return content;
-    }
-
-    return SmoothSize(
-      duration: duration,
-      curve: AppMotion.glide,
-      alignment: AlignmentDirectional.bottomStart,
-      child: AnimatedSwitcher(
-        duration: duration,
-        switchInCurve: AppMotion.enter,
-        switchOutCurve: AppMotion.exit,
-        layoutBuilder: (currentChild, previousChildren) => Stack(
-          alignment: AlignmentDirectional.bottomStart,
-          children: [...previousChildren, ?currentChild],
-        ),
-        transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
-        child: content,
-      ),
-    );
-  }
-}
-
-/// Restrained circular frosted-glass top-bar toggle button (`40dp` hit area)
-/// for full-screen `CompanionLog` to toggle thinking & tool process visibility.
-class CompanionProcessToggleButton extends StatelessWidget {
-  const CompanionProcessToggleButton({
-    super.key,
-    required this.enabled,
-    required this.onToggle,
-    this.grouped = false,
-  });
-
-  final bool enabled;
-  final VoidCallback onToggle;
-  final bool grouped;
-
-  static const _size = 40.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dsh = DshColors.of(context);
-    final surfaces = DshSurfaces.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final tooltip = enabled ? l10n.companionProcessToggleHide : l10n.companionProcessToggleShow;
-
-    final style = enabled
-        ? surfaces.chrome.copyWith(
-            fill: Color.lerp(surfaces.chrome.fill, scheme.primary, dark ? 0.26 : 0.16),
-            fallbackFill: Color.lerp(surfaces.chrome.fallbackFill, scheme.primary, dark ? 0.22 : 0.13),
-            hairline: scheme.primary.withValues(alpha: dark ? 0.52 : 0.36),
-            rim: scheme.primary.withValues(alpha: dark ? 0.32 : 0.24),
-          )
-        : surfaces.chrome.copyWith(
-            fill: surfaces.chrome.fill.withValues(alpha: dark ? 0.56 : 0.68),
-            fallbackFill: surfaces.chrome.fallbackFill.withValues(alpha: dark ? 0.88 : 0.92),
-          );
-
-    return Tooltip(
-      message: tooltip,
-      excludeFromSemantics: true,
-      child: Semantics(
-        toggled: enabled,
-        child: Pressable(
-          key: const ValueKey('companion-process-toggle-button'),
-          onTap: onToggle,
-          semanticLabel: tooltip,
-          child: GlassSurface(
-            tier: GlassTier.chrome,
-            style: style,
-            grouped: grouped,
-            circle: true,
-            child: SizedBox.square(
-              dimension: _size,
-              child: AnimatedSwitcher(
-                duration: AppMotion.of(context, AppMotion.quick),
-                child: Icon(
-                  AppIcons.trajectory,
-                  key: ValueKey(enabled),
-                  size: 18,
-                  color: enabled ? scheme.primary : dsh.textTertiary,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ── Internal visual building blocks ──────────────────────────────────────────
 
 class _ProcessLeadIcon extends StatelessWidget {
@@ -666,12 +477,7 @@ class _ProcessLeadIcon extends StatelessWidget {
     Widget icon;
     if (active) {
       final orbState = activeTool != null ? companionToolOrbState(activeTool!) : OrbState.weaving;
-      icon = _LuminousOrb(
-        state: orbState,
-        size: activeTool != null ? 15.5 : 16,
-        accent: accent,
-        haloRadius: 8,
-      );
+      icon = _LuminousOrb(state: orbState, size: activeTool != null ? 15.5 : 16, accent: accent, haloRadius: 8);
     } else if (!hasTools) {
       icon = ThinkGlyph(size: 14.5, color: accent.withValues(alpha: 0.90));
     } else if (tools.length == 1) {
@@ -718,11 +524,8 @@ class _InlineDot extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 5),
     child: Text(
       '·',
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        fontSize: 12,
-        color: DshColors.of(context).textTertiary.withValues(alpha: 0.55),
-        height: 1.2,
-      ),
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(fontSize: 12, color: DshColors.of(context).textTertiary.withValues(alpha: 0.55), height: 1.2),
     ),
   );
 }
@@ -744,11 +547,8 @@ class _FailedInline extends StatelessWidget {
           key: const ValueKey('companion-process-failed-pill'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: dsh.danger,
-            fontWeight: FontWeight.w500,
-            fontSize: 12,
-          ),
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: dsh.danger, fontWeight: FontWeight.w500, fontSize: 12),
         ),
       ],
     );
@@ -756,12 +556,7 @@ class _FailedInline extends StatelessWidget {
 }
 
 class _LuminousOrb extends StatelessWidget {
-  const _LuminousOrb({
-    required this.state,
-    required this.size,
-    required this.accent,
-    this.haloRadius = 10,
-  });
+  const _LuminousOrb({required this.state, required this.size, required this.accent, this.haloRadius = 10});
 
   final OrbState state;
   final double size;
@@ -804,355 +599,9 @@ class _LuminousOrb extends StatelessWidget {
               ),
             ),
           ),
-          ThinkingOrb(
-            state: state,
-            size: OrbSize.px20,
-            displaySize: size,
-            ink: OrbInk.tint(inkColor),
-          ),
+          ThinkingOrb(state: state, size: OrbSize.px20, displaySize: size, ink: OrbInk.tint(inkColor)),
         ],
       ),
-    );
-  }
-}
-
-GlassStyle _livePillStyle(BuildContext context) {
-  final theme = Theme.of(context);
-  final scheme = theme.colorScheme;
-  final dark = theme.brightness == Brightness.dark;
-  final base = companionCardGlass(context);
-  final tint = scheme.primary.withValues(alpha: dark ? 0.08 : 0.04);
-  return base.copyWith(
-    fill: Color.alphaBlend(tint, base.fill.withValues(alpha: dark ? 0.62 : 0.78)),
-    fallbackFill: Color.alphaBlend(tint, base.fallbackFill.withValues(alpha: dark ? 0.80 : 0.90)),
-    hairline: scheme.primary.withValues(alpha: dark ? 0.24 : 0.16),
-    rim: dark ? Colors.white.withValues(alpha: 0.20) : Colors.white.withValues(alpha: 0.92),
-    shadows: [
-      BoxShadow(
-        color: (dark ? Colors.black : scheme.shadow).withValues(alpha: dark ? 0.22 : 0.06),
-        blurRadius: 14,
-        offset: const Offset(0, 3),
-      ),
-    ],
-  );
-}
-
-BoxDecoration _liveSheenDecoration(Color accent, {required bool dark}) => BoxDecoration(
-  gradient: LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [accent.withValues(alpha: dark ? 0.10 : 0.06), Colors.transparent],
-    stops: const [0.0, 0.65],
-  ),
-);
-
-class _LiveToolStagePill extends StatelessWidget {
-  const _LiveToolStagePill({
-    super.key,
-    required this.tool,
-    required this.elapsed,
-    required this.grouped,
-    required this.onTap,
-  });
-
-  final CompanionLiveTool tool;
-  final Duration? elapsed;
-  final bool grouped;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final verb = ToolGlyphs.labelFor(tool.name);
-    final cleanTarget = tool.target?.trim();
-    final label = cleanTarget != null && cleanTarget.isNotEmpty ? '$verb · $cleanTarget' : verb;
-
-    Widget buildBody(Duration? currentElapsed) {
-      final theme = Theme.of(context);
-      final scheme = theme.colorScheme;
-      final dsh = DshColors.of(context);
-      final dark = theme.brightness == Brightness.dark;
-      final accent = dark ? Color.lerp(scheme.primary, Colors.white, 0.24)! : scheme.primary;
-      final (_, iconColor) = dsh.tool(ToolGlyphs.toneFor(tool.name));
-      final showElapsed = currentElapsed != null && currentElapsed >= CompanionLiveProcessPill._showElapsedAfter;
-
-      final pill = BorderBeam(
-        size: BorderBeamSize.sm,
-        borderRadius: 999,
-        active: !AppMotion.reduced(context),
-        strength: dark ? 0.80 : 0.82,
-        glowSize: 0.88,
-        saturation: dark ? 1.38 : 1.75,
-        duration: 2.8,
-        child: GlassSurface(
-          key: const ValueKey('companion-live-process-pill'),
-          tier: GlassTier.pill,
-          style: _livePillStyle(context),
-          grouped: grouped,
-          stadium: true,
-          padding: EdgeInsets.zero,
-          child: DecoratedBox(
-            decoration: _liveSheenDecoration(accent, dark: dark),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(11, 7, 12, 7),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  Icon(ToolGlyphs.iconFor(tool.name), size: 15, color: iconColor),
-                  Flexible(
-                    child: TextShimmer(
-                      label,
-                      active: true,
-                      exclusive: true,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: scheme.onSurface,
-                        height: 1.2,
-                      ),
-                    ),
-                  ),
-                  SmoothSize(
-                    duration: AppMotion.of(context, AppMotion.quick),
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: showElapsed
-                        ? Row(
-                            key: const ValueKey('companion-live-process-elapsed'),
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 5,
-                            children: [
-                              if (AppMotion.fluid(context))
-                                QuietArc(size: 11.5, color: accent)
-                              else
-                                _LuminousOrb(state: OrbState.working, size: 14, accent: accent, haloRadius: 7),
-                              Text(
-                                formatSpan(Duration(seconds: currentElapsed.inSeconds)),
-                                style: AppType.tabular(
-                                  theme.textTheme.labelSmall!.copyWith(color: dsh.textTertiary, fontSize: 11.5),
-                                ),
-                              ),
-                            ],
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-
-      return onTap == null ? pill : Pressable(onTap: onTap, semanticLabel: label, child: pill);
-    }
-
-    if (elapsed != null) return buildBody(elapsed);
-    return LiveElapsed(since: tool.startedAt, builder: (_, liveElapsed) => buildBody(liveElapsed));
-  }
-}
-
-class _LiveThinkingStagePill extends StatelessWidget {
-  const _LiveThinkingStagePill({
-    super.key,
-    required this.text,
-    required this.startedAt,
-    required this.elapsed,
-    required this.grouped,
-    required this.onTap,
-  });
-
-  final String text;
-  final DateTime? startedAt;
-  final Duration? elapsed;
-  final bool grouped;
-  final VoidCallback? onTap;
-
-  static const _radius = 18.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-
-    Widget buildBody(Duration? currentElapsed) {
-      final theme = Theme.of(context);
-      final scheme = theme.colorScheme;
-      final dsh = DshColors.of(context);
-      final dark = theme.brightness == Brightness.dark;
-      final accent = dark ? Color.lerp(scheme.primary, Colors.white, 0.24)! : scheme.primary;
-      final headerInk = Color.lerp(scheme.onSurface, accent, dark ? 0.26 : 0.16)!;
-      final showElapsed = currentElapsed != null && currentElapsed >= CompanionLiveProcessPill._showElapsedAfter;
-
-      final pill = LayoutBuilder(
-        builder: (context, constraints) {
-          final fallbackWidth = math.min(280.0, math.max(180.0, MediaQuery.sizeOf(context).width - 48));
-          final width = constraints.hasBoundedWidth ? math.min(constraints.maxWidth, 300.0) : fallbackWidth;
-
-          return SizedBox(
-            width: width,
-            child: BorderBeam(
-              size: BorderBeamSize.sm,
-              borderRadius: _radius,
-              active: !AppMotion.reduced(context),
-              strength: dark ? 0.88 : 0.90,
-              glowSize: 0.95,
-              saturation: dark ? 1.42 : 1.85,
-              duration: 3.2,
-              child: GlassSurface(
-                key: const ValueKey('companion-live-process-pill'),
-                tier: GlassTier.pill,
-                style: _livePillStyle(context),
-                grouped: grouped,
-                borderRadius: const BorderRadius.all(Radius.circular(_radius)),
-                padding: EdgeInsets.zero,
-                child: DecoratedBox(
-                  decoration: _liveSheenDecoration(accent, dark: dark),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 9, 13, 10),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            _LuminousOrb(state: OrbState.weaving, size: 18, accent: accent, haloRadius: 10),
-                            const SizedBox(width: 7),
-                            Expanded(
-                              child: TextShimmer(
-                                l10n.companionProcessThinkingActive,
-                                active: true,
-                                exclusive: true,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: headerInk,
-                                  height: 1.25,
-                                ),
-                              ),
-                            ),
-                            SmoothSize(
-                              duration: AppMotion.of(context, AppMotion.quick),
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: showElapsed
-                                  ? Padding(
-                                      padding: const EdgeInsets.only(left: 8),
-                                      child: Text(
-                                        formatSpan(Duration(seconds: currentElapsed.inSeconds)),
-                                        key: const ValueKey('companion-live-process-elapsed'),
-                                        style: AppType.tabular(
-                                          theme.textTheme.labelSmall!.copyWith(color: dsh.textTertiary, fontSize: 11.5),
-                                        ),
-                                      ),
-                                    )
-                                  : const SizedBox.shrink(),
-                            ),
-                          ],
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 5, left: 25),
-                          child: _MistThinkingPreview(
-                            key: const ValueKey('companion-live-thinking-preview'),
-                            text: text,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      );
-
-      return onTap == null
-          ? pill
-          : Pressable(onTap: onTap, semanticLabel: l10n.companionProcessThinkingActive, child: pill);
-    }
-
-    if (elapsed != null || startedAt == null) return buildBody(elapsed);
-    return LiveElapsed(since: startedAt, builder: (_, liveElapsed) => buildBody(liveElapsed));
-  }
-}
-
-/// Shrink-wrapped 1–2 line live thinking preview with top scroll-out fade and
-/// soft trailing mist dissolve (avoids the fixed 3-row bottom void on stage).
-class _MistThinkingPreview extends StatelessWidget {
-  const _MistThinkingPreview({super.key, required this.text});
-
-  final String text;
-
-  static const _maxRows = 2;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final style = theme.textTheme.bodySmall?.copyWith(
-      fontSize: 12.5,
-      height: 1.44,
-      color: scheme.onSurface.withValues(alpha: dark ? 0.74 : 0.72),
-    );
-    final scaler = MediaQuery.textScalerOf(context);
-    final lineHeight = scaler.scale(style?.fontSize ?? 12.5) * (style?.height ?? 1.44);
-    final shown = thinkingTickerText(text);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final painter = TextPainter(
-          text: TextSpan(text: shown, style: style),
-          textDirection: Directionality.of(context),
-          textScaler: scaler,
-        )..layout(maxWidth: width);
-        final textHeight = painter.height;
-        painter.dispose();
-
-        final maxWindow = lineHeight * _maxRows;
-        final height = math.min(textHeight, maxWindow);
-        final shift = (textHeight - maxWindow).clamp(0.0, double.infinity);
-
-        final clipped = SizedBox(
-          width: width,
-          height: height,
-          child: EdgeFadeMask(
-            axis: Axis.vertical,
-            start: shift > 0 ? 1 : 0,
-            end: 0,
-            extent: lineHeight * 0.65,
-            child: ClipRect(
-              child: AnimatedContainer(
-                duration: AppMotion.of(context, AppMotion.quick),
-                curve: Curves.linear,
-                transform: Matrix4.translationValues(0, -shift, 0),
-                child: OverflowBox(
-                  alignment: AlignmentDirectional.topStart,
-                  minHeight: 0,
-                  maxHeight: double.infinity,
-                  child: SizedBox(
-                    width: width,
-                    child: Text(shown, style: style),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-
-        return ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (rect) => const LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [Colors.white, Colors.white, Color(0xB2FFFFFF)],
-            stops: [0.0, 0.82, 1.0],
-          ).createShader(rect),
-          child: clipped,
-        );
-      },
     );
   }
 }

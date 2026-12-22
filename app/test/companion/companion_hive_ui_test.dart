@@ -1,5 +1,5 @@
 // Widget tests for upgraded CompanionHiveCard, multi-room CompanionHiveDock,
-// CompanionHiveBadgeButton, and CompanionHiveSheet (Command Center).
+// CompanionHiveKey, and CompanionHiveSheet (Command Center).
 
 import 'dart:async';
 
@@ -11,8 +11,10 @@ import 'package:dsh_app/state/hive_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/companion/companion_hive_card.dart';
+import 'package:dsh_app/ui/companion/companion_hive_dock.dart';
 import 'package:dsh_app/ui/companion/companion_hive_helpers.dart';
 import 'package:dsh_app/ui/companion/companion_hive_sheet.dart';
+import 'package:dsh_app/ui/companion/companion_keys.dart';
 import 'package:dsh_app/ui/hive/hive_ask.dart';
 import 'package:dsh_app/ui/hive/hive_bits.dart' show HiveKey;
 import 'package:dsh_app/ui/hive/hive_page.dart' show HivePage, hiveClockProvider;
@@ -357,6 +359,12 @@ void main() {
     return (container: ProviderScope.containerOf(tester.element(find.byWidget(home))), hive: hiveNotifier);
   }
 
+  Future<void> openLine(WidgetTester tester, String room) async {
+    await tester.tap(find.byKey(ValueKey('companion-hive-line-$room')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
   group('Upgraded CompanionHiveCard & CompanionHiveDock', () {
     testWidgets('shows member config pills, opens config & add sheets, inline HiveAskCard, and quick actions', (
       tester,
@@ -423,11 +431,15 @@ void main() {
         kept: kept,
       );
 
-      // Header metadata: title, mode chip, status badge, progress ratio.
+      // One line: title, how it stands, progress. Its question is under it, the rest a tap away.
       expect(find.text('登录重构'), findsOneWidget);
-      expect(find.text('分工'), findsOneWidget);
       expect(find.text('等你决定'), findsOneWidget);
       expect(find.text('1/2'), findsOneWidget);
+
+      expect(find.text('是否保留旧版兼容路由？'), findsOneWidget);
+      expect(find.byKey(const ValueKey('companion-hive-member-claude')), findsNothing);
+      await openLine(tester, 'r1');
+      expect(find.textContaining('分工'), findsOneWidget);
 
       // Multi-instance member pills + config micro-tags + trailing '+' button.
       expect(find.byKey(const ValueKey('companion-hive-member-claude')), findsOneWidget);
@@ -502,6 +514,7 @@ void main() {
       );
 
       expect(find.text('已暂停'), findsOneWidget);
+      await openLine(tester, 'r-full');
       expect(find.byKey(const ValueKey('companion-hive-add-member-r-full')), findsNothing);
       expect(find.byKey(const ValueKey('companion-hive-action-resume-r-full')), findsOneWidget);
 
@@ -578,7 +591,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('发版检查'), findsOneWidget);
-      expect(find.text('各自答'), findsOneWidget);
+      expect(find.text('登录重构'), findsNothing);
 
       // Tap +1 more chip invokes onOpenHub.
       await tester.tap(find.byKey(const ValueKey('companion-hive-dock-more')));
@@ -587,7 +600,7 @@ void main() {
     });
   });
 
-  group('CompanionHiveBadgeButton & CompanionHiveSheet', () {
+  group('CompanionHiveKey & CompanionHiveSheet', () {
     testWidgets('badge button shows active room count, attention dot, and auto-approve mark', (tester) async {
       final log = _multiSeatRoomLog(title: '登录重构');
       final view = HiveHostView(
@@ -605,7 +618,7 @@ void main() {
         tester,
         Scaffold(
           body: Center(
-            child: CompanionHiveBadgeButton(onTap: () => tapped = true, autoApprove: true),
+            child: CompanionHiveKey(onTap: () => tapped = true, autoApprove: true),
           ),
         ),
         sources: [HiveSource(host: testPc, name: '书房电脑', phone: false, watch: watch, view: view)],
@@ -731,10 +744,12 @@ void main() {
 
       // Quick-prompt "让伙伴汇报" closes sheet and delivers prompt.
       await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('companion-hive-action-report-r1')),
+        find.byKey(const ValueKey('companion-hive-line-r1')),
         -200,
         scrollable: sheetScroll,
       );
+      await openLine(tester, 'r1');
+      await tester.ensureVisible(find.byKey(const ValueKey('companion-hive-action-report-r1')));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byKey(const ValueKey('companion-hive-action-report-r1')));
       await tester.pump();
@@ -915,7 +930,7 @@ void main() {
       expect(find.byType(HiveKey), findsNothing);
     });
 
-    testWidgets('CompanionHiveBadgeButton ignores quiet 0-task and paused rooms', (tester) async {
+    testWidgets('CompanionHiveKey ignores quiet 0-task and paused rooms', (tester) async {
       RoomLog quietLog() {
         final log = RoomLog();
         log.know(
@@ -944,7 +959,7 @@ void main() {
       final watch = _RecordingHiveWatch(view);
       await mount(
         tester,
-        Scaffold(body: CompanionHiveBadgeButton(onTap: () {})),
+        Scaffold(body: CompanionHiveKey(onTap: () {})),
         sources: [HiveSource(host: testPc, name: '书房电脑', phone: false, watch: watch, view: view)],
       );
 
@@ -952,7 +967,7 @@ void main() {
       expect(find.byKey(const ValueKey('companion-hive-badge-attention-dot')), findsNothing);
     });
 
-    testWidgets('CompanionHiveBadgeButton lights attention dot for held-up member with empty asks without double-counting', (
+    testWidgets('CompanionHiveKey lights attention dot for held-up member with empty asks without double-counting', (
       tester,
     ) async {
       final heldOnlyView = HiveHostView(
@@ -965,7 +980,7 @@ void main() {
       );
       await mount(
         tester,
-        Scaffold(body: CompanionHiveBadgeButton(onTap: () {})),
+        Scaffold(body: CompanionHiveKey(onTap: () {})),
         sources: [HiveSource(host: testPc, name: '书房电脑', phone: false, watch: _RecordingHiveWatch(heldOnlyView), view: heldOnlyView)],
       );
 
@@ -983,7 +998,7 @@ void main() {
       );
       await mount(
         tester,
-        Scaffold(body: CompanionHiveBadgeButton(onTap: () {})),
+        Scaffold(body: CompanionHiveKey(onTap: () {})),
         sources: [HiveSource(host: testPc, name: '书房电脑', phone: false, watch: _RecordingHiveWatch(withAskView), view: withAskView)],
       );
 

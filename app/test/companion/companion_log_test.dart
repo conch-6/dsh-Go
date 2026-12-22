@@ -680,8 +680,12 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await tester.pump();
     }
-    final before = loads;
+    await tester.tap(find.bySemanticsLabel('搜索聊天记录'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('她看屏说的'));
+    await tester.pump();
+    final before = loads;
     for (var i = 0; i < 6; i++) {
       await tester.pump();
     }
@@ -836,7 +840,7 @@ void main() {
     await tester.pumpWidget(log(phone: true));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('返回'), findsNothing);
-    await tester.tap(find.bySemanticsLabel('回到小屋').last);
+    await tester.tap(find.bySemanticsLabel('回到小屋').first);
     expect(closed, 2);
   });
 
@@ -928,7 +932,6 @@ void main() {
     await tester.tap(find.text('完成'));
     await tester.pumpAndSettle();
     expect(find.text(hint), findsNothing);
-    expect(find.text('全部'), findsOneWidget);
     expect(find.bySemanticsLabel('回到小屋'), findsOneWidget);
     await tester.dragFrom(tester.getCenter(find.text('小鲸').first), const Offset(0, 90));
     await tester.pumpAndSettle();
@@ -1024,7 +1027,7 @@ void main() {
     final moving = await tester.startGesture(center);
     await tester.pump(const Duration(milliseconds: 550));
     await moving.moveBy(Offset(radius / 2, 0));
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('复位'));
     await tester.pumpAndSettle();
     expect(frame, CompanionOrbFrame.none);
@@ -1125,6 +1128,8 @@ void main() {
     ];
     await tester.pumpWidget(room(entries, layout: CompanionLogLayout.full));
     await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('搜索聊天记录'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('她看屏说的'));
     await tester.pumpAndSettle();
     expect(find.text('在呀。'), findsNothing);
@@ -1151,6 +1156,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('在呀。'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('搜索聊天记录'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('她看屏说的'));
     await tester.pumpAndSettle();
     expect(find.text('在呀。'), findsNothing);
@@ -1158,7 +1165,6 @@ void main() {
     expect(find.textContaining('看屏'), findsWidgets);
 
     await tester.tap(find.text('全部'));
-    await tester.tap(find.bySemanticsLabel('搜索聊天记录'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '在');
     await tester.pumpAndSettle();

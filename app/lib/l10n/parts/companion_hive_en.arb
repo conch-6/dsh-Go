@@ -97,7 +97,6 @@
   "companionHiveBadgeLabel": "Hive, {rooms} active rooms",
   "companionHiveBadgeAttention": "Hive, {count} awaiting you",
   "companionProcessShowTitle": "Show thinking & tool process",
-  "companionProcessShowHint": "Show her thinking steps and tool calls in the log and on stage",
   "companionProcessToggleShow": "Show thinking & tool process",
   "companionProcessToggleHide": "Hide thinking & tool process",
   "companionProcessThinkingHeader": "Thinking",

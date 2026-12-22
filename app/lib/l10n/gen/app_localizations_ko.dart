@@ -8085,6 +8085,21 @@ class L10nKo extends L10n {
   String get companionLogSearch => '채팅 기록 검색';
 
   @override
+  String get companionLogLatest => '최신으로 돌아가기';
+
+  @override
+  String get companionLogProcess => '생각과 도구';
+
+  @override
+  String get companionStarterDay => '오늘 있었던 일 들어줄래?';
+
+  @override
+  String get companionStarterPlan => '오늘 할 일 좀 정리해 줘';
+
+  @override
+  String get companionStarterTale => '아무 이야기나 들려줘';
+
+  @override
   String get companionLogNoMatch => '일치하는 기록이 없어요.';
 
   @override
@@ -8364,7 +8379,7 @@ class L10nKo extends L10n {
 
   @override
   String companionMemoryScope(String host) {
-    return '$host에 저장되며 두 모드에서 함께 사용해요. 언제든 수정하거나 잊게 할 수 있어요.';
+    return '$host에 저장';
   }
 
   @override
@@ -8389,7 +8404,7 @@ class L10nKo extends L10n {
   String get companionMemoryEmpty => '아직 기억해 둔 내용이 없어요';
 
   @override
-  String get companionMemoryEmptyHint => '대화를 나누면서 천천히 기억해 가요. 꼭 기억해 주었으면 하는 내용은 여기에 직접 적어 둘 수 있어요.';
+  String get companionMemoryEmptyHint => '나눈 이야기를 천천히 기억해 가요.';
 
   @override
   String get companionMemoryUnsupported => '이 호스트는 아직 그녀의 기억을 저장할 수 없어요';
@@ -8467,9 +8482,6 @@ class L10nKo extends L10n {
   String get companionModelTitle => '그녀의 모델';
 
   @override
-  String get companionModelFullHint => '화면 코멘트와 기억 정리에도 이 모델을 사용해요';
-
-  @override
   String get companionModelFlash => 'DeepSeek Flash';
 
   @override
@@ -8531,9 +8543,6 @@ class L10nKo extends L10n {
 
   @override
   String get companionHostUnavailable => '지금은 컴퓨터를 통해 이 대화를 시작할 수 없어요. 연결과 업데이트를 확인하거나 \'대화 방식\'에서 라이트 모드로 바꿔 보세요.';
-
-  @override
-  String get companionMenuRestartLightHint => '이전 기록을 남기고 새 대화 시작';
 
   @override
   String get companionMenuRestartLightConfirm => '새 대화를 시작할까요? 그녀가 기억하는 내용과 이전 채팅 기록은 그대로 유지돼요.';
@@ -8663,9 +8672,6 @@ class L10nKo extends L10n {
 
   @override
   String get companionAlwaysOnHint => '하우스를 나가도 알림창에서 함께하며, 그 자리에서 바로 답장할 수 있어요.';
-
-  @override
-  String get companionAlwaysOnRunning => '알림창에서 함께하고 있어요';
 
   @override
   String get companionAlwaysOnNoNotify => '알림이 꺼져 있어요. 알림을 켜야 알림창에서 답장할 수 있어요';
@@ -9218,6 +9224,9 @@ class L10nKo extends L10n {
 
   @override
   String get companionTasksEmpty => '아직 부탁하신 일이 없어요.';
+
+  @override
+  String get companionTasksEmptyHint => '“내일 아침 아홉 시에 깨워 줘”라고 말해 주면 돼요.';
 
   @override
   String get companionTasksEarlier => '이전 부탁한 일';
@@ -10601,6 +10610,18 @@ class L10nKo extends L10n {
   String get companionAppearanceBackdrop => '방 배경';
 
   @override
+  String get companionAppearanceTalk => '대화 스타일';
+
+  @override
+  String get companionTalkPage => '플랫';
+
+  @override
+  String get companionTalkBubbles => '말풍선';
+
+  @override
+  String get companionTalkSample => '좋아.\n\n천천히 말해, 듣고 있을게.';
+
+  @override
   String get companionBackdropTheme => '분위기 그라데이션';
 
   @override
@@ -10650,9 +10671,6 @@ class L10nKo extends L10n {
 
   @override
   String get companionBindSessionTitle => '기존 세션 연결';
-
-  @override
-  String get companionBindSessionHint => '이 호스트에 남아 있는 이전 컴패니언 하우스 대화로 돌아가요';
 
   @override
   String get companionBindSessionSheetHint => '이 호스트에 있는 기존 컴패니언 하우스 대화(보관된 대화 포함)를 표시해요.';
@@ -11039,9 +11057,6 @@ class L10nKo extends L10n {
 
   @override
   String get companionProcessShowTitle => '생각 및 도구 과정 표시';
-
-  @override
-  String get companionProcessShowHint => '켜면 대화 기록과 무대에서 그녀의 생각 과정과 도구 호출 내역을 보여줍니다';
 
   @override
   String get companionProcessToggleShow => '생각 및 도구 과정 표시';
@@ -15043,9 +15058,7 @@ class L10nKo extends L10n {
   String get hiveLastHour => '최근 1시간';
 
   @override
-  String hiveBackToNow(String time) {
-    return '$time · 현재로 돌아가기';
-  }
+  String get hiveBackToNow => '현재로 돌아가기';
 
   @override
   String get hiveJustNow => '방금';
@@ -15430,7 +15443,7 @@ class L10nKo extends L10n {
 
   @override
   String hiveNewRoomSplit(String agent) {
-    return '$agent(이)가 먼저 작업을 나누고 나머지가 맡아 진행해요. 권한은 멤버별로 설정할 수 있고 룸에 들어간 뒤에도 언제든 바꿀 수 있어요.';
+    return '$agent(이)가 먼저 작업을 나누고 나머지가 맡아 진행해요.';
   }
 
   @override
@@ -15438,12 +15451,12 @@ class L10nKo extends L10n {
 
   @override
   String hiveNewRoomSplitWith(String agent, String others) {
-    return '$agent(이)가 먼저 작업을 나누는 동안 $others(은)는 상황을 파악하고, 나머지가 남은 작업을 맡아요. 권한은 멤버별로 설정할 수 있고 룸에 들어간 뒤에도 언제든 바꿀 수 있어요.';
+    return '$agent(이)가 먼저 작업을 나누는 동안 $others(은)는 상황을 파악하고, 나머지가 남은 작업을 맡아요.';
   }
 
   @override
   String hiveNewRoomEach(String agent) {
-    return '서로의 답변을 보지 않고 진행하며, 모두 끝나면 $agent(이)가 하나의 결론으로 종합해요. 권한은 멤버별로 설정할 수 있어요.';
+    return '서로의 답변을 보지 않고 진행하며, 모두 끝나면 $agent(이)가 하나의 결론으로 종합해요.';
   }
 
   @override
@@ -15545,6 +15558,14 @@ class L10nKo extends L10n {
   }
 
   @override
+  String get roomLatest => '최신으로';
+
+  @override
+  String roomMadeCount(int count) {
+    return '파일 $count개';
+  }
+
+  @override
   String get roomMade => '결과물';
 
   @override
@@ -15557,11 +15578,6 @@ class L10nKo extends L10n {
   String get hiveNowTitle => '진행 중';
 
   @override
-  String hiveLastHourCount(int count) {
-    return '활동 $count건';
-  }
-
-  @override
   String get roomDigestProgress => '진행 상황';
 
   @override
@@ -15569,9 +15585,6 @@ class L10nKo extends L10n {
 
   @override
   String get roomDigestYours => '내 확인';
-
-  @override
-  String get roomDigestNothing => '아직 완료된 작업이 없어요';
 
   @override
   String roomDigestSilent(String agent, String task, int minutes) {
@@ -15837,15 +15850,9 @@ class L10nKo extends L10n {
   String get roomMemberRemoveFromDraft => '목록에서 제거';
 
   @override
-  String get hiveNewRoomMembers => '멤버 및 설정';
-
-  @override
   String hiveNewRoomAddAnother(String name) {
     return '$name 하나 더 추가';
   }
-
-  @override
-  String get hiveNewRoomTapToConfigure => '눌러서 모델, 폴더, 이름 설정';
 
   @override
   String hiveRoomSeatLimitReached(int count) {
@@ -28618,6 +28625,363 @@ class L10nKo extends L10n {
 
   @override
   String get autoResumeUntitled => '제목 없는 세션';
+
+  @override
+  String get skydiveTitle => 'Skydive';
+
+  @override
+  String get skydiveSignIn => 'ChatGPT 로그인';
+
+  @override
+  String get skydiveLoginHint => 'Skydive를 지원하는 요금제가 필요해요. 로그인 정보는 이 기기에 암호화해 저장돼요';
+
+  @override
+  String get skydiveLoginWaiting => '브라우저 승인을 기다리는 중';
+
+  @override
+  String get skydiveLoginOk => 'ChatGPT에 로그인했어요';
+
+  @override
+  String get skydiveLoginFailed => '로그인하지 못했어요';
+
+  @override
+  String get skydiveLoggedOut => 'ChatGPT에서 로그아웃했어요';
+
+  @override
+  String get skydiveAccount => 'ChatGPT 계정';
+
+  @override
+  String skydiveAccountId(String id) {
+    return '계정 $id';
+  }
+
+  @override
+  String skydiveExpires(String date) {
+    return '$date까지 유효';
+  }
+
+  @override
+  String get skydiveExpiring => '곧 만료돼요';
+
+  @override
+  String get skydiveFree => '무료 요금제에서는 Skydive를 쓰지 못할 수 있어요';
+
+  @override
+  String get skydiveLoginAgain => '브라우저로 다시 로그인';
+
+  @override
+  String get skydivePasteCallback => '콜백 링크 붙여넣기';
+
+  @override
+  String get skydivePasteCallbackHint => '브라우저에서 자동으로 돌아오지 않을 때';
+
+  @override
+  String get skydiveCopyAuth => '로그인 링크 복사';
+
+  @override
+  String get skydiveCopyAuthHint => '다른 브라우저로 로그인';
+
+  @override
+  String get skydiveCopySuccess => '로그인 링크를 복사했어요';
+
+  @override
+  String get skydivePasteHelp => '로그인한 뒤 주소창에서 localhost:1455로 시작하는 링크를 복사하세요';
+
+  @override
+  String get skydivePaste => '붙여넣기';
+
+  @override
+  String get skydivePasteEmpty => '먼저 콜백 링크를 붙여넣으세요';
+
+  @override
+  String get skydiveLoginFinish => '로그인 완료';
+
+  @override
+  String get skydivePickScreen => '조작할 화면';
+
+  @override
+  String get skydiveBackground => '백그라운드 화면';
+
+  @override
+  String get skydivePrivileged => '기본 화면';
+
+  @override
+  String get skydiveAccessibility => '기본 화면 · 접근성';
+
+  @override
+  String get skydiveBackgroundHint => '다른 화면에서 조작하므로 휴대폰은 평소처럼 쓸 수 있어요';
+
+  @override
+  String get skydiveMainHint => '지금 보고 있는 화면을 조작해요';
+
+  @override
+  String get skydiveAccessHint => '같은 화면을 Shizuku 없이 조작해요';
+
+  @override
+  String get skydiveNeedsChannel => '먼저 Shizuku, 무선 ADB 또는 루트에 연결하세요';
+
+  @override
+  String get skydiveNeedsAccess => '먼저 접근성 서비스를 켜 주세요';
+
+  @override
+  String get skydiveConnect => '연결하기';
+
+  @override
+  String get skydiveEnable => '켜기';
+
+  @override
+  String get skydiveOpenSettings => '설정으로';
+
+  @override
+  String get skydiveTaskHint => 'Skydive에게 무엇을 맡길까요?';
+
+  @override
+  String get skydiveVoiceHintText => '할 일을 적거나, 비워 두고 바로 말하세요';
+
+  @override
+  String get skydivePromptBattery => '설정을 열어 배터리를 확인해 줘';
+
+  @override
+  String get skydiveBrowser => '브라우저';
+
+  @override
+  String get skydivePromptBrowser => '홈으로 돌아가 브라우저를 열어 줘';
+
+  @override
+  String get skydiveVersion => '시스템 버전';
+
+  @override
+  String get skydivePromptVersion => '설정을 열어 시스템 버전을 확인해 줘';
+
+  @override
+  String get skydiveVoice => '실시간 음성';
+
+  @override
+  String get skydiveMicBlocked => '마이크 권한이 거부되어 있어요';
+
+  @override
+  String get skydiveMicDenied => '마이크 권한이 허용되지 않았어요';
+
+  @override
+  String get skydiveStart => '시작';
+
+  @override
+  String get skydiveSubtitle => '시작하면 선택한 화면이 ChatGPT와 공유돼요';
+
+  @override
+  String get skydiveVoiceSubtitle => '시작하면 화면과 마이크 소리가 ChatGPT와 공유돼요';
+
+  @override
+  String get skydiveSharing => '선택한 화면을 ChatGPT와 공유하는 중';
+
+  @override
+  String get skydiveVoiceSharing => '화면과 마이크 소리를 ChatGPT와 공유하는 중';
+
+  @override
+  String get skydiveConnecting => '연결 중';
+
+  @override
+  String get skydiveReconnecting => '다시 연결 중';
+
+  @override
+  String get skydiveApproval => '확인을 기다려요';
+
+  @override
+  String get skydivePaused => '안전을 위해 일시 중지';
+
+  @override
+  String get skydiveMic => '마이크';
+
+  @override
+  String get skydiveSpeaker => '스피커';
+
+  @override
+  String get skydiveListening => '하고 싶은 일을 바로 말하세요';
+
+  @override
+  String get skydiveInterrupt => '말 끊기';
+
+  @override
+  String skydiveClearDrawings(int count) {
+    return '표시 지우기 $count';
+  }
+
+  @override
+  String get skydiveFollowUp => '추가로 지시하기…';
+
+  @override
+  String get skydiveResume => '지시를 입력하면 다시 시작해요…';
+
+  @override
+  String get skydiveDraft => '연결되면 보낼 수 있어요…';
+
+  @override
+  String get skydiveBlocked => '차단됨';
+
+  @override
+  String get skydiveHandoff => '기본 화면으로 가져오기';
+
+  @override
+  String get skydiveDeny => '거부';
+
+  @override
+  String get skydiveApprove => '허용';
+
+  @override
+  String skydiveLastStop(String reason) {
+    return '중지됨 · $reason';
+  }
+
+  @override
+  String get skydiveSendFailed => '보내지 못했어요. 입력한 내용은 그대로 있어요';
+
+  @override
+  String get skydiveStopFailed => '세션을 중지하지 못했어요. 다시 시도해 주세요';
+
+  @override
+  String get skydiveHandoffFailed => '기본 화면으로 옮기지 못했어요. 다시 시도해 주세요';
+
+  @override
+  String get skydiveTranscript => '세션 기록';
+
+  @override
+  String skydiveHistory(int count) {
+    return '기록 · $count';
+  }
+
+  @override
+  String get skydiveLatest => '최신으로 돌아가기';
+
+  @override
+  String get skydiveSpeed => '속도';
+
+  @override
+  String get skydiveStandard => '표준';
+
+  @override
+  String get skydiveFast => '빠르게';
+
+  @override
+  String get skydiveCost => '빠르게는 할당량을 더 써요';
+
+  @override
+  String get skydiveReasoning => '추론';
+
+  @override
+  String get skydiveLow => '낮음';
+
+  @override
+  String get skydiveMedium => '중간';
+
+  @override
+  String get skydiveHigh => '높음';
+
+  @override
+  String get skydiveDraw => '표시';
+
+  @override
+  String get skydiveOverlay => '캡슐';
+
+  @override
+  String get skydivePointer => '포인터';
+
+  @override
+  String get skydivePointerFast => '속도 우선';
+
+  @override
+  String get skydivePointerSmooth => '부드러움 우선';
+
+  @override
+  String get skydiveGlow => '가장자리 빛';
+
+  @override
+  String get skydiveSketchCaption => '절전 모드가 켜져 있어요';
+
+  @override
+  String get skydiveOverlayMissing => '접근성과 플로팅 창이 모두 꺼져 있어 이 앱 안에서만 보여요';
+
+  @override
+  String get skydiveLocked => '세션 중이에요. 중지하면 바꿀 수 있어요';
+
+  @override
+  String get skydivePlayback => '음성 답변 재생';
+
+  @override
+  String get skydiveExperiment => '휴대폰 작업에 Skydive 우선 사용';
+
+  @override
+  String get skydiveOptions => '고급 옵션';
+
+  @override
+  String get skydiveSettings => '시스템 설정 조작 허용';
+
+  @override
+  String get skydiveSettingsHint => '시스템 설정만 허용해요. 금융·보안 화면은 계속 보호돼요';
+
+  @override
+  String get skydiveContext => '스마트 화면 보조';
+
+  @override
+  String get skydiveContextHint => '화면의 컨트롤 정보로 조작 위치를 찾고 확인해요. 글로 쓴 지시에만 함께 보내요';
+
+  @override
+  String get skydiveInitialApp => '백그라운드 화면에서 먼저 열 앱';
+
+  @override
+  String get skydiveInitialAppHint => '예: com.android.settings';
+
+  @override
+  String get skydiveTest => '연결 테스트';
+
+  @override
+  String get skydiveTesting => '확인 중';
+
+  @override
+  String get skydiveCheck => '테스트';
+
+  @override
+  String get skydivePassed => '연결 정상';
+
+  @override
+  String get skydiveFailed => '테스트 실패';
+
+  @override
+  String skydiveHandshake(int time) {
+    return '핸드셰이크 $time ms';
+  }
+
+  @override
+  String skydiveReady(int time) {
+    return '준비 완료 $time ms';
+  }
+
+  @override
+  String get skydiveUnknownError => '알 수 없는 오류';
+
+  @override
+  String get skydiveHintPlan => '요금제와 지역이 Skydive를 지원하는지 확인하세요.';
+
+  @override
+  String get skydiveHintAuth => '로그인이 만료됐어요. 브라우저로 다시 로그인하세요.';
+
+  @override
+  String get skydiveHintRtc => '실시간 채널에 연결하지 못했어요. 프록시를 쓴다면 UDP 전달을 확인하세요.';
+
+  @override
+  String skydiveFrames(int count) {
+    return '$count프레임';
+  }
+
+  @override
+  String skydiveForeground(String name) {
+    return '앞에 있는 앱 · $name';
+  }
+
+  @override
+  String get skydiveActions => '최근 작업';
+
+  @override
+  String get skydiveClearActions => '비우기';
 
   @override
   String get slimTitle => '간편 모드';

@@ -1,8 +1,10 @@
-// A room in the hive as a rich interactive card in 伙伴小屋: live status badge,
-// progress segments, scrollable per-seat config pills (tap to configure or add
-// members), inline task decisions and tool permission approvals, and quick actions.
+// A room in the hive among her words, or under them on her stage: one line that says how far it
+// is and what is going on in it. A tap opens the rest in place (who is in it, going in,
+// stopping, watching, asking after it); what waits for the person opens by itself, and a room
+// that is done is a line and no more.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -16,691 +18,542 @@ import '../../state/hive_state.dart';
 import '../chat/model_sheet.dart' show effortLabel;
 import '../common/edge_fade.dart';
 import '../common/expand_reveal.dart';
+import '../common/fluid_bits.dart' show DrawnCheck;
 import '../common/pressable.dart';
-import '../common/smooth_size.dart';
-import '../common/status_chip.dart' show StatusChip, StatusDot, StatusTone;
 import '../hive/hive_ask.dart';
 import '../hive/hive_bits.dart';
+import '../hive/hive_tint.dart' show HiveTint;
 import '../hive/hive_member_config_sheet.dart';
 import '../hive/hive_mode_badge.dart' show hiveModeLabel;
 import '../hive/hive_page.dart' show hiveClockProvider;
 import '../hive/room_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import 'companion_keys.dart' show CompanionChanging, companionFade;
+import 'companion_log_rows.dart' show CompanionLogPane;
+import 'companion_talk.dart' show CompanionTalk;
 
-class CompanionHiveCard extends ConsumerWidget {
-  const CompanionHiveCard({
-    super.key,
-    required this.room,
-    this.solid = false,
-    this.compact = false,
-    this.showQuickActions = true,
-    this.onAskCompanion,
-  });
+class CompanionHiveCard extends ConsumerStatefulWidget {
+  const CompanionHiveCard({super.key, required this.room, this.onStage = false, this.onAskCompanion});
 
   final String room;
 
-  /// Over her stage, not over a page.
-  final bool solid;
+  /// Under her words, where there is little room: at most two things to allow at a time.
+  final bool onStage;
 
-  /// Compact dock variant: keeps member pills & inline approvals while hiding
-  /// the bottom quick-action strip to preserve stage headroom.
-  final bool compact;
-
-  /// Whether to show the bottom quick-actions row when not [compact].
-  final bool showQuickActions;
-
-  /// Optional callback asking Companion to summarize or message this room.
+  /// Asks her how it is going there.
   final ValueChanged<HiveRoom>? onAskCompanion;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CompanionHiveCard> createState() => _CompanionHiveCardState();
+}
+
+class _CompanionHiveCardState extends ConsumerState<CompanionHiveCard> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final room = widget.room;
     final kept = ref.watch(companionHiveProvider.select((hive) => hive.room(room)));
     final model = ref.watch(hiveProvider), live = model.room(room);
     if (live == null && kept == null) return const SizedBox.shrink();
 
     final l10n = context.l10n, theme = Theme.of(context), scheme = theme.colorScheme;
-    final dsh = DshColors.of(context), quiet = dsh.textTertiary;
-    final dark = theme.brightness == Brightness.dark;
-    final now = ref.read(hiveClockProvider)();
-    final question = live?.question, options = question?.options ?? const [];
-    final watch = live?.source.watch;
-    final heldUp = live == null ? const <HiveCell>[] : model.heldUp(live);
-    final roomAsks = live == null ? const <HiveAskView>[] : hiveAsksOf(model, room: room);
-    final anyBusy =
-        live != null && live.cells.values.any((id) => model.cells[id]?.busy ?? false);
+    final quiet = DshColors.of(context).textTertiary;
+    final asks = live == null ? const <HiveAskView>[] : hiveAsksOf(model, room: room);
+    final held = live != null && model.heldUp(live).isNotEmpty;
+    final question = live?.question;
+    final yours = question != null || held || asks.isNotEmpty;
+    final done = live != null && live.over && !yours;
 
     final String status;
-    var mine = false;
-    if (live != null) {
-      (status, mine) = roomStatus(l10n, live, model, now);
-    } else {
+    if (live == null) {
       final away = !model.devices.any((device) => device.host == kept!.host && device.watch != null);
       status = away ? l10n.companionHiveAway(_apart(l10n, kept!.device)) : '';
+    } else if (question != null) {
+      status = l10n.companionHiveStateDecide;
+    } else if (yours) {
+      status = l10n.companionHiveStateApprove;
+    } else if (live.view.paused) {
+      status = l10n.companionHiveStatePaused;
+    } else if (done) {
+      status = l10n.companionHiveStateDone;
+    } else {
+      status = roomStatus(l10n, live, model, ref.read(hiveClockProvider)()).$1;
     }
-
     final title = live?.view.title ?? kept!.title;
     final tasks = live?.view.tasks.length ?? 0;
-    final seats = live?.view.seats.values.toList() ?? const <RoomSeat>[];
-    final canAddMember =
-        live != null &&
-        watch != null &&
-        seats.length < hiveMaxRoomSeats &&
-        hiveAddableDevices(model, live).isNotEmpty;
-    final watched = kept?.watched ?? false;
+    final small = done && !_open && !widget.onStage && !CompanionTalk.of(context);
 
-    final (StatusTone badgeTone, String badgeLabel) = _statusBadge(
-      l10n,
-      live: live,
-      hasDecision: question != null,
-      hasApproval: heldUp.isNotEmpty || roomAsks.isNotEmpty,
-      anyBusy: anyBusy,
-    );
-
-    void openRoom() {
-      if (live == null) return;
-      unawaited(Navigator.of(context).push(RoomPage.route(room)));
-    }
-
-    final visibleAsks = compact && roomAsks.length > 2 ? roomAsks.take(2).toList() : roomAsks;
-
-    return HivePane(
-      solid: solid,
-      radius: solid ? 24 : AppShape.lg,
-      onTap: live == null ? null : openRoom,
-      // When live, inner member pills / approval cards / quick actions carry their own semantics.
-      label: live == null ? l10n.companionHiveCard(title, status) : null,
-      child: Padding(
-        padding: solid ? const EdgeInsets.fromLTRB(16, 12, 16, 13) : const EdgeInsets.fromLTRB(15, 12, 15, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ── Header: title, mode chip, semantic status pill, ago, chevron ──
-            Row(
-              spacing: 6,
-              children: [
-                Expanded(
-                  child: Row(
-                    spacing: 6,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      if (live != null)
-                        _ModeChip(
-                          label: live.view.each ? l10n.companionHiveModeEach : l10n.companionHiveModeSplit,
-                        ),
-                    ],
+    final line = Semantics(
+      button: live != null,
+      expanded: live == null ? null : _open,
+      label: l10n.companionHiveCard(title, status),
+      excludeSemantics: true,
+      onTap: live == null ? null : _toggle,
+      child: Pressable(
+        key: ValueKey('companion-hive-line-$room'),
+        scale: 0.985,
+        onTap: live == null ? null : _toggle,
+        child: AnimatedPadding(
+          duration: AppMotion.of(context, AppMotion.collapse),
+          curve: AppMotion.collapseCurve,
+          padding: small ? const EdgeInsets.fromLTRB(0, 4, 13, 4) : const EdgeInsets.fromLTRB(11, 10, 13, 10),
+          child: Row(
+            children: [
+              _RoomMark(room: live, kept: kept, model: model, done: done),
+              SizedBox(width: small ? 8 : 11),
+              Flexible(
+                flex: 0,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.38),
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: small
+                        ? theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)
+                        : theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
-                if (live != null)
-                  _CompactStatusBadge(tone: badgeTone, label: badgeLabel)
-                else
-                  AnimatedOpacity(
-                    opacity: 0.5,
-                    duration: AppMotion.of(context, AppMotion.standard),
-                    child: HiveMarkStack(kept!.agents, size: 18),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: CompanionChanging(
+                  value: status,
+                  fill: true,
+                  child: Text(
+                    status,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: yours ? scheme.primary : quiet,
+                      fontWeight: yours ? FontWeight.w600 : null,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                if (live != null && live.last > 0)
-                  Text(
-                    hiveAgo(l10n, live.last, now),
+                ),
+              ),
+              if (tasks > 0 && !done)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Text(
+                    '${live!.done}/$tasks',
                     style: AppType.tabular(theme.textTheme.labelSmall!.copyWith(color: quiet)),
                   ),
-                if (live != null) Icon(AppIcons.disclosure, size: 14, color: quiet),
-              ],
-            ),
-
-            // ── Progress segments + tabular done/total ──
-            ExpandReveal(
-              open: tasks > 0,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 9),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    Expanded(child: live == null ? const SizedBox(height: 4) : HiveSegments(live.view, height: 5)),
-                    if (live != null && tasks > 0)
-                      Text(
-                        '${live.done}/$tasks',
-                        style: AppType.tabular(
-                          theme.textTheme.labelSmall!.copyWith(color: quiet, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                  ],
                 ),
-              ),
-            ),
-
-            // ── Scrollable live member pills strip ──
-            if (live != null && (seats.isNotEmpty || canAddMember))
-              Padding(
-                padding: const EdgeInsets.only(top: 9),
-                child: HorizontalEdgeFade(
-                  child: SingleChildScrollView(
-                    key: ValueKey('companion-hive-members-strip-$room'),
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      spacing: 6,
-                      children: [
-                        for (final seat in seats)
-                          _LiveMemberPill(
-                            key: ValueKey('companion-hive-member-${seat.id}'),
-                            room: live,
-                            seat: seat,
-                            cell: model.who(live.cells[seat.id]),
-                            compact: compact,
-                            onTap: watch == null
-                                ? null
-                                : () {
-                                    final cell = model.who(live.cells[seat.id]);
-                                    if (cell == null || cell.isYou) return;
-                                    unawaited(
-                                      showConfigureHiveMemberSheet(
-                                        context,
-                                        room: live,
-                                        model: model,
-                                        seat: seat,
-                                        cell: cell,
-                                      ),
-                                    );
-                                  },
-                          ),
-                        if (canAddMember)
-                          _AddMemberPill(
-                            key: ValueKey('companion-hive-add-member-$room'),
-                            label: l10n.companionHiveAddMember,
-                            compact: compact,
-                            onTap: () => unawaited(showAddHiveMemberSheet(context, room: live, model: model)),
-                          ),
-                      ],
-                    ),
+              if (live != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: AppMotion.of(context, AppMotion.collapse),
+                    curve: AppMotion.collapseCurve,
+                    child: Icon(AppIcons.expand, size: 14, color: quiet),
                   ),
                 ),
-              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
-            // ── Status / active question headline ──
-            if (status.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: _Changing(
-                  question == null ? status : headlineOf(question.question ?? question.title),
-                  lines: question == null ? 1 : 3,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: mine ? scheme.primary : scheme.onSurfaceVariant,
-                    fontWeight: mine ? FontWeight.w600 : null,
-                  ),
-                ),
-              ),
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        if (live != null) ...[
+          ExpandReveal(open: question != null, child: question == null ? const SizedBox() : _question(live, question)),
+          ExpandReveal(open: asks.isNotEmpty, child: _asks(model, live, asks)),
+          ExpandReveal(
+            open: _open,
+            child: _rest(model, live, watched: kept?.watched ?? false),
+          ),
+        ],
+      ],
+    );
+    return CompanionLogPane(shown: !small, child: body);
+  }
 
-            // ── Inline task decision keys ──
-            ExpandReveal(
-              open: watch != null && question != null && options.isNotEmpty,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 9),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final option in options)
-                      HiveKey(
-                        label: option,
-                        on: true,
-                        onTap: () {
-                          final activeWatch = watch;
-                          final activeQuestion = question;
-                          if (activeWatch == null || activeQuestion == null) return;
-                          Feel.press();
-                          unawaited(hiveTry(context, () => activeWatch.answer(room, activeQuestion.id, option)));
-                        },
-                      ),
-                  ],
-                ),
-              ),
-            ),
+  void _toggle() {
+    Feel.tick();
+    setState(() => _open = !_open);
+  }
 
-            // ── Inline pending tool permission / member asks (HiveAskCard) ──
-            ExpandReveal(
-              open: live != null && visibleAsks.isNotEmpty,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Column(
-                  key: ValueKey('companion-hive-inline-asks-$room'),
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 8,
-                  children: [
-                    for (final ask in visibleAsks)
-                      HiveAskCard(
-                        key: ValueKey('companion-hive-ask-${ask.cell}-${ask.id}'),
-                        ask: ask,
-                        onAnswer: (a, {option, text}) => answerHiveAsk(model, a, option: option, text: text),
-                        onAllowForRoom: ask.permission
-                            ? (a) => allowHiveAskForRoom(model, a, room: live)
-                            : null,
-                      ),
-                  ],
-                ),
-              ),
-            ),
+  static const _inset = EdgeInsets.fromLTRB(14, 0, 14, 13);
 
-            // ── Bottom quick actions ──
-            if (live != null && showQuickActions && !compact) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 10, bottom: 8),
-                child: Divider(
-                  height: 1,
-                  thickness: 0.5,
-                  color: scheme.onSurface.withValues(alpha: dark ? 0.10 : 0.07),
-                ),
-              ),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
+  /// What the room cannot go on without, and the ways to answer it.
+  Widget _question(HiveRoom live, RoomTask question) {
+    final theme = Theme.of(context);
+    final watch = live.source.watch;
+    return Padding(
+      padding: _inset,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            headlineOf(question.question ?? question.title),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium,
+          ),
+          if (watch != null && question.options.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  _QuickActionChip(
-                    key: ValueKey('companion-hive-action-enter-$room'),
-                    icon: AppIcons.conversations,
-                    label: l10n.companionHiveActionEnter,
-                    onTap: openRoom,
-                  ),
-                  if (watch != null && !live.view.paused && anyBusy)
-                    _QuickActionChip(
-                      key: ValueKey('companion-hive-action-stop-$room'),
-                      icon: AppIcons.stop,
-                      label: l10n.companionHiveActionStop,
-                      danger: true,
-                      onTap: () => unawaited(hiveTry(context, () => watch.stopRoom(room))),
-                    )
-                  else if (watch != null && live.view.paused)
-                    _QuickActionChip(
-                      key: ValueKey('companion-hive-action-resume-$room'),
-                      icon: AppIcons.play,
-                      label: l10n.companionHiveActionResume,
-                      accent: true,
-                      onTap: () => unawaited(hiveTry(context, () => watch.say(room, l10n.companionHiveResumePrompt))),
-                    ),
-                  _QuickActionChip(
-                    key: ValueKey('companion-hive-action-watch-$room'),
-                    icon: watched ? AppIcons.notificationsOn : AppIcons.notifications,
-                    label: watched ? l10n.companionHiveWatchOn : l10n.companionHiveWatchOff,
-                    accent: watched,
-                    onTap: () {
-                      Feel.tick();
-                      ref.read(companionHiveProvider.notifier).watch(live, model, on: !watched);
-                    },
-                  ),
-                  if (onAskCompanion != null)
-                    _QuickActionChip(
-                      key: ValueKey('companion-hive-action-report-$room'),
-                      icon: AppIcons.companionInvite,
-                      label: l10n.companionHiveActionReport,
-                      onTap: () => onAskCompanion!(live),
+                  for (final option in question.options)
+                    _Answer(
+                      option,
+                      onTap: () {
+                        Feel.press();
+                        unawaited(hiveTry(context, () => watch.answer(widget.room, question.id, option)));
+                      },
                     ),
                 ],
               ),
-            ],
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
 
-  static (StatusTone, String) _statusBadge(
-    L10n l10n, {
-    required HiveRoom? live,
-    required bool hasDecision,
-    required bool hasApproval,
-    required bool anyBusy,
-  }) {
-    if (live == null) return (StatusTone.idle, l10n.roomMemberAway);
-    if (hasDecision) return (StatusTone.warn, l10n.companionHiveStateDecide);
-    if (hasApproval) return (StatusTone.warn, l10n.companionHiveStateApprove);
-    if (live.view.paused) return (StatusTone.idle, l10n.companionHiveStatePaused);
-    if (live.over) return (StatusTone.ok, l10n.companionHiveStateDone);
-    if (anyBusy) return (StatusTone.busy, l10n.companionHiveStateWorking);
-    return (StatusTone.idle, l10n.companionHiveStateIdle);
+  Widget _asks(HiveModel model, HiveRoom live, List<HiveAskView> asks) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+    child: Column(
+      key: ValueKey('companion-hive-inline-asks-${widget.room}'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        for (final ask in widget.onStage ? asks.take(2) : asks)
+          HiveAskCard(
+            key: ValueKey('companion-hive-ask-${ask.cell}-${ask.id}'),
+            ask: ask,
+            onAnswer: (ask, {option, text}) => answerHiveAsk(model, ask, option: option, text: text),
+            onAllowForRoom: ask.permission ? (ask) => allowHiveAskForRoom(model, ask, room: live) : null,
+          ),
+      ],
+    ),
+  );
+
+  /// Who is in it, and what can be done about it.
+  Widget _rest(HiveModel model, HiveRoom live, {required bool watched}) {
+    final l10n = context.l10n;
+    final room = widget.room;
+    final watch = live.source.watch;
+    final seats = live.view.seats.values.toList();
+    final canAdd = watch != null && seats.length < hiveMaxRoomSeats && hiveAddableDevices(model, live).isNotEmpty;
+    final busy = live.cells.values.any((id) => model.cells[id]?.busy ?? false);
+    final quiet = Theme.of(context).textTheme.labelSmall?.copyWith(color: DshColors.of(context).textTertiary);
+    final when = live.last > 0 ? hiveAgo(l10n, live.last, ref.read(hiveClockProvider)()) : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (seats.isNotEmpty || canAdd)
+          SizedBox(
+            height: 34,
+            child: HorizontalEdgeFade(
+              child: ListView(
+                key: ValueKey('companion-hive-members-strip-$room'),
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                children: [
+                  for (final seat in seats)
+                    _Member(
+                      key: ValueKey('companion-hive-member-${seat.id}'),
+                      room: live,
+                      seat: seat,
+                      cell: model.who(live.cells[seat.id]),
+                      onTap: watch == null
+                          ? null
+                          : () {
+                              final cell = model.who(live.cells[seat.id]);
+                              if (cell == null || cell.isYou) return;
+                              unawaited(
+                                showConfigureHiveMemberSheet(context, room: live, model: model, seat: seat, cell: cell),
+                              );
+                            },
+                    ),
+                  if (canAdd)
+                    Pressable(
+                      key: ValueKey('companion-hive-add-member-$room'),
+                      semanticLabel: l10n.roomAddMember,
+                      onTap: () => unawaited(showAddHiveMemberSheet(context, room: live, model: model)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 9),
+                        child: Icon(AppIcons.add, size: 17, color: Theme.of(context).colorScheme.primary),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 2, 14, 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Wrap(
+                  children: [
+                    _Action(
+                      key: ValueKey('companion-hive-action-enter-$room'),
+                      label: l10n.companionHiveActionEnter,
+                      strong: true,
+                      onTap: () => unawaited(Navigator.of(context).push(RoomPage.route(room))),
+                    ),
+                    if (watch != null && !live.view.paused && busy)
+                      _Action(
+                        key: ValueKey('companion-hive-action-stop-$room'),
+                        label: l10n.companionHiveActionStop,
+                        onTap: () => unawaited(hiveTry(context, () => watch.stopRoom(room))),
+                      )
+                    else if (watch != null && live.view.paused)
+                      _Action(
+                        key: ValueKey('companion-hive-action-resume-$room'),
+                        label: l10n.companionHiveActionResume,
+                        strong: true,
+                        onTap: () => unawaited(hiveTry(context, () => watch.say(room, l10n.companionHiveResumePrompt))),
+                      ),
+                    _Action(
+                      key: ValueKey('companion-hive-action-watch-$room'),
+                      label: watched ? l10n.companionHiveWatchOn : l10n.companionHiveWatchOff,
+                      onTap: () => ref.read(companionHiveProvider.notifier).watch(live, model, on: !watched),
+                    ),
+                    if (widget.onAskCompanion case final ask?)
+                      _Action(
+                        key: ValueKey('companion-hive-action-report-$room'),
+                        label: l10n.companionHiveActionReport,
+                        onTap: () => ask(live),
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 9),
+                child: Text(
+                  [live.view.each ? l10n.companionHiveModeEach : l10n.companionHiveModeSplit, ?when].join(' · '),
+                  style: quiet,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
-class _ModeChip extends StatelessWidget {
-  const _ModeChip({required this.label});
+/// How far a room is, round whoever is at it: done in full honey, under way in thin. Once all of
+/// it is done, a tick is what is left.
+class _RoomMark extends StatelessWidget {
+  const _RoomMark({required this.room, required this.kept, required this.model, required this.done});
+
+  final HiveRoom? room;
+  final CompanionHiveRoom? kept;
+  final HiveModel model;
+  final bool done;
+
+  static const _size = 26.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DshColors.of(context);
+    final room = this.room;
+    if (done) {
+      return SizedBox(
+        width: 16,
+        height: 20,
+        child: Center(child: DrawnCheck(size: 15, color: colors.success)),
+      );
+    }
+    final seats = room?.view.seats.values ?? const <RoomSeat>[];
+    bool at(RoomSeat seat) => model.cells[room!.cells[seat.id]]?.busy ?? false;
+    final seat = seats.where(at).firstOrNull ?? seats.firstOrNull;
+    final agent = seat?.agent ?? kept?.agents.firstOrNull?.agent;
+    final tasks = room?.view.tasks.values ?? const <RoomTask>[];
+    final under = tasks.where((task) => task.state == RoomTaskState.doing).length;
+    final total = math.max(1, tasks.length);
+    final duration = AppMotion.of(context, AppMotion.slow);
+    return SizedBox.square(
+      dimension: _size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (agent != null)
+            AnimatedSwitcher(
+              duration: AppMotion.of(context, AppMotion.standard),
+              transitionBuilder: companionFade,
+              child: Opacity(
+                key: ValueKey(seat?.id ?? agent),
+                opacity: room == null ? 0.5 : 1,
+                child: HiveMark(agent, name: seat == null ? '' : hiveSeatName(seat), size: 15),
+              ),
+            ),
+          Positioned.fill(
+            child: TweenAnimationBuilder<Offset>(
+              tween: Tween(end: Offset((room?.done ?? 0) / total, ((room?.done ?? 0) + under) / total)),
+              duration: duration,
+              curve: AppMotion.glide,
+              builder: (context, share, _) => CustomPaint(
+                painter: _RingPainter(
+                  done: share.dx,
+                  under: share.dy,
+                  honey: HiveTint.of(context).honey,
+                  rest: colors.textTertiary.withValues(alpha: 0.24),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({required this.done, required this.under, required this.honey, required this.rest});
+
+  final double done;
+  final double under;
+  final Color honey;
+  final Color rest;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(1);
+    Paint stroke(Color color) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+    void arc(double share, Color color) {
+      if (share > 0) canvas.drawArc(rect, -math.pi / 2, share * 2 * math.pi, false, stroke(color));
+    }
+
+    arc(1, rest);
+    arc(under, honey.withValues(alpha: 0.36));
+    arc(done, honey);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.done != done || old.under != under || old.honey != honey || old.rest != rest;
+}
+
+/// One way to answer what waits for the person.
+class _Answer extends StatelessWidget {
+  const _Answer(this.label, {required this.onTap});
 
   final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: scheme.onSurface.withValues(alpha: dark ? 0.09 : 0.06),
-        shape: const StadiumBorder(),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
-        child: Text(
-          label,
-          maxLines: 1,
-          softWrap: false,
-          style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.15),
+    return Pressable(
+      semanticLabel: label,
+      onTap: onTap,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(color: scheme.primary.withValues(alpha: 0.13), shape: const StadiumBorder()),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 8),
+          child: Text(
+            label,
+            style: theme.textTheme.labelLarge?.copyWith(color: scheme.primary, fontWeight: FontWeight.w600),
+          ),
         ),
       ),
     );
   }
 }
 
-class _CompactStatusBadge extends StatelessWidget {
-  const _CompactStatusBadge({required this.tone, required this.label});
+class _Action extends StatelessWidget {
+  const _Action({super.key, required this.label, required this.onTap, this.strong = false});
 
-  final StatusTone tone;
   final String label;
+  final bool strong;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (bg, fg) = StatusChip.colorsFor(context, tone);
-    return DecoratedBox(
-      decoration: ShapeDecoration(color: bg, shape: const StadiumBorder()),
+    final scheme = theme.colorScheme;
+    return Pressable(
+      semanticLabel: label,
+      onTap: () {
+        Feel.tick();
+        onTap();
+      },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4.5,
-          children: [
-            StatusDot(tone: tone, size: 5.5),
-            Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: fg,
-                fontWeight: FontWeight.w600,
-                height: 1.15,
-              ),
-            ),
-          ],
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+        child: Text(
+          label,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: strong ? scheme.primary : scheme.onSurfaceVariant,
+            fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+          ),
         ),
       ),
     );
   }
 }
 
-class _LiveMemberPill extends StatelessWidget {
-  const _LiveMemberPill({
-    super.key,
-    required this.room,
-    required this.seat,
-    required this.cell,
-    required this.compact,
-    this.onTap,
-  });
+/// Someone in the room: their mark, name and model, and a dot for whether they are at it.
+class _Member extends StatelessWidget {
+  const _Member({super.key, required this.room, required this.seat, required this.cell, this.onTap});
 
   final HiveRoom room;
   final RoomSeat seat;
   final HiveCell? cell;
-  final bool compact;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dsh = DshColors.of(context);
-    final dark = theme.brightness == Brightness.dark;
-
+    final colors = DshColors.of(context);
     final name = hiveSeatName(seat);
-    final modelStr = hiveShortModelLabel(hiveSeatEffectiveModel(room, seat, cell));
-    final effortStr = hiveSeatEffectiveEffort(room, seat, cell);
-    final effortText = effortStr != null && effortStr.isNotEmpty ? effortLabel(effortStr) : '';
+    final effort = hiveSeatEffectiveEffort(room, seat, cell) ?? '';
     final mode = hiveSeatEffectiveMode(room, seat, cell);
-    final bypass = agentModeIsBypass(mode);
+    final meta = [
+      hiveShortModelLabel(hiveSeatEffectiveModel(room, seat, cell)),
+      if (effort.isNotEmpty) effortLabel(effort),
+    ].where((part) => part.isNotEmpty).join(' · ');
     final away = cell == null || cell!.device < 0;
-    final busy = cell?.busy ?? false;
-    final waiting = cell?.waiting ?? false;
-
-    final dotColor = waiting
-        ? dsh.warning
-        : busy
-        ? scheme.primary
-        : away
-        ? dsh.textDisabled
-        : dsh.success;
-
-    final metaParts = <String>[
-      if (modelStr.isNotEmpty) modelStr,
-      if (!compact && effortText.isNotEmpty) effortText,
-    ];
-    final meta = metaParts.join(' · ');
-
-    final shape = StadiumBorder(
-      side: BorderSide(
-        color: waiting
-            ? dsh.warning.withValues(alpha: dark ? 0.48 : 0.36)
-            : bypass
-            ? dsh.warning.withValues(alpha: dark ? 0.34 : 0.24)
-            : scheme.onSurface.withValues(alpha: dark ? 0.12 : 0.08),
-        width: 0.6,
-      ),
-    );
-
-    final body = Padding(
-      padding: const EdgeInsets.fromLTRB(4.5, 3.5, 8.5, 3.5),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 5,
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              HiveMark(seat.agent, name: name, size: 18),
-              Positioned(
-                right: -1.5,
-                bottom: -1.5,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: theme.colorScheme.surface, width: 1.2),
-                  ),
-                  child: const SizedBox.square(dimension: 7),
-                ),
-              ),
-            ],
-          ),
-          Text(
-            name,
-            maxLines: 1,
-            softWrap: false,
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: away ? dsh.textTertiary : scheme.onSurface,
-              height: 1.15,
-            ),
-          ),
-          if (meta.isNotEmpty)
+    final dot = cell?.waiting ?? false
+        ? colors.warning
+        : cell?.busy ?? false
+        ? HiveTint.of(context).honey
+        : null;
+    final small = theme.textTheme.labelSmall;
+    return Pressable(
+      semanticLabel: l10n.roomSeatConfigureTitle(name),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        child: Row(
+          spacing: 6,
+          children: [
+            HiveMark(seat.agent, name: name, size: 17),
             Text(
-              meta,
-              maxLines: 1,
-              softWrap: false,
-              style: theme.textTheme.labelSmall?.copyWith(color: dsh.textTertiary, height: 1.15),
-            ),
-          if (bypass)
-            DecoratedBox(
-              decoration: ShapeDecoration(
-                color: dsh.warningContainer.withValues(alpha: dark ? 0.72 : 0.92),
-                shape: const StadiumBorder(),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                child: Text(
-                  hiveModeLabel(l10n, mode),
-                  maxLines: 1,
-                  softWrap: false,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 10,
-                    color: dsh.onWarningContainer,
-                    fontWeight: FontWeight.w600,
-                    height: 1.1,
-                  ),
-                ),
+              name,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: away ? colors.textTertiary : theme.colorScheme.onSurface,
               ),
             ),
-        ],
-      ),
-    );
-
-    final pill = Material(
-      color: scheme.onSurface.withValues(alpha: dark ? 0.08 : 0.045),
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: onTap == null ? body : InkWell(onTap: feelTap(onTap!), customBorder: shape, child: body),
-    );
-
-    return Semantics(
-      button: onTap != null,
-      label: l10n.roomSeatConfigureTitle(name),
-      onTap: onTap,
-      excludeSemantics: true,
-      child: onTap == null ? pill : Pressable(child: pill),
-    );
-  }
-}
-
-class _AddMemberPill extends StatelessWidget {
-  const _AddMemberPill({super.key, required this.label, required this.compact, required this.onTap});
-
-  final String label;
-  final bool compact;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final shape = StadiumBorder(
-      side: BorderSide(color: scheme.primary.withValues(alpha: dark ? 0.36 : 0.24), width: 0.6),
-    );
-    final pill = Material(
-      color: scheme.primary.withValues(alpha: dark ? 0.14 : 0.08),
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: feelTap(onTap),
-        customBorder: shape,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: compact ? 7.5 : 9, vertical: 5),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 3.5,
-            children: [
-              Icon(AppIcons.add, size: 13, color: scheme.primary),
-              if (!compact)
-                Text(
-                  label,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w600,
-                    height: 1.15,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-    return Semantics(
-      button: true,
-      label: context.l10n.roomAddMember,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Pressable(child: pill),
-    );
-  }
-}
-
-class _QuickActionChip extends StatelessWidget {
-  const _QuickActionChip({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.accent = false,
-    this.danger = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool accent;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dsh = DshColors.of(context);
-    final dark = theme.brightness == Brightness.dark;
-
-    final Color bg;
-    final Color fg;
-    if (danger) {
-      bg = dsh.danger.withValues(alpha: dark ? 0.16 : 0.09);
-      fg = dsh.danger;
-    } else if (accent) {
-      bg = scheme.primary.withValues(alpha: dark ? 0.20 : 0.11);
-      fg = scheme.primary;
-    } else {
-      bg = scheme.onSurface.withValues(alpha: dark ? 0.08 : 0.055);
-      fg = scheme.onSurfaceVariant;
-    }
-
-    const shape = StadiumBorder();
-    return Semantics(
-      button: true,
-      label: label,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Pressable(
-        child: Material(
-          color: bg,
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: feelTap(onTap),
-            customBorder: shape,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 4.5,
-                children: [
-                  Icon(icon, size: 13, color: fg),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: fg,
-                      fontWeight: accent || danger ? FontWeight.w600 : FontWeight.w500,
-                      height: 1.15,
-                    ),
-                  ),
-                ],
+            if (dot != null)
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
               ),
-            ),
-          ),
+            if (meta.isNotEmpty) Text(meta, style: small?.copyWith(color: colors.textTertiary)),
+            if (agentModeIsBypass(mode)) Text(hiveModeLabel(l10n, mode), style: small?.copyWith(color: colors.warning)),
+          ],
         ),
       ),
     );
@@ -710,216 +563,3 @@ class _QuickActionChip extends StatelessWidget {
 /// A name in Latin letters stands apart from the Chinese around it.
 String _apart(L10n l10n, String name) =>
     l10n.localeName.startsWith('zh') && RegExp(r'^[ -~]+$').hasMatch(name) ? '$name ' : name;
-
-/// Words that give way softly to the next ones.
-class _Changing extends StatelessWidget {
-  const _Changing(this.text, {required this.style, required this.lines});
-
-  final String text;
-  final TextStyle? style;
-  final int lines;
-
-  @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: AppMotion.of(context, AppMotion.standard),
-    switchInCurve: AppMotion.enter,
-    switchOutCurve: AppMotion.exit,
-    layoutBuilder: (current, previous) =>
-        Stack(alignment: AlignmentDirectional.topStart, children: [...previous, ?current]),
-    child: Text(text, key: ValueKey(text), maxLines: lines, overflow: TextOverflow.ellipsis, style: style),
-  );
-}
-
-/// Where the card stands under her words on her stage. It stays while the room is at work,
-/// and leaves with what she says once that is over; a swipe puts it away. When multiple
-/// active/attention rooms exist, pager dots and a `+N more ›` chip open the Command Center.
-class CompanionHiveDock extends ConsumerStatefulWidget {
-  const CompanionHiveDock({
-    super.key,
-    required this.room,
-    required this.speaking,
-    required this.onDismissed,
-    this.onDismissRoom,
-    this.allActiveRooms,
-    this.onOpenHub,
-  });
-
-  final String? room;
-  final bool speaking;
-  final VoidCallback onDismissed;
-
-  /// Invoked with the exact dismissed room id on every swipe so the host page
-  /// can persist per-room dismissal across dock unmount/remount cycles.
-  final ValueChanged<String>? onDismissRoom;
-
-  /// Optional list of active or attention-needing rooms so older rooms stay reachable.
-  final List<CompanionHiveRoom>? allActiveRooms;
-
-  /// Opens the Companion Hive Command Center sheet when tapping `+N more ›`.
-  final VoidCallback? onOpenHub;
-
-  @override
-  ConsumerState<CompanionHiveDock> createState() => _CompanionHiveDockState();
-}
-
-class _CompanionHiveDockState extends ConsumerState<CompanionHiveDock> {
-  int _selectedIndex = 0;
-  final Set<String> _dismissedIds = <String>{};
-
-  @override
-  void didUpdateWidget(CompanionHiveDock oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.room != oldWidget.room) {
-      _selectedIndex = 0;
-      if (widget.room != null) {
-        _dismissedIds.remove(widget.room);
-      }
-    }
-    final activeIds = <String>{
-      if (widget.room != null) widget.room!,
-      for (final extra in widget.allActiveRooms ?? const <CompanionHiveRoom>[])
-        if (!extra.finished) extra.id,
-    };
-    _dismissedIds.retainAll(activeIds);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dsh = DshColors.of(context);
-
-    final id = widget.room;
-    final kept = ref.watch(companionHiveProvider.select((hive) => hive.room(id ?? '')));
-    final primaryShown = id != null && (widget.speaking || (kept != null && !kept.finished)) ? id : null;
-
-    final visibleIds = <String>[
-      if (primaryShown != null && !_dismissedIds.contains(primaryShown)) primaryShown,
-      for (final extra in widget.allActiveRooms ?? const <CompanionHiveRoom>[])
-        if (!extra.finished && extra.id != primaryShown && !_dismissedIds.contains(extra.id)) extra.id,
-    ];
-
-    final index = visibleIds.isEmpty ? 0 : _selectedIndex.clamp(0, visibleIds.length - 1);
-    final shown = visibleIds.isEmpty ? null : visibleIds[index];
-    final extraCount = visibleIds.length > 1 ? visibleIds.length - 1 : 0;
-
-    return SmoothSize(
-      duration: AppMotion.of(context, AppMotion.emphasized),
-      curve: AppMotion.glide,
-      alignment: Alignment.bottomCenter,
-      child: AnimatedSwitcher(
-        duration: AppMotion.of(context, AppMotion.emphasized),
-        switchInCurve: AppMotion.enter,
-        switchOutCurve: AppMotion.exit,
-        layoutBuilder: (current, previous) =>
-            Stack(alignment: Alignment.bottomCenter, children: [...previous, ?current]),
-        child: shown == null
-            ? const SizedBox(width: double.infinity)
-            : Padding(
-                key: ValueKey('dock-$shown'),
-                padding: const EdgeInsets.only(top: 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 6,
-                  children: [
-                    Dismissible(
-                      key: ValueKey('hive-$shown'),
-                      onDismissed: (_) {
-                        final shouldNotifyParent = shown == primaryShown || visibleIds.length <= 1;
-                        setState(() {
-                          _dismissedIds.add(shown);
-                          if (_selectedIndex >= visibleIds.length - 1) {
-                            _selectedIndex = 0;
-                          }
-                        });
-                        widget.onDismissRoom?.call(shown);
-                        if (shouldNotifyParent) {
-                          widget.onDismissed();
-                        }
-                      },
-                      child: CompanionHiveCard(room: shown, solid: true, compact: true),
-                    ),
-                    if (extraCount > 0)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 5,
-                                children: [
-                                  for (var i = 0; i < visibleIds.length; i++)
-                                    GestureDetector(
-                                      key: ValueKey('companion-hive-dock-dot-$i'),
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () {
-                                        if (i == index) return;
-                                        Feel.tick();
-                                        setState(() => _selectedIndex = i);
-                                      },
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                        child: AnimatedContainer(
-                                          duration: AppMotion.of(context, AppMotion.quick),
-                                          curve: AppMotion.std,
-                                          width: i == index ? 16 : 6,
-                                          height: 6,
-                                          decoration: BoxDecoration(
-                                            color: i == index
-                                                ? scheme.primary
-                                                : dsh.textTertiary.withValues(alpha: 0.45),
-                                            borderRadius: BorderRadius.circular(3),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            if (widget.onOpenHub != null)
-                              Pressable(
-                                onTap: widget.onOpenHub,
-                                child: DecoratedBox(
-                                  key: const ValueKey('companion-hive-dock-more'),
-                                  decoration: ShapeDecoration(
-                                    color: scheme.surface.withValues(
-                                      alpha: theme.brightness == Brightness.dark ? 0.72 : 0.88,
-                                    ),
-                                    shape: StadiumBorder(
-                                      side: BorderSide(color: scheme.primary.withValues(alpha: 0.25), width: 0.5),
-                                    ),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      spacing: 3,
-                                      children: [
-                                        Text(
-                                          l10n.companionHiveMoreRooms(extraCount),
-                                          style: AppType.tabular(
-                                            theme.textTheme.labelSmall!.copyWith(
-                                              color: scheme.primary,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                        Icon(AppIcons.disclosure, size: 11, color: scheme.primary),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-      ),
-    );
-  }
-}

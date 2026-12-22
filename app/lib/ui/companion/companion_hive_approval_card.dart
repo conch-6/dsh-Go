@@ -1,6 +1,6 @@
-// One-tap glass confirmation banner for high-privilege Companion Hive admin
-// operations (kick member, delete room, elevate to bypass mode, or unsolicited
-// mutations). Rendered over both the live Companion stage and the open log.
+// Something she wants to do in the hive that is not hers to decide (put someone out, delete a
+// room, let one of them do anything unasked): said and answered over her stage and over the
+// open log alike.
 
 import 'dart:math' as math;
 
@@ -10,23 +10,14 @@ import '../../companion/companion_agent.dart'
     show CompanionHiveApprovalDecision, CompanionHiveApprovalReason, CompanionHiveApprovalRequest;
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../state/agent_settings_state.dart' show agentModeIsBypass;
 import '../common/pressable.dart';
 import '../common/tool_glyph.dart';
-import '../hive/hive_mode_badge.dart' show HiveModeBadge;
-import '../theme/app_icons.dart';
+import '../hive/hive_mode_badge.dart' show hiveModeLabel;
 import '../theme/theme.dart';
 import 'companion_backdrop.dart' show companionCardGlass;
 
-/// Sleek glass confirmation card surfaced when `agent.pendingHiveApproval`
-/// awaits the user's explicit 1-tap decision.
 class CompanionHiveApprovalCard extends StatelessWidget {
-  const CompanionHiveApprovalCard({
-    super.key,
-    required this.request,
-    required this.onDecide,
-    this.grouped = false,
-  });
+  const CompanionHiveApprovalCard({super.key, required this.request, required this.onDecide, this.grouped = false});
 
   final CompanionHiveApprovalRequest? request;
   final void Function(String requestId, CompanionHiveApprovalDecision decision) onDecide;
@@ -54,7 +45,7 @@ class CompanionHiveApprovalCard extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: math.max(180.0, MediaQuery.sizeOf(context).height * 0.44)),
                 child: SingleChildScrollView(
-                  child: _ApprovalBannerBody(request: req, onDecide: onDecide, grouped: grouped),
+                  child: _Asking(request: req, onDecide: onDecide, grouped: grouped),
                 ),
               ),
             ),
@@ -62,65 +53,49 @@ class CompanionHiveApprovalCard extends StatelessWidget {
   }
 }
 
-class _ApprovalBannerBody extends StatelessWidget {
-  const _ApprovalBannerBody({
-    required this.request,
-    required this.onDecide,
-    required this.grouped,
-  });
+class _Asking extends StatelessWidget {
+  const _Asking({required this.request, required this.onDecide, required this.grouped});
 
   final CompanionHiveApprovalRequest request;
   final void Function(String requestId, CompanionHiveApprovalDecision decision) onDecide;
   final bool grouped;
-
-  bool get _destructive =>
-      request.reason == CompanionHiveApprovalReason.deleteRoom ||
-      request.reason == CompanionHiveApprovalReason.kickMember;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dsh = DshColors.of(context);
-    final dark = theme.brightness == Brightness.dark;
-
-    final accent = _destructive ? dsh.danger : dsh.warning;
-    final accentBg = _destructive ? dsh.dangerContainer : dsh.warningContainer;
-    final accentFg = _destructive ? dsh.onDangerContainer : dsh.onWarningContainer;
-
-    final baseGlass = companionCardGlass(context);
-    final style = baseGlass.copyWith(
-      fill: Color.alphaBlend(accent.withValues(alpha: dark ? 0.11 : 0.055), baseGlass.fill),
-      fallbackFill: Color.alphaBlend(accent.withValues(alpha: dark ? 0.13 : 0.065), baseGlass.fallbackFill),
-      hairline: accent.withValues(alpha: dark ? 0.48 : 0.36),
-      rim: accent.withValues(alpha: dark ? 0.28 : 0.20),
-    );
-
-    final (IconData reasonIcon, String reasonLabel) = switch (request.reason) {
-      CompanionHiveApprovalReason.kickMember ||
-      CompanionHiveApprovalReason.deleteRoom ||
-      CompanionHiveApprovalReason.unsolicitedTurn => (AppIcons.approval, l10n.companionToolNeedsApproval),
-      CompanionHiveApprovalReason.elevateBypass => (AppIcons.autoApprove, l10n.hiveModeBypass),
+    final colors = DshColors.of(context);
+    final elevates = request.reason == CompanionHiveApprovalReason.elevateBypass;
+    final tone = switch (request.reason) {
+      CompanionHiveApprovalReason.deleteRoom || CompanionHiveApprovalReason.kickMember => colors.danger,
+      _ => scheme.primary,
     };
+    final where = [
+      request.roomTitle?.trim() ?? '',
+      request.memberName?.trim().isNotEmpty == true ? request.memberName!.trim() : request.memberSeat?.trim() ?? '',
+      if (elevates) l10n.hiveModeBypass else if (request.targetMode case final mode?) hiveModeLabel(l10n, mode),
+    ].where((part) => part.isNotEmpty).join(' · ');
 
-    final enableAutoApproveLabel = l10n.localeName.startsWith('zh')
-        ? '开启${l10n.companionHiveAutoApprove}'
-        : '${l10n.commonEnable} ${l10n.companionHiveAutoApprove}';
-
-    final roomLabel = request.roomTitle?.trim();
-    final memberLabel = request.memberName?.trim().isNotEmpty == true
-        ? request.memberName!.trim()
-        : request.memberSeat?.trim();
-    final modeLabel = request.targetMode?.trim();
-    final hasMeta = (roomLabel != null && roomLabel.isNotEmpty) ||
-        (memberLabel != null && memberLabel.isNotEmpty) ||
-        (modeLabel != null && modeLabel.isNotEmpty);
-
-    void decide(CompanionHiveApprovalDecision decision) {
-      Feel.press();
-      onDecide(request.id, decision);
-    }
+    Widget key(String id, String label, CompanionHiveApprovalDecision decision, {Color? fill, required Color ink}) =>
+        Pressable(
+          child: TextButton(
+            key: ValueKey('companion-hive-approval-$id'),
+            style: TextButton.styleFrom(
+              foregroundColor: ink,
+              backgroundColor: fill,
+              shape: const StadiumBorder(),
+              minimumSize: const Size(0, 38),
+              padding: EdgeInsets.symmetric(horizontal: fill == null ? 12 : 18),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () {
+              Feel.press();
+              onDecide(request.id, decision);
+            },
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        );
 
     return Semantics(
       container: true,
@@ -128,200 +103,71 @@ class _ApprovalBannerBody extends StatelessWidget {
       child: GlassSurface(
         key: const ValueKey('companion-hive-approval-card'),
         tier: GlassTier.card,
-        style: style,
+        style: companionCardGlass(context),
         grouped: grouped,
         borderRadius: BorderRadius.circular(22),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(15, 13, 15, 11),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ── Header: tool glyph + action title + reason badge ──
-              Row(
-                spacing: 8,
-                children: [
-                  ToolGlyph(name: request.toolName, size: 22),
-                  Expanded(
-                    child: Text(
-                      ToolGlyphs.labelFor(request.toolName),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  DecoratedBox(
-                    key: const ValueKey('companion-hive-approval-reason'),
-                    decoration: ShapeDecoration(color: accentBg, shape: const StadiumBorder()),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 4,
-                        children: [
-                          Icon(reasonIcon, size: 11.5, color: accentFg),
-                          Text(
-                            reasonLabel,
-                            maxLines: 1,
-                            softWrap: false,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: accentFg,
-                              fontWeight: FontWeight.w600,
-                              height: 1.15,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              // ── Action summary ──
-              if (request.summary.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    request.summary.trim(),
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurface,
-                      height: 1.44,
-                    ),
-                  ),
-                ),
-
-              // ── Structured context pills: room / member / target mode ──
-              if (hasMeta)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 5,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (roomLabel != null && roomLabel.isNotEmpty)
-                        _MetaPill(icon: AppIcons.hive, label: roomLabel),
-                      if (memberLabel != null && memberLabel.isNotEmpty)
-                        _MetaPill(icon: AppIcons.team, label: memberLabel),
-                      if (modeLabel != null && modeLabel.isNotEmpty)
-                        HiveModeBadge(
-                          mode: request.reason == CompanionHiveApprovalReason.elevateBypass &&
-                                  !agentModeIsBypass(modeLabel)
-                              ? 'bypassPermissions'
-                              : modeLabel,
-                          compact: true,
-                        ),
-                    ],
-                  ),
-                ),
-
-              const SizedBox(height: 12),
-
-              // ── Primary pair: 拒绝 / 允许本次 ──
-              Row(
-                spacing: 8,
-                children: [
-                  Expanded(
-                    child: Pressable(
-                      child: OutlinedButton(
-                        key: const ValueKey('companion-hive-approval-deny'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: scheme.onSurface,
-                          backgroundColor: scheme.onSurface.withValues(alpha: dark ? 0.08 : 0.05),
-                          side: BorderSide(color: scheme.onSurface.withValues(alpha: dark ? 0.18 : 0.14), width: 0.7),
-                          shape: const StadiumBorder(),
-                          minimumSize: const Size(0, 40),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: () => decide(CompanionHiveApprovalDecision.deny),
-                        child: Text(l10n.chatDecline, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Pressable(
-                      child: FilledButton(
-                        key: const ValueKey('companion-hive-approval-allow-once'),
-                        style: FilledButton.styleFrom(
-                          shape: const StadiumBorder(),
-                          minimumSize: const Size(0, 40),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: () => decide(CompanionHiveApprovalDecision.allowOnce),
-                        child: Text(l10n.chatAllowOnce, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              // ── Secondary wider-scope action: 开启免审批模式 (separated to avoid mis-tap) ──
-              const SizedBox(height: 6),
-              Center(
-                child: Pressable(
-                  child: TextButton.icon(
-                    key: const ValueKey('companion-hive-approval-auto-approve'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: dsh.warning,
-                      shape: const StadiumBorder(),
-                      minimumSize: const Size(0, 34),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    onPressed: () => decide(CompanionHiveApprovalDecision.enableAutoApprove),
-                    icon: const Icon(AppIcons.autoApprove, size: 14),
-                    label: Text(enableAutoApproveLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MetaPill extends StatelessWidget {
-  const _MetaPill({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: scheme.onSurface.withValues(alpha: dark ? 0.09 : 0.055),
-        shape: const StadiumBorder(),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 3),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
-          spacing: 4,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(icon, size: 11.5, color: scheme.onSurfaceVariant),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 160),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w500,
-                  height: 1.15,
+            Text(
+              ToolGlyphs.labelFor(request.toolName),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            if (where.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Text(
+                  where,
+                  key: const ValueKey('companion-hive-approval-where'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(color: elevates ? colors.warning : colors.textTertiary),
                 ),
               ),
+            if (request.summary.trim() case final summary when summary.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 7, right: 4),
+                child: Text(
+                  summary,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+                ),
+              ),
+            const SizedBox(height: 11),
+            // The two answers together; the way never to be asked again apart from them.
+            OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              overflowAlignment: OverflowBarAlignment.start,
+              overflowSpacing: 4,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    key(
+                      'allow-once',
+                      l10n.chatAllowOnce,
+                      CompanionHiveApprovalDecision.allowOnce,
+                      fill: tone.withValues(alpha: 0.13),
+                      ink: tone,
+                    ),
+                    key('deny', l10n.chatDecline, CompanionHiveApprovalDecision.deny, ink: scheme.onSurfaceVariant),
+                  ],
+                ),
+                key(
+                  'auto-approve',
+                  l10n.localeName.startsWith('zh')
+                      ? '开启${l10n.companionHiveAutoApprove}'
+                      : '${l10n.commonEnable} ${l10n.companionHiveAutoApprove}',
+                  CompanionHiveApprovalDecision.enableAutoApprove,
+                  ink: colors.textTertiary,
+                ),
+              ],
             ),
           ],
         ),

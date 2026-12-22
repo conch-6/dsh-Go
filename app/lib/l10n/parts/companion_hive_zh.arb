@@ -121,7 +121,6 @@
   "companionHiveBadgeAttention": "蜂巢，{count} 项待处理",
   "@companionHiveBadgeAttention": {"placeholders": {"count": {"type": "int"}}},
   "companionProcessShowTitle": "显示思考与工具过程",
-  "companionProcessShowHint": "开启后在对话和舞台上展示她的思考过程与工具调用明细",
   "companionProcessToggleShow": "显示思考与工具过程",
   "companionProcessToggleHide": "隐藏思考与工具过程",
   "companionProcessThinkingHeader": "思考过程",

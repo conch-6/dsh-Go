@@ -19,45 +19,32 @@ import '../workspace/text_prompt.dart';
 import 'hive_bits.dart';
 import 'hive_member_config_sheet.dart' show HiveMemberEditOutcome, showConfigureHiveMemberSheet;
 
-/// Subtle danger-tinted room deletion action matching Hive light/dark surfaces.
+/// Something seldom done to the whole room, at the end of what there is to know about it.
 class RoomDeleteButton extends StatelessWidget {
-  const RoomDeleteButton({super.key, required this.label, required this.onTap});
+  const RoomDeleteButton({super.key, required this.label, required this.onTap, this.icon = AppIcons.delete});
 
   final String label;
   final VoidCallback onTap;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context), dsh = DshColors.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final shape = RoundedSuperellipseBorder(
-      borderRadius: AppShape.radiusLg,
-      side: BorderSide(color: dsh.danger.withValues(alpha: dark ? 0.30 : 0.22), width: 0.6),
-    );
+    final danger = DshColors.of(context).danger;
     return Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       onTap: feelTap(onTap),
-      child: Material(
-        color: dsh.danger.withValues(alpha: dark ? 0.14 : 0.08),
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: feelTap(onTap),
-          customBorder: shape,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              spacing: 10,
-              children: [
-                Icon(AppIcons.delete, size: 16, color: dsh.danger),
-                Text(
-                  label,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: dsh.danger, fontWeight: FontWeight.w500),
-                ),
-              ],
-            ),
+      child: InkWell(
+        onTap: feelTap(onTap),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          child: Row(
+            spacing: 10,
+            children: [
+              Icon(icon, size: 15, color: danger),
+              Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: danger)),
+            ],
           ),
         ),
       ),
@@ -76,10 +63,7 @@ Future<bool> confirmDeleteHiveRoom(BuildContext context, HiveRoom room) async {
       title: Text(l10n.roomDeleteTitle(room.view.title)),
       content: Text(l10n.roomDeleteBody),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text(l10n.commonCancel),
-        ),
+        TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(l10n.commonCancel)),
         FilledButton(
           key: const ValueKey('room-delete-confirm'),
           style: FilledButton.styleFrom(
@@ -107,10 +91,7 @@ Future<bool> confirmRemoveHiveSeat(BuildContext context, RoomSeat seat) async {
       title: Text(l10n.roomSeatRemoveTitle(hiveSeatName(seat))),
       content: Text(l10n.roomSeatRemoveBody),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text(l10n.commonCancel),
-        ),
+        TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(l10n.commonCancel)),
         FilledButton(
           key: const ValueKey('room-seat-remove-confirm'),
           style: FilledButton.styleFrom(
@@ -147,12 +128,7 @@ Future<bool> showHiveSeatActionsSheet(
 typedef _AgentCandidate = ({HiveSource device, String agentId, String label, String spec});
 
 class _HiveSeatActionsSheet extends StatefulWidget {
-  const _HiveSeatActionsSheet({
-    required this.room,
-    required this.model,
-    required this.seat,
-    required this.cell,
-  });
+  const _HiveSeatActionsSheet({required this.room, required this.model, required this.seat, required this.cell});
 
   final HiveRoom room;
   final HiveModel model;
@@ -178,12 +154,7 @@ class _HiveSeatActionsSheetState extends State<_HiveSeatActionsSheet> {
       for (final agent in device.view.agents) {
         if (agent.id == widget.seat.agent && device.view.id == widget.seat.node) continue;
         final spec = sameHost ? agent.id : '${agent.id}@${device.view.id}';
-        out.add((
-          device: device,
-          agentId: agent.id,
-          label: hiveAgentName(agent.id, agent.label),
-          spec: spec,
-        ));
+        out.add((device: device, agentId: agent.id, label: hiveAgentName(agent.id, agent.label), spec: spec));
       }
     }
     return out;
@@ -276,10 +247,7 @@ class _HiveSeatActionsSheetState extends State<_HiveSeatActionsSheet> {
                 padding: const EdgeInsets.fromLTRB(kSheetGutter, 0, kSheetGutter, 10),
                 child: DecoratedBox(
                   key: const ValueKey('hive-seat-action-error'),
-                  decoration: BoxDecoration(
-                    color: dsh.danger.withValues(alpha: 0.10),
-                    borderRadius: AppShape.radiusSm,
-                  ),
+                  decoration: BoxDecoration(color: dsh.danger.withValues(alpha: 0.10), borderRadius: AppShape.radiusSm),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                     child: Row(

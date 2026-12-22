@@ -28,151 +28,6 @@ import '../theme/theme.dart';
 import 'companion_hive_card.dart';
 import 'companion_hive_helpers.dart';
 
-/// Sleek glass top-bar capsule for `CompanionPage` and `CompanionLog`: shows
-/// the Hive icon, active room / busy count, and a subtle attention dot whenever
-/// any room decision or tool approval awaits the user.
-class CompanionHiveBadgeButton extends ConsumerWidget {
-  const CompanionHiveBadgeButton({
-    super.key,
-    required this.onTap,
-    this.grouped = false,
-    this.active = false,
-    this.autoApprove = false,
-  });
-
-  final VoidCallback onTap;
-  final bool grouped;
-  final bool active;
-  final bool autoApprove;
-
-  static const _height = 44.0;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dsh = DshColors.of(context);
-    final surfaces = DshSurfaces.of(context);
-    final dark = theme.brightness == Brightness.dark;
-
-    final model = ref.watch(hiveProvider);
-    final keptRooms = ref.watch(companionHiveProvider.select((s) => s.rooms));
-    final asks = hiveAsksOf(model);
-    final askedCells = {for (final ask in asks) ask.cell};
-    final heldUpCount = {
-      for (final room in model.rooms)
-        for (final cell in model.heldUp(room))
-          if (!askedCells.contains(cell.id)) cell.id,
-    }.length;
-    final decisionCount = model.rooms.where((r) => r.question != null).length;
-    final attentionCount = asks.length + heldUpCount + decisionCount;
-
-    final activeRoomIds = <String>{
-      for (final room in model.rooms)
-        if ((!room.view.paused && room.view.tasks.isNotEmpty && !room.over) ||
-            room.question != null ||
-            model.heldUp(room).isNotEmpty ||
-            room.cells.values.any((id) => model.cells[id]?.busy ?? false))
-          room.id,
-      for (final kept in keptRooms)
-        if (kept.watched && !kept.finished) kept.id,
-    };
-    final activeCount = activeRoomIds.length;
-    final busyCount = model.busy;
-    final shownCount = activeCount > 0 ? activeCount : busyCount;
-
-    final highlighted = active || attentionCount > 0;
-    final tint = attentionCount > 0 ? dsh.warning : scheme.primary;
-    final style = highlighted
-        ? surfaces.chrome.copyWith(
-            fill: Color.lerp(surfaces.chrome.fill, tint, dark ? 0.24 : 0.14),
-            fallbackFill: Color.lerp(surfaces.chrome.fallbackFill, tint, dark ? 0.20 : 0.12),
-            hairline: tint.withValues(alpha: dark ? 0.50 : 0.34),
-          )
-        : null;
-
-    final semanticLabel = attentionCount > 0
-        ? l10n.companionHiveBadgeAttention(attentionCount)
-        : l10n.companionHiveBadgeLabel(activeCount);
-
-    return Pressable(
-      onTap: onTap,
-      semanticLabel: semanticLabel,
-      child: GlassSurface(
-        key: const ValueKey('companion-hive-badge-button'),
-        tier: GlassTier.chrome,
-        style: style,
-        grouped: grouped,
-        stadium: true,
-        child: SizedBox(
-          height: _height,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: shownCount > 0 || attentionCount > 0 || autoApprove ? 12 : 13),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(
-                      AppIcons.hive,
-                      size: 18,
-                      color: attentionCount > 0
-                          ? dsh.warning
-                          : active
-                          ? scheme.primary
-                          : scheme.onSurface,
-                    ),
-                    if (attentionCount > 0)
-                      Positioned(
-                        top: -2,
-                        right: -3,
-                        child: Container(
-                          key: const ValueKey('companion-hive-badge-attention-dot'),
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: dsh.warning,
-                            shape: BoxShape.circle,
-                            boxShadow: [BoxShadow(color: dsh.warning.withValues(alpha: 0.55), blurRadius: 5)],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                if (shownCount > 0)
-                  Text(
-                    '$shownCount',
-                    key: const ValueKey('companion-hive-badge-count'),
-                    style: AppType.tabular(
-                      theme.textTheme.labelMedium!.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: attentionCount > 0
-                            ? dsh.warning
-                            : active
-                            ? scheme.primary
-                            : scheme.onSurface,
-                      ),
-                    ),
-                  ),
-                if (autoApprove)
-                  Icon(
-                    AppIcons.autoApprove,
-                    key: const ValueKey('companion-hive-badge-auto-approve'),
-                    size: 13,
-                    color: dsh.warning,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Opens the Companion Hive Command Center glass sheet.
 Future<void> showCompanionHiveSheet(
   BuildContext context, {
@@ -193,12 +48,7 @@ Future<void> showCompanionHiveSheet(
 /// approvals, connected device & agent load strip, active & watched rooms,
 /// full Hive map link, and default helpers picker.
 class CompanionHiveSheet extends ConsumerStatefulWidget {
-  const CompanionHiveSheet({
-    super.key,
-    this.autoApprove = false,
-    this.onToggleAutoApprove,
-    this.onAskCompanion,
-  });
+  const CompanionHiveSheet({super.key, this.autoApprove = false, this.onToggleAutoApprove, this.onAskCompanion});
 
   final bool autoApprove;
   final ValueChanged<bool>? onToggleAutoApprove;
@@ -356,7 +206,9 @@ class _CompanionHiveSheetState extends ConsumerState<CompanionHiveSheet> {
                                 ],
                               ),
                               Text(
-                                _autoApprove ? l10n.companionHiveAutoApproveOnHint : l10n.companionHiveAutoApproveOffHint,
+                                _autoApprove
+                                    ? l10n.companionHiveAutoApproveOnHint
+                                    : l10n.companionHiveAutoApproveOffHint,
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: _autoApprove ? dsh.warning : dsh.textTertiary,
                                   height: 1.35,
@@ -386,12 +238,7 @@ class _CompanionHiveSheetState extends ConsumerState<CompanionHiveSheet> {
                       child: Row(
                         spacing: 8,
                         children: [
-                          Expanded(
-                            child: Text(
-                              l10n.companionHiveHubDevices,
-                              style: groupTitleStyle(context),
-                            ),
-                          ),
+                          Expanded(child: Text(l10n.companionHiveHubDevices, style: groupTitleStyle(context))),
                           FilledButton.tonalIcon(
                             key: const ValueKey('companion-hive-new-room'),
                             style: FilledButton.styleFrom(
@@ -416,11 +263,8 @@ class _CompanionHiveSheetState extends ConsumerState<CompanionHiveSheet> {
                           padding: const EdgeInsets.symmetric(horizontal: kSheetGutter),
                           itemCount: model.devices.length,
                           separatorBuilder: (_, _) => const SizedBox(width: 8),
-                          itemBuilder: (context, index) => _DeviceLoadTile(
-                            device: model.devices[index],
-                            index: index,
-                            model: model,
-                          ),
+                          itemBuilder: (context, index) =>
+                              _DeviceLoadTile(device: model.devices[index], index: index, model: model),
                         ),
                       ),
 
@@ -486,7 +330,6 @@ class _CompanionHiveSheetState extends ConsumerState<CompanionHiveSheet> {
                               CompanionHiveCard(
                                 key: ValueKey('companion-hive-hub-room-$roomId'),
                                 room: roomId,
-                                showQuickActions: true,
                                 onAskCompanion: widget.onAskCompanion == null ? null : _askCompanionAbout,
                               ),
                           ],
@@ -507,11 +350,7 @@ class _CompanionHiveSheetState extends ConsumerState<CompanionHiveSheet> {
                           ),
                           ListPageRow(
                             key: const ValueKey('companion-hive-open-helpers'),
-                            leading: Icon(
-                              AppIcons.team,
-                              size: 18,
-                              color: scheme.onSurfaceVariant,
-                            ),
+                            leading: Icon(AppIcons.team, size: 18, color: scheme.onSurfaceVariant),
                             title: l10n.companionHiveHelpers,
                             value: helpersValue,
                             trailing: Icon(AppIcons.disclosure, size: 15, color: dsh.textTertiary),
@@ -629,9 +468,7 @@ class _DeviceLoadTile extends StatelessWidget {
         ? l10n.companionHiveHubDeviceLoad(onlineAgents.length, busyCount)
         : l10n.companionHiveHubDeviceIdle(onlineAgents.length);
 
-    final marks = [
-      for (final agent in onlineAgents) (agent: agent.id, name: hiveAgentName(agent.id, agent.label)),
-    ];
+    final marks = [for (final agent in onlineAgents) (agent: agent.id, name: hiveAgentName(agent.id, agent.label))];
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 148, maxWidth: 204),
@@ -671,9 +508,7 @@ class _DeviceLoadTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.tabular(
-                        theme.textTheme.labelSmall!.copyWith(
-                          color: busyCount > 0 ? scheme.primary : dsh.textTertiary,
-                        ),
+                        theme.textTheme.labelSmall!.copyWith(color: busyCount > 0 ? scheme.primary : dsh.textTertiary),
                       ),
                     ),
                   ),

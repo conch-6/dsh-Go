@@ -28,14 +28,16 @@ import 'package:dsh_app/state/hive_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/chat/tool_view.dart';
-import 'package:dsh_app/ui/common/typing_indicator.dart';
 import 'package:dsh_app/ui/companion/companion_chrome.dart';
 import 'package:dsh_app/ui/companion/companion_hive_card.dart';
+import 'package:dsh_app/ui/companion/companion_hive_dock.dart';
+import 'package:dsh_app/ui/companion/companion_live_process.dart';
 import 'package:dsh_app/ui/companion/companion_log.dart';
 import 'package:dsh_app/ui/companion/companion_page.dart';
 import 'package:dsh_app/ui/companion/companion_process_card.dart';
 import 'package:dsh_app/ui/companion/companion_stage.dart';
 import 'package:dsh_app/ui/companion/companion_tool_card.dart';
+import 'package:dsh_app/ui/companion/companion_water.dart' show CompanionPondering;
 import 'package:dsh_app/ui/hive/hive_page.dart' show hiveClockProvider;
 import 'package:dsh_app/ui/settings/settings_widgets.dart' show SettingsSwitchTile;
 import 'package:dsh_app/ui/theme/app_icons.dart';
@@ -578,6 +580,8 @@ void main() {
         expect(renderedImageScopes, contains('tool:c-shot'));
 
         // Hive filter with showProcess=false still shows CompanionHiveCard cleanly!
+        await tester.tap(find.bySemanticsLabel('搜索聊天记录'));
+        await pumpFrame();
         await tester.tap(find.byKey(const ValueKey('companion-log-filter-hive')));
         await pumpFrame();
         expect(find.byType(CompanionHiveCard), findsOneWidget);
@@ -585,13 +589,8 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('companion-log-filter-all')));
         await pumpFrame();
 
-        // Top-bar toggle button clears center orb on 390dp viewport.
+        // 2. The process is a tap beside the filters: it shows at once.
         final toggleFinder = find.byKey(const ValueKey('companion-process-toggle-button'));
-        expect(toggleFinder, findsOneWidget);
-        final toggleRect = tester.getRect(toggleFinder);
-        expect(toggleRect.left, greaterThan(195 + 38), reason: 'toggle clears center 76dp orb on 390dp phone');
-
-        // 2. Tap top-bar CompanionProcessToggleButton -> enables showProcessProvider immediately!
         await tester.tap(toggleFinder);
         await pumpFrame();
         expect(container.read(companionShowProcessProvider), isTrue);
@@ -640,7 +639,7 @@ void main() {
 
   group('CompanionSpeech stage process visibility', () {
     testWidgets(
-      'default showProcess=false shows only TypingIndicator; showProcess=true shows CompanionLiveProcessPill '
+      'default showProcess=false shows only CompanionPondering; showProcess=true shows CompanionLiveProcess '
       '(L10n-free standalone safe & reduced-motion safe)',
       (tester) async {
         var tapped = 0;
@@ -678,26 +677,26 @@ void main() {
           ),
         );
 
-        // 1. Default showProcess=false: zero live pills even when liveTool & liveThinking are passed; only TypingIndicator.
+        // 1. Default showProcess=false: zero live pills even when liveTool & liveThinking are passed; only CompanionPondering.
         await tester.pumpWidget(buildSpeech(showProcess: false, tool: liveTool, thought: liveThinking));
         await tester.pump();
-        expect(find.byType(TypingIndicator), findsOneWidget);
-        expect(find.byType(CompanionLiveProcessPill), findsNothing);
-        expect(find.byKey(const ValueKey('companion-live-thinking-preview')), findsNothing);
+        expect(find.byType(CompanionPondering), findsOneWidget);
+        expect(find.byType(CompanionLiveProcess), findsNothing);
+        expect(find.byKey(const ValueKey('companion-live-thinking')), findsNothing);
 
-        // 2. showProcess=true with liveThinking (no tool yet): renders live thinking pill, hides TypingIndicator.
+        // 2. showProcess=true with liveThinking (no tool yet): renders live thinking pill, hides CompanionPondering.
         await tester.pumpWidget(buildSpeech(showProcess: true, thought: liveThinking));
         await tester.pump(const Duration(milliseconds: 260));
-        expect(find.byType(CompanionLiveProcessPill), findsOneWidget);
-        expect(find.byKey(const ValueKey('companion-live-thinking-preview')), findsOneWidget);
-        expect(find.byType(TypingIndicator), findsNothing);
+        expect(find.byType(CompanionLiveProcess), findsOneWidget);
+        expect(find.byKey(const ValueKey('companion-live-thinking')), findsOneWidget);
+        expect(find.byType(CompanionPondering), findsNothing);
 
         // 3. showProcess=true with liveTool: switches to live tool pill and fires onTapLiveTool.
         await tester.pumpWidget(buildSpeech(showProcess: true, tool: liveTool, thought: liveThinking));
         await tester.pump(const Duration(milliseconds: 260));
-        expect(find.byType(CompanionLiveProcessPill), findsOneWidget);
+        expect(find.byType(CompanionLiveProcess), findsOneWidget);
         expect(find.text('邀请入群 · Codex审查'), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey('companion-live-process-pill')));
+        await tester.tap(find.byKey(const ValueKey('companion-live-process')));
         await tester.pump();
         expect(tapped, 1);
 
@@ -706,8 +705,8 @@ void main() {
           buildSpeech(showProcess: false, tool: liveTool, thought: liveThinking, disableAnimations: true),
         );
         await tester.pump();
-        expect(find.byType(CompanionLiveProcessPill), findsNothing);
-        expect(find.byType(TypingIndicator), findsOneWidget);
+        expect(find.byType(CompanionLiveProcess), findsNothing);
+        expect(find.byType(CompanionPondering), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -833,7 +832,7 @@ void main() {
 
         // 1. Stage with showProcess=false: approval card stays visible, ZERO live process pill!
         expect(find.byKey(const ValueKey('companion-hive-approval-card')), findsOneWidget);
-        expect(find.byType(CompanionLiveProcessPill), findsNothing);
+        expect(find.byType(CompanionLiveProcess), findsNothing);
 
         // 2. Open "Her" panel (⋯ menu sheet) and toggle SettingsSwitchTile ON!
         await tester.tap(find.byIcon(AppIcons.more));
@@ -850,10 +849,10 @@ void main() {
         expect(container.read(companionShowProcessProvider), isTrue);
         expect(tester.widget<SettingsSwitchTile>(switchFinder).value, isTrue);
 
-        // Close sheet -> stage immediately shows CompanionLiveProcessPill alongside approval card!
+        // Close sheet -> stage immediately shows CompanionLiveProcess alongside approval card!
         Navigator.of(tester.element(switchFinder)).pop();
         await settle(6);
-        expect(find.byType(CompanionLiveProcessPill), findsOneWidget);
+        expect(find.byType(CompanionLiveProcess), findsOneWidget);
         expect(find.byKey(const ValueKey('companion-hive-approval-card')), findsOneWidget);
 
         // 3. Approve hive_kick -> turn finishes cleanly.
@@ -866,7 +865,7 @@ void main() {
 
         // 4. Open full-screen Light Mode log -> SINGLE unified CompanionProcessCard combining thinking + 2 Hive tools!
         await tester.tap(find.byIcon(AppIcons.history).first);
-        await settle(6);
+        await settle();
         expect(find.byType(CompanionLog), findsOneWidget);
         expect(find.byType(CompanionProcessCard), findsOneWidget);
         expect(find.text('已经按你的要求调整好群成员啦。'), findsOneWidget);
@@ -879,8 +878,10 @@ void main() {
         expect(find.byKey(const ValueKey('companion-process-tool-lt-inv')), findsOneWidget);
         expect(find.byKey(const ValueKey('companion-process-tool-lt-kick')), findsOneWidget);
 
-        // 5. Tap top-bar CompanionProcessToggleButton OFF -> hides CompanionProcessCard immediately, keeps reply clean!
-        await tester.tap(find.byKey(const ValueKey('companion-process-toggle-button')));
+        // 5. Off again beside the filters: it goes at once, and her reply stays.
+        await tester.tap(find.bySemanticsLabel('搜索聊天记录'));
+      await settle(6);
+      await tester.tap(find.byKey(const ValueKey('companion-process-toggle-button')));
         await settle(4);
         expect(container.read(companionShowProcessProvider), isFalse);
         expect(find.byType(CompanionProcessCard), findsNothing);
@@ -1046,6 +1047,8 @@ void main() {
       // 2. Erase Turn 1 directly in SQLite without memory.changed(), then toggle showProcess OFF -> ON:
       //    project() row-filtering still guarantees erased sources never reappear.
       memory.store.deleteMessage(id: keepRow['id']! as String, expectedSourceRev: keepRow['source_rev']! as int);
+      await tester.tap(find.bySemanticsLabel('搜索聊天记录'));
+      await settle(6);
       await tester.tap(find.byKey(const ValueKey('companion-process-toggle-button')));
       await settle(4);
       expect(container.read(companionShowProcessProvider), isFalse);
