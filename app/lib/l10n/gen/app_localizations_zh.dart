@@ -11449,10 +11449,14 @@ class L10nZh extends L10n {
   String get desktopTipCopyPath => '改动卡里右键某个文件，可以复制它的路径';
 
   @override
-  String get desktopTipShortcuts => 'Enter 发送、Shift+Enter 换行，按 Ctrl+/ 查看全部快捷键';
+  String desktopTipShortcuts(String keys) {
+    return 'Enter 发送、Shift+Enter 换行，按 $keys 查看全部快捷键';
+  }
 
   @override
-  String get desktopTipSearch => '按 Ctrl+K 搜索对话，方向键选中后回车直接打开';
+  String desktopTipSearch(String keys) {
+    return '按 $keys 搜索对话，方向键选中后回车直接打开';
+  }
 
   @override
   String get desktopAgentRunningHintBusy => '生成中 · 右键发送可打断';
@@ -11470,10 +11474,14 @@ class L10nZh extends L10n {
   String get desktopActivityTipEditResend => '右键已发消息，可编辑后重发';
 
   @override
-  String get desktopActivityTipSearch => '按 Ctrl+K 快速搜索历史对话';
+  String desktopActivityTipSearch(String keys) {
+    return '按 $keys 快速搜索历史对话';
+  }
 
   @override
-  String get desktopActivityTipShortcuts => '按 Ctrl+/ 查看全部快捷键';
+  String desktopActivityTipShortcuts(String keys) {
+    return '按 $keys 查看全部快捷键';
+  }
 
   @override
   String get desktopFirewallMissingTitle => '允许局域网访问';
@@ -11794,6 +11802,84 @@ class L10nZh extends L10n {
 
   @override
   String get desktopPairScopeLanWithRemote => '二维码仅局域网 · 已通过 DSH Remote 支持跨网';
+
+  @override
+  String get macAutoStartHint => '登录时自动启动，不弹出窗口，保持本机主机随时在线';
+
+  @override
+  String get macCloseToMenuBar => '关闭窗口后继续运行';
+
+  @override
+  String get macCloseToMenuBarHint => '主机留在后台，点程序坞或菜单栏图标重新打开；关闭此项后，关窗会直接退出';
+
+  @override
+  String get macMenuAbout => '关于 DSH Go';
+
+  @override
+  String get macMenuBringAllToFront => '前置全部窗口';
+
+  @override
+  String get macMenuCloseWindow => '关闭窗口';
+
+  @override
+  String get macMenuCopy => '拷贝';
+
+  @override
+  String get macMenuCut => '剪切';
+
+  @override
+  String get macMenuEdit => '编辑';
+
+  @override
+  String get macMenuFile => '文件';
+
+  @override
+  String get macMenuFullScreen => '进入全屏幕';
+
+  @override
+  String get macMenuHelp => '帮助';
+
+  @override
+  String get macMenuHide => '隐藏 DSH Go';
+
+  @override
+  String get macMenuHideOthers => '隐藏其他';
+
+  @override
+  String get macMenuMinimize => '最小化';
+
+  @override
+  String get macMenuPaste => '粘贴';
+
+  @override
+  String get macMenuQuit => '退出 DSH Go';
+
+  @override
+  String get macMenuRedo => '重做';
+
+  @override
+  String get macMenuSelectAll => '全选';
+
+  @override
+  String get macMenuServices => '服务';
+
+  @override
+  String get macMenuSettings => '设置…';
+
+  @override
+  String get macMenuShowAll => '全部显示';
+
+  @override
+  String get macMenuUndo => '撤销';
+
+  @override
+  String get macMenuView => '显示';
+
+  @override
+  String get macMenuWindow => '窗口';
+
+  @override
+  String get macMenuZoom => '缩放';
 
   @override
   String get desktopWindowTrayHardwareRender => '恢复硬件渲染并重启';

@@ -12144,12 +12144,14 @@ class L10nEs extends L10n {
   String get desktopTipCopyPath => 'Haz clic derecho en un archivo de una tarjeta de cambios para copiar su ruta';
 
   @override
-  String get desktopTipShortcuts =>
-      'Enter envía y Shift+Enter inserta un salto de línea; presiona Ctrl+/ para ver todos los atajos';
+  String desktopTipShortcuts(String keys) {
+    return 'Enter envía y Shift+Enter inserta un salto de línea; presiona $keys para ver todos los atajos';
+  }
 
   @override
-  String get desktopTipSearch =>
-      'Presiona Ctrl+K para buscar chats, selecciona con las flechas y presiona Enter para abrir';
+  String desktopTipSearch(String keys) {
+    return 'Presiona $keys para buscar chats, selecciona con las flechas y presiona Enter para abrir';
+  }
 
   @override
   String get desktopAgentRunningHintBusy => 'Generando · clic derecho en Enviar para interrumpir';
@@ -12167,10 +12169,14 @@ class L10nEs extends L10n {
   String get desktopActivityTipEditResend => 'Clic derecho en el mensaje para editar y reenviar';
 
   @override
-  String get desktopActivityTipSearch => 'Presiona Ctrl+K para buscar chats';
+  String desktopActivityTipSearch(String keys) {
+    return 'Presiona $keys para buscar chats';
+  }
 
   @override
-  String get desktopActivityTipShortcuts => 'Presiona Ctrl+/ para ver todos los atajos';
+  String desktopActivityTipShortcuts(String keys) {
+    return 'Presiona $keys para ver todos los atajos';
+  }
 
   @override
   String get desktopFirewallMissingTitle => 'Permitir acceso en la red local';
@@ -12512,6 +12518,86 @@ class L10nEs extends L10n {
 
   @override
   String get desktopPairScopeLanWithRemote => 'QR de LAN · Acceso remoto activo vía DSH Remote';
+
+  @override
+  String get macAutoStartHint =>
+      'Iniciar al acceder al sistema sin abrir una ventana para que este host esté siempre listo';
+
+  @override
+  String get macCloseToMenuBar => 'Seguir en ejecución al cerrar la ventana';
+
+  @override
+  String get macCloseToMenuBarHint =>
+      'El host sigue en segundo plano; vuelve a abrirlo desde el Dock o la barra de menús. Si lo desactivas, cerrar la ventana cierra la app';
+
+  @override
+  String get macMenuAbout => 'Acerca de DSH Go';
+
+  @override
+  String get macMenuBringAllToFront => 'Traer todo al frente';
+
+  @override
+  String get macMenuCloseWindow => 'Cerrar ventana';
+
+  @override
+  String get macMenuCopy => 'Copiar';
+
+  @override
+  String get macMenuCut => 'Cortar';
+
+  @override
+  String get macMenuEdit => 'Edición';
+
+  @override
+  String get macMenuFile => 'Archivo';
+
+  @override
+  String get macMenuFullScreen => 'Usar pantalla completa';
+
+  @override
+  String get macMenuHelp => 'Ayuda';
+
+  @override
+  String get macMenuHide => 'Ocultar DSH Go';
+
+  @override
+  String get macMenuHideOthers => 'Ocultar otros';
+
+  @override
+  String get macMenuMinimize => 'Minimizar';
+
+  @override
+  String get macMenuPaste => 'Pegar';
+
+  @override
+  String get macMenuQuit => 'Salir de DSH Go';
+
+  @override
+  String get macMenuRedo => 'Rehacer';
+
+  @override
+  String get macMenuSelectAll => 'Seleccionar todo';
+
+  @override
+  String get macMenuServices => 'Servicios';
+
+  @override
+  String get macMenuSettings => 'Configuración…';
+
+  @override
+  String get macMenuShowAll => 'Mostrar todo';
+
+  @override
+  String get macMenuUndo => 'Deshacer';
+
+  @override
+  String get macMenuView => 'Visualización';
+
+  @override
+  String get macMenuWindow => 'Ventana';
+
+  @override
+  String get macMenuZoom => 'Zoom';
 
   @override
   String get desktopWindowTrayHardwareRender => 'Restaurar renderizado por hardware y reiniciar';

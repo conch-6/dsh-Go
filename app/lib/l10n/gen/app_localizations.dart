@@ -21092,14 +21092,14 @@ abstract class L10n {
   /// No description provided for @desktopTipShortcuts.
   ///
   /// In zh, this message translates to:
-  /// **'Enter 发送、Shift+Enter 换行，按 Ctrl+/ 查看全部快捷键'**
-  String get desktopTipShortcuts;
+  /// **'Enter 发送、Shift+Enter 换行，按 {keys} 查看全部快捷键'**
+  String desktopTipShortcuts(String keys);
 
   /// No description provided for @desktopTipSearch.
   ///
   /// In zh, this message translates to:
-  /// **'按 Ctrl+K 搜索对话，方向键选中后回车直接打开'**
-  String get desktopTipSearch;
+  /// **'按 {keys} 搜索对话，方向键选中后回车直接打开'**
+  String desktopTipSearch(String keys);
 
   /// No description provided for @desktopAgentRunningHintBusy.
   ///
@@ -21134,14 +21134,14 @@ abstract class L10n {
   /// No description provided for @desktopActivityTipSearch.
   ///
   /// In zh, this message translates to:
-  /// **'按 Ctrl+K 快速搜索历史对话'**
-  String get desktopActivityTipSearch;
+  /// **'按 {keys} 快速搜索历史对话'**
+  String desktopActivityTipSearch(String keys);
 
   /// No description provided for @desktopActivityTipShortcuts.
   ///
   /// In zh, this message translates to:
-  /// **'按 Ctrl+/ 查看全部快捷键'**
-  String get desktopActivityTipShortcuts;
+  /// **'按 {keys} 查看全部快捷键'**
+  String desktopActivityTipShortcuts(String keys);
 
   /// No description provided for @desktopFirewallMissingTitle.
   ///
@@ -21754,6 +21754,162 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'二维码仅局域网 · 已通过 DSH Remote 支持跨网'**
   String get desktopPairScopeLanWithRemote;
+
+  /// No description provided for @macAutoStartHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录时自动启动，不弹出窗口，保持本机主机随时在线'**
+  String get macAutoStartHint;
+
+  /// No description provided for @macCloseToMenuBar.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭窗口后继续运行'**
+  String get macCloseToMenuBar;
+
+  /// No description provided for @macCloseToMenuBarHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'主机留在后台，点程序坞或菜单栏图标重新打开；关闭此项后，关窗会直接退出'**
+  String get macCloseToMenuBarHint;
+
+  /// No description provided for @macMenuAbout.
+  ///
+  /// In zh, this message translates to:
+  /// **'关于 DSH Go'**
+  String get macMenuAbout;
+
+  /// No description provided for @macMenuBringAllToFront.
+  ///
+  /// In zh, this message translates to:
+  /// **'前置全部窗口'**
+  String get macMenuBringAllToFront;
+
+  /// No description provided for @macMenuCloseWindow.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭窗口'**
+  String get macMenuCloseWindow;
+
+  /// No description provided for @macMenuCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'拷贝'**
+  String get macMenuCopy;
+
+  /// No description provided for @macMenuCut.
+  ///
+  /// In zh, this message translates to:
+  /// **'剪切'**
+  String get macMenuCut;
+
+  /// No description provided for @macMenuEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑'**
+  String get macMenuEdit;
+
+  /// No description provided for @macMenuFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件'**
+  String get macMenuFile;
+
+  /// No description provided for @macMenuFullScreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'进入全屏幕'**
+  String get macMenuFullScreen;
+
+  /// No description provided for @macMenuHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'帮助'**
+  String get macMenuHelp;
+
+  /// No description provided for @macMenuHide.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏 DSH Go'**
+  String get macMenuHide;
+
+  /// No description provided for @macMenuHideOthers.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏其他'**
+  String get macMenuHideOthers;
+
+  /// No description provided for @macMenuMinimize.
+  ///
+  /// In zh, this message translates to:
+  /// **'最小化'**
+  String get macMenuMinimize;
+
+  /// No description provided for @macMenuPaste.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴'**
+  String get macMenuPaste;
+
+  /// No description provided for @macMenuQuit.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出 DSH Go'**
+  String get macMenuQuit;
+
+  /// No description provided for @macMenuRedo.
+  ///
+  /// In zh, this message translates to:
+  /// **'重做'**
+  String get macMenuRedo;
+
+  /// No description provided for @macMenuSelectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get macMenuSelectAll;
+
+  /// No description provided for @macMenuServices.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务'**
+  String get macMenuServices;
+
+  /// No description provided for @macMenuSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置…'**
+  String get macMenuSettings;
+
+  /// No description provided for @macMenuShowAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部显示'**
+  String get macMenuShowAll;
+
+  /// No description provided for @macMenuUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销'**
+  String get macMenuUndo;
+
+  /// No description provided for @macMenuView.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示'**
+  String get macMenuView;
+
+  /// No description provided for @macMenuWindow.
+  ///
+  /// In zh, this message translates to:
+  /// **'窗口'**
+  String get macMenuWindow;
+
+  /// No description provided for @macMenuZoom.
+  ///
+  /// In zh, this message translates to:
+  /// **'缩放'**
+  String get macMenuZoom;
 
   /// No description provided for @desktopWindowTrayHardwareRender.
   ///

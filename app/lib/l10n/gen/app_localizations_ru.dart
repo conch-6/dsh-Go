@@ -12490,10 +12490,14 @@ class L10nRu extends L10n {
   String get desktopTipCopyPath => 'Нажмите ПКМ по файлу в карточке изменений, чтобы скопировать путь';
 
   @override
-  String get desktopTipShortcuts => 'Enter — отправка, Shift+Enter — перенос строки; Ctrl+/ — все горячие клавиши';
+  String desktopTipShortcuts(String keys) {
+    return 'Enter — отправка, Shift+Enter — перенос строки; $keys — все горячие клавиши';
+  }
 
   @override
-  String get desktopTipSearch => 'Нажмите Ctrl+K для поиска чатов, выберите стрелками и откройте по Enter';
+  String desktopTipSearch(String keys) {
+    return 'Нажмите $keys для поиска чатов, выберите стрелками и откройте по Enter';
+  }
 
   @override
   String get desktopAgentRunningHintBusy => 'Работает · ПКМ по отправке, чтобы прервать';
@@ -12511,10 +12515,14 @@ class L10nRu extends L10n {
   String get desktopActivityTipEditResend => 'ПКМ по сообщению — изменить';
 
   @override
-  String get desktopActivityTipSearch => 'Ctrl+K — быстрый поиск чатов';
+  String desktopActivityTipSearch(String keys) {
+    return '$keys — быстрый поиск чатов';
+  }
 
   @override
-  String get desktopActivityTipShortcuts => 'Ctrl+/ — все горячие клавиши';
+  String desktopActivityTipShortcuts(String keys) {
+    return '$keys — все горячие клавиши';
+  }
 
   @override
   String get desktopFirewallMissingTitle => 'Разрешить доступ по локальной сети';
@@ -12857,6 +12865,85 @@ class L10nRu extends L10n {
 
   @override
   String get desktopPairScopeLanWithRemote => 'QR для LAN · Удалённый доступ работает через DSH Remote';
+
+  @override
+  String get macAutoStartHint => 'Запускать при входе в систему без открытия окна, чтобы хост всегда был готов';
+
+  @override
+  String get macCloseToMenuBar => 'Продолжать работу после закрытия окна';
+
+  @override
+  String get macCloseToMenuBarHint =>
+      'Хост продолжает работать в фоне; окно можно открыть из Dock или строки меню. Если выключить, закрытие окна завершит приложение';
+
+  @override
+  String get macMenuAbout => 'О приложении DSH Go';
+
+  @override
+  String get macMenuBringAllToFront => 'Все окна — на передний план';
+
+  @override
+  String get macMenuCloseWindow => 'Закрыть окно';
+
+  @override
+  String get macMenuCopy => 'Скопировать';
+
+  @override
+  String get macMenuCut => 'Вырезать';
+
+  @override
+  String get macMenuEdit => 'Правка';
+
+  @override
+  String get macMenuFile => 'Файл';
+
+  @override
+  String get macMenuFullScreen => 'Перейти в полноэкранный режим';
+
+  @override
+  String get macMenuHelp => 'Справка';
+
+  @override
+  String get macMenuHide => 'Скрыть DSH Go';
+
+  @override
+  String get macMenuHideOthers => 'Скрыть остальные';
+
+  @override
+  String get macMenuMinimize => 'Свернуть';
+
+  @override
+  String get macMenuPaste => 'Вставить';
+
+  @override
+  String get macMenuQuit => 'Завершить DSH Go';
+
+  @override
+  String get macMenuRedo => 'Повторить';
+
+  @override
+  String get macMenuSelectAll => 'Выбрать все';
+
+  @override
+  String get macMenuServices => 'Службы';
+
+  @override
+  String get macMenuSettings => 'Настройки…';
+
+  @override
+  String get macMenuShowAll => 'Показать все';
+
+  @override
+  String get macMenuUndo => 'Отменить';
+
+  @override
+  String get macMenuView => 'Вид';
+
+  @override
+  String get macMenuWindow => 'Окно';
+
+  @override
+  String get macMenuZoom => 'Изменить масштаб';
 
   @override
   String get desktopWindowTrayHardwareRender => 'Вернуть аппаратный рендеринг и перезапустить';

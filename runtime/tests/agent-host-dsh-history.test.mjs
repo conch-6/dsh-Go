@@ -94,7 +94,8 @@ test('DSH prefers an actual ACP replay and does not expose unrelated, subagent o
   assert.deepEqual(view.events.map(e => e.type), ['session.ready', 'user.message']);
   for (const header of [{ id: 'other' }, { origin: 'subagent' }]) {
     save(turns, header);
-    assert.equal(await hub.preview('acp:dsh', 'saved'), null);
+    // Many times: stopping at the header used to throw once more, uncaught, about every other time.
+    for (let i = 0; i < 20; i += 1) assert.equal(await hub.preview('acp:dsh', 'saved'), null);
   }
   writeFileSync(save(turns), 'corrupt');
   assert.equal(await hub.preview('acp:dsh', 'saved'), null);

@@ -3,8 +3,8 @@
 import { createReadStream } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline';
-import { pipeline } from 'node:stream/promises';
+import { pipeline } from 'node:stream';
+import { StringDecoder } from 'node:string_decoder';
 import * as zlib from 'node:zlib';
 
 async function entries(dir) {
@@ -54,6 +54,22 @@ function message({ type, data: d, seq }) {
   }
 }
 
+/** Not readline inside a pipeline: when its reader stops early or throws, that fails again where nobody can catch it. */
+async function* linesOf(file, compressed) {
+  const raw = createReadStream(file);
+  // Whatever goes wrong comes out of the loop below; stopping it closes both.
+  const source = compressed ? pipeline(raw, zlib.createZstdDecompress(), () => {}) : raw;
+  const decoder = new StringDecoder('utf8');
+  let rest = '';
+  for await (const chunk of source) {
+    const lines = (rest + decoder.write(chunk)).split(/\r?\n/);
+    rest = lines.pop();
+    yield* lines;
+  }
+  rest += decoder.end();
+  if (rest) yield rest;
+}
+
 export async function readDshLog(file, id, limit) {
   let header, title, firstPrompt, openTurn, hasEarlier = false;
   const events = [];
@@ -69,29 +85,27 @@ export async function readDshLog(file, id, limit) {
   if (compressed && !zlib.createZstdDecompress) return;
   try {
     // Consecutive zstd frames form one JSONL stream. A frame boundary need not end a line.
-    await pipeline(createReadStream(file), ...(compressed ? [zlib.createZstdDecompress()] : []), async source => {
-      for await (const line of createInterface({ input: source, crlfDelay: Infinity })) {
-        if (!header) {
-          header = JSON.parse(line);
-          if (header.id !== id || header.origin === 'subagent') { header = undefined; return; }
-          continue;
-        }
-        if (!limit && !line.includes('"session/title"') && (firstPrompt || !line.includes('"user/message"'))) continue;
-        const record = JSON.parse(line);
-        if (record.type === 'session/title') {
-          title = record.data.title;
-          continue;
-        }
-        const event = message(record);
-        if (!event) continue;
-        if (event.type === 'user.message') firstPrompt ??= event.text;
-        if (!limit) continue;
-        if (event.type === 'turn.start') openTurn = event.turn;
-        if (event.type === 'turn.end') openTurn = undefined;
-        events.push({ ...event, time: record.time });
-        if (event.type === 'turn.end') trimTurns();
+    for await (const line of linesOf(file, compressed)) {
+      if (!header) {
+        header = JSON.parse(line);
+        if (header.id !== id || header.origin === 'subagent') { header = undefined; return; }
+        continue;
       }
-    });
+      if (!limit && !line.includes('"session/title"') && (firstPrompt || !line.includes('"user/message"'))) continue;
+      const record = JSON.parse(line);
+      if (record.type === 'session/title') {
+        title = record.data.title;
+        continue;
+      }
+      const event = message(record);
+      if (!event) continue;
+      if (event.type === 'user.message') firstPrompt ??= event.text;
+      if (!limit) continue;
+      if (event.type === 'turn.start') openTurn = event.turn;
+      if (event.type === 'turn.end') openTurn = undefined;
+      events.push({ ...event, time: record.time });
+      if (event.type === 'turn.end') trimTurns();
+    }
   } catch { return; } // A missing, corrupt or concurrently replaced log is not an empty conversation.
   if (!header) return;
   if (openTurn !== undefined) {

@@ -1005,8 +1005,8 @@ export class Rooms {
         ...(seat.effort ? { effort: seat.effort } : {}),
         room: room.id, seat: seat.id,
       }));
-    // A phone knows itself as localhost, which tells the others nothing.
-    const host = hostname().trim();
+    // A phone knows itself as localhost, which tells the others nothing. A Mac adds its `.local`.
+    const host = hostname().trim().replace(/\.local$/i, '');
     const here = { id: this.#self, features: { receipts: 1, seatSession: 1, bodies: 1, roomSync: 1 }, name: !host || /^localhost\b/i.test(host) ? `device ${this.#self}` : host, ...(this.#phone ? { phone: true } : {}), files: FILE_LIMITS, agents, sessions: [...sessions.map(session => ({ ...session, ...seatOf(session.key) })), ...asleep] }, text = JSON.stringify(here);
     // Who falls silent says nothing that would make anybody look.
     clearTimeout(this.#again);

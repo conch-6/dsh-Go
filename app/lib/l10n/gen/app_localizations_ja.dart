@@ -11469,10 +11469,14 @@ class L10nJa extends L10n {
   String get desktopTipCopyPath => '変更カード内のファイルを右クリックすると、パスをコピーできます';
 
   @override
-  String get desktopTipShortcuts => 'Enterで送信、Shift+Enterで改行、Ctrl+/ でショートカット一覧を表示します';
+  String desktopTipShortcuts(String keys) {
+    return 'Enterで送信、Shift+Enterで改行、$keys でショートカット一覧を表示します';
+  }
 
   @override
-  String get desktopTipSearch => 'Ctrl+K でチャットを検索し、矢印キーとEnterですぐ開けます';
+  String desktopTipSearch(String keys) {
+    return '$keys でチャットを検索し、矢印キーとEnterですぐ開けます';
+  }
 
   @override
   String get desktopAgentRunningHintBusy => '生成中 · 送信を右クリックで中断可';
@@ -11490,10 +11494,14 @@ class L10nJa extends L10n {
   String get desktopActivityTipEditResend => '送信済みメッセージを右クリックで編集再送';
 
   @override
-  String get desktopActivityTipSearch => 'Ctrl+K でチャット履歴を素早く検索';
+  String desktopActivityTipSearch(String keys) {
+    return '$keys でチャット履歴を素早く検索';
+  }
 
   @override
-  String get desktopActivityTipShortcuts => 'Ctrl+/ ですべてのショートカットを表示';
+  String desktopActivityTipShortcuts(String keys) {
+    return '$keys ですべてのショートカットを表示';
+  }
 
   @override
   String get desktopFirewallMissingTitle => 'ローカルネットワーク接続を許可';
@@ -11816,6 +11824,84 @@ class L10nJa extends L10n {
 
   @override
   String get desktopPairScopeLanWithRemote => 'QR は LAN 専用 · DSH Remote 経由で外出先からも接続可能';
+
+  @override
+  String get macAutoStartHint => 'ログイン時にウインドウを開かずに起動し、このホストをいつでも使える状態に保ちます';
+
+  @override
+  String get macCloseToMenuBar => 'ウインドウを閉じても実行を続ける';
+
+  @override
+  String get macCloseToMenuBarHint => 'ホストはバックグラウンドで動き続け、Dockやメニューバーから開き直せます。オフにすると、ウインドウを閉じたときに終了します';
+
+  @override
+  String get macMenuAbout => 'DSH Goについて';
+
+  @override
+  String get macMenuBringAllToFront => 'すべてを手前に移動';
+
+  @override
+  String get macMenuCloseWindow => 'ウインドウを閉じる';
+
+  @override
+  String get macMenuCopy => 'コピー';
+
+  @override
+  String get macMenuCut => 'カット';
+
+  @override
+  String get macMenuEdit => '編集';
+
+  @override
+  String get macMenuFile => 'ファイル';
+
+  @override
+  String get macMenuFullScreen => 'フルスクリーンにする';
+
+  @override
+  String get macMenuHelp => 'ヘルプ';
+
+  @override
+  String get macMenuHide => 'DSH Goを非表示';
+
+  @override
+  String get macMenuHideOthers => 'ほかを非表示';
+
+  @override
+  String get macMenuMinimize => 'しまう';
+
+  @override
+  String get macMenuPaste => 'ペースト';
+
+  @override
+  String get macMenuQuit => 'DSH Goを終了';
+
+  @override
+  String get macMenuRedo => 'やり直す';
+
+  @override
+  String get macMenuSelectAll => 'すべてを選択';
+
+  @override
+  String get macMenuServices => 'サービス';
+
+  @override
+  String get macMenuSettings => '設定…';
+
+  @override
+  String get macMenuShowAll => 'すべてを表示';
+
+  @override
+  String get macMenuUndo => '取り消す';
+
+  @override
+  String get macMenuView => '表示';
+
+  @override
+  String get macMenuWindow => 'ウインドウ';
+
+  @override
+  String get macMenuZoom => '拡大/縮小';
 
   @override
   String get desktopWindowTrayHardwareRender => 'ハードウェア描画に戻して再起動';
