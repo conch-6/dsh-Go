@@ -100,8 +100,6 @@ class _SlotState extends State<_Slot> {
   Widget build(BuildContext context) {
     final child = widget.child;
     if (child != null) _last = child;
-    final last = _last;
-    if (last == null) return const SizedBox(width: double.infinity);
     return ExpandReveal(
       open: child != null,
       // The deck paints what shows of a card behind itself; a clip here would cut it off.
@@ -110,7 +108,7 @@ class _SlotState extends State<_Slot> {
       curve: AppMotion.std,
       child: Padding(
         padding: const EdgeInsets.only(bottom: DockMetrics.gap),
-        child: DockCardFace(child: last),
+        child: DockCardFace(child: _last ?? const SizedBox.shrink()),
       ),
     );
   }

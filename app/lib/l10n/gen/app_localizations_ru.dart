@@ -16701,6 +16701,36 @@ class L10nRu extends L10n {
   String get roomLess => 'Свернуть';
 
   @override
+  String roomAsks(String who, String to) {
+    return '$who → $to: вопрос';
+  }
+
+  @override
+  String roomReplies(String who, String to) {
+    return '$who → $to: ответ';
+  }
+
+  @override
+  String roomTells(String who, String to) {
+    return '$who → $to';
+  }
+
+  @override
+  String roomAsksYou(String who) {
+    return '$who → вам: вопрос';
+  }
+
+  @override
+  String roomRepliesYou(String who) {
+    return '$who → вам: ответ';
+  }
+
+  @override
+  String roomTellsYou(String who) {
+    return '$who → вам';
+  }
+
+  @override
   String roomWorking(String agent, String task) {
     return '$agent: $task';
   }

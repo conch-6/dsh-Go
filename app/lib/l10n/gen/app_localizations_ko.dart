@@ -15364,6 +15364,36 @@ class L10nKo extends L10n {
   String get roomLess => '접기';
 
   @override
+  String roomAsks(String who, String to) {
+    return '$who → $to 질문';
+  }
+
+  @override
+  String roomReplies(String who, String to) {
+    return '$who → $to 답장';
+  }
+
+  @override
+  String roomTells(String who, String to) {
+    return '$who → $to';
+  }
+
+  @override
+  String roomAsksYou(String who) {
+    return '$who → 나에게 질문';
+  }
+
+  @override
+  String roomRepliesYou(String who) {
+    return '$who → 나에게 답장';
+  }
+
+  @override
+  String roomTellsYou(String who) {
+    return '$who → 나에게';
+  }
+
+  @override
   String roomWorking(String agent, String task) {
     return '$agent: $task';
   }

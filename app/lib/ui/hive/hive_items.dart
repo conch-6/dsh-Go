@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../common/expand_reveal.dart' show RevealClipper;
 import '../theme/theme.dart';
 
 typedef HiveItem = ({String id, Widget child});
@@ -149,7 +150,8 @@ class _HiveComingState extends State<HiveComing> with SingleTickerProviderStateM
     animation: _here,
     // The same tree all along, or what comes in would start over once it is there.
     builder: (context, child) => ClipRect(
-      // At rest nothing is clipped, for what casts a shadow.
+      // Its shadow comes out with it, not cut to a box; at rest nothing is clipped.
+      clipper: RevealClipper(_room.value.clamp(0.0, 1.0)),
       clipBehavior: _here.isCompleted ? Clip.none : Clip.hardEdge,
       child: Align(
         alignment: Alignment.topCenter,

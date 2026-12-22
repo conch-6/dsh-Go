@@ -1,19 +1,31 @@
-// The lines of a room's talk. What agents say has no bubble: a mark and a name, then the
-// words, their point first. What the person says is a block of their colour. An answer hangs
-// on a hook under what it answers. A task done is a cell that fills, with what it made folded
-// under it; whatever else happened is said small.
+// The lines of a room's talk. Over what an agent says stands who speaks to whom; to everybody
+// goes without saying. What the person says is a block of their colour. A task done is a cell
+// that fills, with what it made folded under it; whatever else happened is said small.
+//
+// Down the page all marks stand in one column and all words in another, and a line runs from a
+// question to its answer:
 //
 // ```
-//   ◉ Codex
-//   只看 lib/auth 就够吗？
-//   ╰ ✳ Claude
-//     够，别的地方没调用它。
+//   ◉  Codex 问 Claude
+//   │  只看 lib/auth 就够吗？
+//   ✳  Claude 回复 Codex
+//      ◉ 只看 lib/auth 就够吗？
+//      够，别的地方没调用它。
 //                          19 分钟前
-//   ⬢ 找出重复提交                       ▬▭▭▭▭ 1/5
-//     Codex 已完成 · 14 分钟 · 4 个文件 ⌄
-//   找到了：连点两次会发出两个请求。
-//   看原文 · 197 字 ⌄
+//   ⬢  找出重复提交                       ▬▭▭▭▭ 1/5
+//      ◉ Codex 已完成 · 14 分钟 · 4 个文件 ⌄
+//      找到了：连点两次会发出两个请求。
+//      看原文 · 197 字 ⌄
 //                      ( 好，先发测试版。 )
+// ```
+//
+// In bubbles what is answered, and whose it is, is set in the head of the bubble:
+//
+// ```
+//   ✳ Claude  45 分钟前
+//   (  [ ◉ Codex              ] )
+//   (  [ 只看 lib/auth 就够吗？ ] )
+//   (  够，别的地方没调用它。    )
 // ```
 
 import 'dart:async';
@@ -21,11 +33,13 @@ import 'dart:math';
 
 import 'package:dsh_client/dsh_client.dart' show RoomFile, headlineOf;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/hive_state.dart';
+import '../../state/hive_talk_style.dart';
 import '../chat/render/markdown_body.dart';
 import '../common/expand_reveal.dart';
 import '../common/fluid_bits.dart';
@@ -41,14 +55,49 @@ import 'room_entries.dart';
 import 'room_live.dart' show roomSpan;
 import 'room_made.dart';
 
+/// The column the marks stand in, and the air between it and the words.
+const _mark = 28.0, _markGap = 10.0;
+
 /// The air over [entry].
-double roomGap(RoomEntry entry) => switch (entry) {
-  RoomSaid(settles: true) => 7,
-  RoomSaid(goesOn: true) || RoomAsked(goesOn: true) => 10,
-  RoomSaid(under: true) => 10,
-  RoomNote() => 12,
-  _ => 22,
-};
+double roomGap(RoomEntry entry, HiveTalkStyle style) {
+  final bubbles = style == HiveTalkStyle.bubbles;
+  return switch (entry) {
+    RoomSaid(settles: true) => bubbles ? 12 : 7,
+    RoomSaid(goesOn: true) || RoomAsked(goesOn: true) => bubbles ? 5 : 10,
+    RoomSaid(under: true) => _railGap,
+    RoomNote() => 12,
+    _ => bubbles ? 18 : _apart,
+  };
+}
+
+/// Between a question and its answer, for the line to run through; and between two that have
+/// nothing to do with each other.
+const _railGap = 14.0, _apart = 26.0;
+
+/// Whether a hairline parts [entry] from the one [before] it: down the page, where somebody
+/// else begins on something of their own. A pause and the person's block part well enough.
+bool roomParts(RoomEntry? before, RoomEntry entry, HiveTalkStyle style) {
+  if (style == HiveTalkStyle.bubbles || before == null || before is RoomPause || before is RoomAnswered) return false;
+  if (before is RoomSaid && before.event.from == HiveCell.you) return false;
+  return switch (entry) {
+    RoomSaid(:final event, :final goesOn, :final under) => event.from != HiveCell.you && !goesOn && !under,
+    RoomAsked(:final goesOn) => !goesOn,
+    RoomFinished() => true,
+    _ => false,
+  };
+}
+
+/// Whether [entry] says when it was: what comes right after a pause, or in the same minute as
+/// what is above it, need not.
+bool roomTimed(L10n l10n, RoomEntry? before, RoomEntry entry, int now) {
+  int? of(RoomEntry? entry) => switch (entry) {
+    RoomPause(:final time) => time,
+    RoomSaid(:final event) || RoomAsked(:final event) => event.time,
+    _ => null,
+  };
+  final time = of(entry), above = of(before);
+  return time != null && (above == null || hiveAgo(l10n, time, now) != hiveAgo(l10n, above, now));
+}
 
 /// What [seat] is called in the room, which may be before it ever spoke.
 String roomCellName(HiveRoom room, HiveCell? cell) {
@@ -66,6 +115,9 @@ class RoomRow extends StatelessWidget {
     required this.model,
     required this.now,
     required this.fresh,
+    required this.style,
+    this.parted = false,
+    this.timed = false,
     required this.onEnter,
   });
 
@@ -76,17 +128,65 @@ class RoomRow extends StatelessWidget {
 
   /// It just happened: what there is to it plays, once.
   final bool fresh;
+  final HiveTalkStyle style;
   final ValueChanged<HiveCell> onEnter;
 
+  /// A hairline stands in the air over it ([roomParts]).
+  final bool parted;
+
+  /// When it was said has not been told by what is above it.
+  final bool timed;
+
+  bool get bubbles => style == HiveTalkStyle.bubbles;
+
   @override
-  Widget build(BuildContext context) => switch (entry) {
+  Widget build(BuildContext context) {
+    final row = _row(context);
+    if (!parted) return row;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        row,
+        PositionedDirectional(
+          top: -_apart / 2,
+          start: _mark + _markGap,
+          end: 0,
+          child: SizedBox(
+            height: 0.8,
+            child: ColoredBox(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.09)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(BuildContext context) => switch (entry) {
     RoomPause(:final time) => _Pause(hiveAgo(context.l10n, time, now)),
-    final RoomSaid said when said.event.from == HiveCell.you => _Mine(said: said, room: room),
-    final RoomSaid said => _Theirs(said: said, room: room, model: model, onEnter: onEnter),
-    final RoomAsked asked => _Asked(asked: asked, room: room, model: model, onEnter: onEnter),
-    RoomAnswered(:final text) => _Block(text: text),
+    final RoomSaid said when said.event.from == HiveCell.you => _Mine(said: said, room: room, bubbles: bubbles),
+    final RoomSaid said => _Theirs(said: said, row: this),
+    RoomAsked(:final event, :final goesOn) => _Spoken(
+      row: this,
+      event: event,
+      asks: true,
+      head: !goesOn,
+      child: Text(
+        event.headline,
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600, height: 1.45),
+      ),
+    ),
+    RoomAnswered(:final text) => _Block(text: text, bubbles: bubbles),
+    final RoomFinished done when bubbles => DecoratedBox(
+      decoration: ShapeDecoration(
+        color: HiveTint.of(context).plate,
+        shape: const RoundedSuperellipseBorder(borderRadius: AppShape.radiusLg),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 11, 14, 11),
+        child: _Finished(done: done, room: room, model: model, fresh: fresh),
+      ),
+    ),
     final RoomFinished done => _Finished(done: done, room: room, model: model, fresh: fresh),
-    RoomNote(:final event) => _Note(event: event, room: room, model: model),
+    RoomNote(:final event) => _Note(event: event, room: room, model: model, centred: bubbles),
   };
 }
 
@@ -114,10 +214,11 @@ List<RoomFile> _filesOf(HiveRoom room, HiveEvent event) =>
 
 /// The person's own words.
 class _Mine extends StatelessWidget {
-  const _Mine({required this.said, required this.room});
+  const _Mine({required this.said, required this.room, required this.bubbles});
 
   final RoomSaid said;
   final HiveRoom room;
+  final bool bubbles;
 
   @override
   Widget build(BuildContext context) {
@@ -130,6 +231,7 @@ class _Mine extends StatelessWidget {
       children: [
         _Block(
           text: event.text,
+          bubbles: bubbles,
           lead: seat == null ? null : _To(agent: seat.agent, name: hiveSeatName(seat)),
         ),
         if (files.isNotEmpty) HiveSaidFiles(room: room.id, files: files, watch: room.source.watch),
@@ -140,9 +242,10 @@ class _Mine extends StatelessWidget {
 
 /// A block of the person's colour, on their side.
 class _Block extends StatelessWidget {
-  const _Block({required this.text, this.lead});
+  const _Block({required this.text, required this.bubbles, this.lead});
 
   final String text;
+  final bool bubbles;
   final Widget? lead;
 
   @override
@@ -157,7 +260,7 @@ class _Block extends StatelessWidget {
           child: DecoratedBox(
             decoration: ShapeDecoration(
               color: theme.colorScheme.primary.withValues(alpha: dark ? 0.24 : 0.13),
-              shape: const RoundedSuperellipseBorder(borderRadius: AppShape.radiusLg),
+              shape: RoundedSuperellipseBorder(borderRadius: bubbles ? _bubbleCorners(yours: true) : AppShape.radiusLg),
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 9, 14, 10),
@@ -168,6 +271,17 @@ class _Block extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A bubble comes from the side of who says it: its corner there is the least round.
+BorderRadiusGeometry _bubbleCorners({required bool yours}) {
+  const round = Radius.circular(AppShape.lg), near = Radius.circular(AppShape.xs);
+  return BorderRadiusDirectional.only(
+    topStart: yours ? round : near,
+    topEnd: yours ? near : round,
+    bottomStart: round,
+    bottomEnd: round,
+  );
 }
 
 /// 「@ ◉ Codex」: the sign first, then who, by mark and by name. On a tint of its own, or it
@@ -266,47 +380,113 @@ class _Marked extends StatelessWidget {
   }
 }
 
-/// Who speaks, over the words, and where they are in a room on more than one device.
-class _Name extends StatelessWidget {
-  const _Name({required this.cell, required this.room, required this.model, required this.onEnter});
+/// Who speaks to whom, over the words: 「Codex 回复 DSH」. The marks have the colours; only what is
+/// for the person is in theirs. Where the speaker is, in a room on more than one device, and when
+/// it was follow, small.
+class _Who extends StatelessWidget {
+  const _Who({required this.row, required this.event, required this.asks, this.quote});
 
-  final HiveCell? cell;
-  final HiveRoom room;
-  final HiveModel model;
-  final ValueChanged<HiveCell> onEnter;
+  final RoomRow row;
+  final HiveEvent event;
+  final bool asks;
+  final HiveEvent? quote;
+
+  /// As high as its line, however large that is, and no less than the mark.
+  static double height(BuildContext context, {required bool bubbles}) =>
+      max(bubbles ? _tile : _mark, MediaQuery.textScalerOf(context).scale(21));
+
+  /// The mark over a bubble.
+  static const _tile = 24.0;
+
+  // In place of the two names, to find where a language puts them.
+  static const _speaker = '\u0001', _hearer = '\u0002';
+  static final _names = RegExp('[$_speaker$_hearer]');
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context), cell = this.cell, name = roomCellName(room, cell);
+    final l10n = context.l10n, theme = Theme.of(context), scheme = theme.colorScheme, colors = DshColors.of(context);
+    final room = row.room, model = row.model, cell = model.who(event.from), name = roomCellName(room, cell);
+    final bubbles = row.bubbles;
+    final to = quote != null
+        // In a bubble whom it answers stands with their words; the person is told all the same.
+        ? [if (!bubbles || quote!.from == HiveCell.you) quote!.from]
+        : event.kind == HiveEventKind.need
+        ? const [HiveCell.you]
+        : event.all
+        ? const <String>[]
+        : event.to;
+    final you = to.length == 1 && to.single == HiveCell.you, answers = quote != null;
+    final line = to.isEmpty
+        ? _speaker
+        : you
+        ? answers
+              ? l10n.roomRepliesYou(_speaker)
+              : asks
+              ? l10n.roomAsksYou(_speaker)
+              : l10n.roomTellsYou(_speaker)
+        : answers
+        ? l10n.roomReplies(_speaker, _hearer)
+        : asks
+        ? l10n.roomAsks(_speaker, _hearer)
+        : l10n.roomTells(_speaker, _hearer);
+    final names = {_speaker: name, _hearer: to.map((id) => roomCellName(room, model.who(id))).join('、')};
+
+    final style = theme.textTheme.labelLarge!.copyWith(fontSize: bubbles ? 14 : 15, fontWeight: FontWeight.w600);
+    final between = you
+        ? style.copyWith(color: scheme.primary)
+        : style.copyWith(color: colors.textTertiary, fontWeight: FontWeight.w400);
+    final spans = <TextSpan>[];
+    final said = line.splitMapJoin(
+      _names,
+      onMatch: (match) {
+        final speaks = match[0] == _speaker, text = names[match[0]]!;
+        spans.add(
+          TextSpan(
+            text: text,
+            style: speaks
+                ? style.copyWith(color: scheme.onSurface)
+                : style.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w500),
+          ),
+        );
+        return text;
+      },
+      onNonMatch: (text) {
+        spans.add(TextSpan(text: text, style: between));
+        return text;
+      },
+    );
+    // Where the speaker is, and when it was.
+    final about = [
+      if (room.spread && cell != null) ?model.placeOf(cell),
+      if (row.timed) hiveAgo(l10n, event.time, row.now),
+    ];
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Pressable(
-        onTap: cell == null ? null : () => onEnter(cell),
-        semanticLabel: cell == null ? null : context.l10n.hiveOpenChatOf(name),
+        onTap: cell == null ? null : () => row.onEnter(cell),
+        semanticLabel: cell == null ? null : '$said, ${l10n.hiveOpenChatOf(name)}',
         behavior: HitTestBehavior.opaque,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 4),
+        child: SizedBox(
+          height: height(context, bubbles: bubbles),
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            spacing: 7,
             children: [
-              HiveGlyph.of(cell, size: 18),
+              HiveMark.of(cell, size: bubbles ? _tile : _mark),
+              SizedBox(width: bubbles ? 8 : _markGap),
               Flexible(
                 child: Text.rich(
                   TextSpan(
-                    text: name,
                     children: [
-                      if (room.spread && cell != null)
-                        if (model.placeOf(cell) case final place?)
-                          TextSpan(
-                            text: '  $place',
-                            style: theme.textTheme.labelMedium?.copyWith(color: DshColors.of(context).textTertiary),
-                          ),
+                      ...spans,
+                      if (about.isNotEmpty)
+                        TextSpan(
+                          text: '  ${about.join(' · ')}',
+                          style: AppType.tabular(theme.textTheme.labelSmall!.copyWith(color: colors.textTertiary)),
+                        ),
                     ],
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -317,36 +497,301 @@ class _Name extends StatelessWidget {
   }
 }
 
-/// What was put to the person to decide: it stands out as what a task came to does.
-class _Asked extends StatelessWidget {
-  const _Asked({required this.asked, required this.room, required this.model, required this.onEnter});
+/// What is answered, a quiet line of it by the mark of whoever said it.
+class _Quote extends StatelessWidget {
+  const _Quote({required this.row, required this.quote});
 
-  final RoomAsked asked;
-  final HiveRoom room;
-  final HiveModel model;
-  final ValueChanged<HiveCell> onEnter;
+  final RoomRow row;
+  final HiveEvent quote;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 6,
     children: [
-      if (!asked.goesOn) _Name(cell: model.who(asked.event.from), room: room, model: model, onEnter: onEnter),
-      Text(
-        asked.event.headline,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600, height: 1.45),
+      HiveGlyph.of(row.model.who(quote.from), size: 13),
+      Flexible(
+        child: Text(
+          quote.headline,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: DshColors.of(context).textTertiary),
+        ),
       ),
     ],
   );
 }
 
+/// What is answered, set in the head of the bubble: who said it, and a line or two of it.
+class _Cited extends StatelessWidget {
+  const _Cited({required this.row, required this.quote});
+
+  final RoomRow row;
+  final HiveEvent quote;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), scheme = theme.colorScheme, cell = row.model.who(quote.from);
+    final style = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        // A shade of the theme's colour, next to grey; in the dark lighter than the bubble, not darker.
+        color: theme.brightness == Brightness.dark
+            ? Colors.white.withValues(alpha: 0.06)
+            : scheme.primary.withValues(alpha: 0.07),
+        // Round the same middle as the bubble's own corners.
+        shape: const RoundedSuperellipseBorder(
+          borderRadius: BorderRadiusDirectional.only(
+            topStart: Radius.circular(AppShape.xs - 1),
+            topEnd: Radius.circular(AppShape.lg - _Bubble.inset),
+            bottomStart: Radius.circular(9),
+            bottomEnd: Radius.circular(9),
+          ),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 6, 12, 7),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          spacing: 1,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 5,
+              children: [
+                HiveGlyph.of(cell, size: 13),
+                Flexible(
+                  child: Text(
+                    roomCellName(row.room, cell),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            Text(quote.headline, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Its last child as wide as it likes, and over that the first, at least as wide. What is said may
+/// lay itself out by the width it is given, so it cannot be asked for its width beforehand.
+class _Over extends MultiChildRenderObjectWidget {
+  const _Over({required super.children});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderOver();
+}
+
+class _OverData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderOver extends RenderBox
+    with ContainerRenderObjectMixin<RenderBox, _OverData>, RenderBoxContainerDefaultsMixin<RenderBox, _OverData> {
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _OverData) child.parentData = _OverData();
+  }
+
+  @override
+  void performLayout() {
+    final over = firstChild!, words = lastChild!, loose = constraints.loosen();
+    words.layout(loose, parentUsesSize: true);
+    over.layout(loose.copyWith(minWidth: words.size.width), parentUsesSize: true);
+    (words.parentData! as _OverData).offset = Offset(0, over.size.height);
+    size = constraints.constrain(Size(over.size.width, over.size.height + words.size.height));
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+}
+
+/// What an agent says, in a bubble, with what it answers at its head.
+class _Bubble extends StatelessWidget {
+  const _Bubble({this.cited, required this.child});
+
+  final Widget? cited;
+  final Widget child;
+
+  /// From the bubble's edge to [cited].
+  static const inset = 5.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = HiveTint.of(context);
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: Colors.white.withValues(alpha: tint.dark ? 0.095 : 0.9),
+        shape: RoundedSuperellipseBorder(borderRadius: _bubbleCorners(yours: false)),
+        // Close under it, and wide and faint; in the dark its own light lifts it.
+        shadows: [
+          if (!tint.dark) ...[
+            BoxShadow(color: tint.shadow.withValues(alpha: 0.05), blurRadius: 2, offset: const Offset(0, 1)),
+            BoxShadow(color: tint.shadow.withValues(alpha: 0.07), blurRadius: 18, offset: const Offset(0, 6)),
+          ],
+        ],
+      ),
+      child: cited == null
+          ? Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 11), child: child)
+          : _Over(
+              children: [
+                Padding(padding: const EdgeInsets.fromLTRB(inset, inset, inset, 0), child: cited),
+                Padding(padding: const EdgeInsets.fromLTRB(15, 8, 15, 11), child: child),
+              ],
+            ),
+    );
+  }
+}
+
+/// Words of an agent's with who speaks to whom over them ([head]), down the page or in a bubble.
+class _Spoken extends StatelessWidget {
+  const _Spoken({
+    required this.row,
+    required this.event,
+    this.asks = false,
+    this.head = true,
+    this.quote,
+    this.under = false,
+    this.answered = false,
+    this.onTap,
+    this.after,
+    required this.child,
+  });
+
+  final RoomRow row;
+  final HiveEvent event;
+  final bool asks;
+  final bool head;
+
+  /// What it answers, whether that is right above, and whether an answer is right below.
+  final HiveEvent? quote;
+  final bool under;
+  final bool answered;
+  final VoidCallback? onTap;
+
+  /// What came with the words.
+  final Widget? after;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bubbles = row.bubbles, tint = HiveTint.of(context);
+    final quote = this.quote;
+    Widget words;
+    if (bubbles) {
+      words = _Bubble(
+        cited: quote == null ? null : _Cited(row: row, quote: quote),
+        child: child,
+      );
+    } else if (quote == null) {
+      words = child;
+    } else {
+      words = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          _Quote(row: row, quote: quote),
+          child,
+        ],
+      );
+    }
+    words = HoldLift(
+      onLongPress: () => _copy(context, event.text),
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: words),
+    );
+    final whole = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (head)
+          Padding(
+            padding: EdgeInsets.only(bottom: bubbles ? 6 : 2),
+            child: _Who(row: row, event: event, asks: asks, quote: quote),
+          ),
+        Padding(
+          padding: bubbles
+              ? const EdgeInsetsDirectional.only(end: 24)
+              : const EdgeInsetsDirectional.only(start: _mark + _markGap),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              words,
+              if (after case final after?) Padding(padding: const EdgeInsets.only(top: 8), child: after),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (bubbles) return whole;
+    final high = _Who.height(context, bubbles: false);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: answered ? 1 : 0),
+      duration: AppMotion.of(context, AppMotion.emphasized),
+      curve: AppMotion.glide,
+      builder: (context, down, child) => CustomPaint(
+        painter: _Rail(
+          color: tint.ghost.withValues(alpha: tint.dark ? 0.3 : 0.26),
+          head: head ? high : 0,
+          up: under,
+          down: down,
+          end: Directionality.of(context) == TextDirection.rtl,
+        ),
+        child: child,
+      ),
+      child: whole,
+    );
+  }
+}
+
+/// From the mark of who asks down to the mark of who answers: each row draws its part, the
+/// asking one through the air under it.
+class _Rail extends CustomPainter {
+  const _Rail({required this.color, required this.head, required this.up, required this.down, required this.end});
+
+  final Color color;
+
+  /// How high the line with the mark is; none: the one above goes on.
+  final double head;
+  final bool up;
+  final double down;
+  final bool end;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!up && down == 0) return;
+    // Off the mark by as much above as below.
+    const clear = _mark / 2 + 3;
+    final x = end ? size.width - _mark / 2 : _mark / 2;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    if (up && head / 2 - clear > 0) canvas.drawLine(Offset(x, 0), Offset(x, head / 2 - clear), paint);
+    if (down == 0) return;
+    // Up to the mark below, which stands as far down its own line as this one does.
+    final from = head == 0 ? 0.0 : head / 2 + clear, to = size.height + _railGap + min(0, head / 2 - clear);
+    canvas.drawLine(Offset(x, from), Offset(x, from + (to - from) * down), paint);
+  }
+
+  @override
+  bool shouldRepaint(_Rail old) =>
+      old.color != color || old.head != head || old.up != up || old.down != down || old.end != end;
+}
+
 /// What an agent said.
 class _Theirs extends StatefulWidget {
-  const _Theirs({required this.said, required this.room, required this.model, required this.onEnter});
+  const _Theirs({required this.said, required this.row});
 
   final RoomSaid said;
-  final HiveRoom room;
-  final HiveModel model;
-  final ValueChanged<HiveCell> onEnter;
+  final RoomRow row;
 
   @override
   State<_Theirs> createState() => _TheirsState();
@@ -359,26 +804,19 @@ class _TheirsState extends State<_Theirs> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n, theme = Theme.of(context), scheme = theme.colorScheme, colors = DshColors.of(context);
-    final said = widget.said, event = said.event, model = widget.model, room = widget.room;
-    final cell = model.who(event.from), quote = said.quote, files = _filesOf(room, event);
+    final said = widget.said, event = said.event, row = widget.row, room = row.room, files = _filesOf(room, event);
     final text = event.text.trim(), first = text.split('\n').first;
     // The point, then what it rests on: a line of its own at the start says the first.
     final parted = first.length < text.length && first.length <= 120 && !_block.hasMatch(first);
     final rest = parted ? text.substring(first.length).trim() : '', long = rest.length > 80 || text.length > 320;
-    // To the person, or in answer to what stands right above, goes without saying.
-    final to = event.all || event.to.firstOrNull == HiveCell.you || quote != null
-        ? null
-        : model.who(event.to.firstOrNull);
-    final lead = to == null ? null : _To(agent: to.agent, name: roomCellName(room, to));
     final faint = theme.textTheme.labelMedium?.copyWith(color: colors.textTertiary);
 
     final body = !long && !parted
-        ? _Lines(text: text, lead: lead)
+        ? _Lines(text: text)
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 5,
             children: [
-              ?lead,
               if (parted)
                 Text(
                   headlineOf(first),
@@ -416,56 +854,23 @@ class _TheirsState extends State<_Theirs> {
             ],
           );
 
-    final words = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (!said.goesOn) _Name(cell: cell, room: room, model: model, onEnter: widget.onEnter),
-        HoldLift(
-          onLongPress: () => _copy(context, event.text),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: long
-                ? () {
-                    Feel.tap();
-                    setState(() => _open = !_open);
-                  }
-                : null,
-            child: body,
-          ),
-        ),
-        if (files.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: HiveSaidFiles(room: room.id, files: files, watch: room.source.watch),
-          ),
-      ],
-    );
-    if (quote == null) {
-      // What a task came to hangs under the line that it is done.
-      return Padding(
-        padding: EdgeInsetsDirectional.only(start: said.settles ? _tick + _tickGap : 0, end: said.settles ? 0 : 20),
-        child: words,
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // What it answers, said again when that is further up.
-        if (!said.under)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 7),
-            child: Text(
-              '${roomCellName(room, model.who(quote.from))}：${quote.headline}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary),
-            ),
-          ),
-        CustomPaint(
-          painter: _Hook(HiveTint.of(context).ghost.withValues(alpha: 0.32)),
-          child: Padding(padding: const EdgeInsetsDirectional.only(start: 24, end: 12), child: words),
-        ),
-      ],
+    return _Spoken(
+      row: row,
+      event: event,
+      asks: event.ask,
+      // Among bubbles each run of them says whose it is, though the task above does.
+      head: !said.goesOn || row.bubbles && said.settles,
+      quote: said.quote,
+      under: said.under,
+      answered: said.answered,
+      onTap: long
+          ? () {
+              Feel.tap();
+              setState(() => _open = !_open);
+            }
+          : null,
+      after: files.isEmpty ? null : HiveSaidFiles(room: room.id, files: files, watch: room.source.watch),
+      child: body,
     );
   }
 
@@ -476,33 +881,6 @@ class _TheirsState extends State<_Theirs> {
       .map((line) => headlineOf(line))
       .where((line) => line.isNotEmpty)
       .join('  ');
-}
-
-/// From what is asked down to who answers it.
-class _Hook extends CustomPainter {
-  const _Hook(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const middle = 10.0, from = 8.0;
-    canvas.drawPath(
-      Path()
-        ..moveTo(from, -5)
-        ..lineTo(from, middle - 7)
-        ..quadraticBezierTo(from, middle, from + 7, middle)
-        ..lineTo(from + 10, middle),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..strokeCap = StrokeCap.round
-        ..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Hook old) => old.color != color;
 }
 
 /// Down while folded, up once open.
@@ -519,9 +897,6 @@ class _Turn extends StatelessWidget {
     child: Icon(AppIcons.expand, size: 11, color: DshColors.of(context).textTertiary),
   );
 }
-
-/// The cell in front of a task done, and the air after it.
-const _tick = 34.0, _tickGap = 11.0;
 
 /// A task done. As it happens its cell fills, is ticked off, and the room's count goes on by one.
 class _Finished extends StatefulWidget {
@@ -572,7 +947,7 @@ class _FinishedState extends State<_Finished> with SingleTickerProviderStateMixi
   Widget build(BuildContext context) {
     final l10n = context.l10n, theme = Theme.of(context), scheme = theme.colorScheme, colors = DshColors.of(context);
     final tint = HiveTint.of(context), done = widget.done, task = done.task, made = task.made;
-    final took = task.since == null ? 0 : done.event.time - task.since!;
+    final took = task.since == null ? 0 : done.event.time - task.since!, who = widget.model.who(done.event.from);
     final faint = AppType.tabular(theme.textTheme.labelMedium!.copyWith(color: colors.textTertiary));
     // One or two are named; more of them are a number that opens.
     final many = made.length > 2;
@@ -580,9 +955,9 @@ class _FinishedState extends State<_Finished> with SingleTickerProviderStateMixi
       container: true,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: _tickGap,
+        spacing: _markGap,
         children: [
-          CustomPaint(size: const Size.square(_tick), painter: _Tick(_at, tint)),
+          CustomPaint(size: const Size.square(_mark), painter: _Tick(_at, tint)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -624,10 +999,12 @@ class _FinishedState extends State<_Finished> with SingleTickerProviderStateMixi
                     padding: const EdgeInsets.only(bottom: 3),
                     child: Row(
                       children: [
+                        HiveGlyph.of(who, size: 13),
+                        const SizedBox(width: 5),
                         Flexible(
                           child: Text(
                             [
-                              l10n.hiveMsgTaskDoneBy(roomCellName(widget.room, widget.model.who(done.event.from))),
+                              l10n.hiveMsgTaskDoneBy(roomCellName(widget.room, who)),
                               if (took >= 60_000) roomSpan(l10n, 0, took),
                               if (many) '',
                             ].join(' · '),
@@ -686,7 +1063,13 @@ class _Tick extends CustomPainter {
   final HiveTint tint;
 
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size box) {
+    const size = Size.square(34);
+    canvas.scale(box.width / size.width);
+    _draw(canvas, size);
+  }
+
+  void _draw(Canvas canvas, Size size) {
     final t = at.value, middle = size.center(Offset.zero), outer = size.width / 2, shape = hiveHexagon(middle, outer);
     // Not before the line itself has come in.
     final full = Curves.easeInOutCubic.transform(((t - 0.12) / 0.4).clamp(0.0, 1.0)), box = Offset.zero & size;
@@ -785,11 +1168,14 @@ class _Pieces extends CustomPainter {
 /// A task taken or put down, a conversation begun anew; and what kept somebody from going on,
 /// which is worth more than that.
 class _Note extends StatelessWidget {
-  const _Note({required this.event, required this.room, required this.model});
+  const _Note({required this.event, required this.room, required this.model, required this.centred});
 
   final HiveEvent event;
   final HiveRoom room;
   final HiveModel model;
+
+  /// Between bubbles what is small stands in the middle, as the time does.
+  final bool centred;
 
   @override
   Widget build(BuildContext context) {
@@ -800,17 +1186,27 @@ class _Note extends StatelessWidget {
         : need
         ? theme.colorScheme.primary
         : colors.textTertiary;
+    final middle = centred && !trouble && !need;
     return Row(
+      mainAxisAlignment: middle ? MainAxisAlignment.center : MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 7,
+      spacing: centred ? 7 : _markGap,
       children: [
         SizedBox(
-          width: 18,
+          // Under the marks over the bubbles, or in their column down the page.
+          width: middle
+              ? null
+              : centred
+              ? 18
+              : _mark,
           // As high as its first line, however large that is.
           height: MediaQuery.textScalerOf(context).scale(17.5),
-          child: Center(child: HiveGlyph.of(cell, size: trouble || need ? 16 : 13)),
+          child: Center(
+            widthFactor: middle ? 1 : null,
+            child: HiveGlyph.of(cell, size: trouble || need ? 16 : 13),
+          ),
         ),
-        Expanded(
+        Flexible(
           child: Text(
             '${roomCellName(room, cell)} ${hiveEventText(context.l10n, event)}',
             maxLines: trouble || need ? 3 : 1,

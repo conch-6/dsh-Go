@@ -168,9 +168,7 @@ void main() {
     ];
     await tester.pumpWidget(_log(entries, showProcess: true));
     await tester.pump(const Duration(seconds: 1));
-    final left = tester
-        .getRect(find.ancestor(of: find.text('我拉了个群。'), matching: find.byType(AnimatedContainer)))
-        .left;
+    final left = tester.getRect(find.ancestor(of: find.text('我拉了个群。'), matching: find.byType(AnimatedContainer))).left;
     for (final card in [find.byType(CompanionProcessCard), find.byType(CompanionHiveCard), find.byType(Table)]) {
       expect(card, findsOneWidget);
       expect(find.ancestor(of: card, matching: find.byType(CompanionBubble)), findsNothing);
@@ -244,20 +242,20 @@ void main() {
     container = ProviderScope.containerOf(tester.element(find.text('外观')));
     await tester.tap(find.text('外观'));
     await tester.pumpAndSettle();
+    // Bubbles, till something else is picked; the room in small shows them.
+    expect(container.read(companionAppearanceProvider).talk, CompanionTalkStyle.bubbles);
+    expect(find.byType(CompanionBubble), findsNWidgets(3));
+    await tester.tap(find.text('纯文字'));
+    await tester.pumpAndSettle();
     expect(container.read(companionAppearanceProvider).talk, CompanionTalkStyle.page);
     expect(find.byType(CompanionBubble), findsNothing);
-    await tester.tap(find.text('气泡'));
-    await tester.pumpAndSettle();
-    expect(container.read(companionAppearanceProvider).talk, CompanionTalkStyle.bubbles);
-    // The room in small shows it.
-    expect(find.byType(CompanionBubble), findsNWidgets(3));
 
     // Another start of the app on this phone.
     final later = ProviderContainer();
     addTearDown(later.dispose);
     later.read(companionAppearanceProvider);
     await tester.pumpAndSettle();
-    expect(later.read(companionAppearanceProvider).talk, CompanionTalkStyle.bubbles);
-    expect(CompanionAppearance.fromJson(const {}).talk, CompanionTalkStyle.page);
+    expect(later.read(companionAppearanceProvider).talk, CompanionTalkStyle.page);
+    expect(CompanionAppearance.fromJson(const {}).talk, CompanionTalkStyle.bubbles);
   });
 }

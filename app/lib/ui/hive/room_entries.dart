@@ -1,4 +1,5 @@
 import 'package:dsh_client/dsh_client.dart' show RoomTask, RoomTaskState;
+import 'package:flutter/foundation.dart' show setEquals;
 
 import '../../state/hive_state.dart';
 import 'hive_bits.dart' show hiveEventListed;
@@ -23,15 +24,18 @@ class RoomSaid extends RoomEntry {
 
   final HiveEvent event;
 
-  /// The same one goes on: who it is need not be said again.
+  /// The same one goes on to the same ones: who speaks to whom need not be said again.
   final bool goesOn;
 
-  /// What the task done right above came to.
+  /// What the task done right above came to, said to everybody.
   final bool settles;
 
-  /// What it answers, and whether that is right above.
+  /// What it answers, and whether that is right above, or right above another answer to it.
   final HiveEvent? quote;
   final bool under;
+
+  /// An answer stands right below.
+  bool answered = false;
 }
 
 /// A choice about a task that was put to the person.
@@ -118,7 +122,11 @@ List<RoomEntry> roomEntries(HiveRoom room, List<HiveEvent> events) {
     goOn(event.id, event.time);
     final last = entries.lastOrNull;
     final same = switch (last) {
-      RoomSaid(event: final before) || RoomAsked(event: final before) => before.from == event.from,
+      RoomSaid(event: final before) || RoomAsked(event: final before) =>
+        before.from == event.from &&
+            before.all == event.all &&
+            before.ask == event.ask &&
+            setEquals({...before.to}, {...event.to}),
       _ => false,
     };
     switch (event.kind) {
@@ -126,16 +134,13 @@ List<RoomEntry> roomEntries(HiveRoom room, List<HiveEvent> events) {
         final quote = event.ask || event.about == null
             ? null
             : here.take(index).where((each) => each.ask && each.about == event.about).lastOrNull;
-        final settles = quote == null && last is RoomFinished && last.event.from == event.from;
-        if (settles) last.told = true;
+        final told = quote == null && last is RoomFinished && last.event.from == event.from;
+        if (told) last.told = true;
+        final under = quote != null && last is RoomSaid && (last.event == quote || last.quote == quote);
+        if (under) last.answered = true;
+        final settles = told && event.all;
         entries.add(
-          RoomSaid(
-            event,
-            quote: quote,
-            under: quote != null && last is RoomSaid && last.event == quote,
-            goesOn: settles || quote == null && same,
-            settles: settles,
-          ),
+          RoomSaid(event, quote: quote, under: under, goesOn: settles || quote == null && same, settles: settles),
         );
       case HiveEventKind.need:
         entries.add(RoomAsked(event, goesOn: same));

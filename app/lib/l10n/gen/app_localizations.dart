@@ -19496,7 +19496,7 @@ abstract class L10n {
   /// No description provided for @companionTalkPage.
   ///
   /// In zh, this message translates to:
-  /// **'平铺'**
+  /// **'纯文字'**
   String get companionTalkPage;
 
   /// No description provided for @companionTalkBubbles.
@@ -28162,6 +28162,42 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'收起'**
   String get roomLess;
+
+  /// No description provided for @roomAsks.
+  ///
+  /// In zh, this message translates to:
+  /// **'{who} 问 {to}'**
+  String roomAsks(String who, String to);
+
+  /// No description provided for @roomReplies.
+  ///
+  /// In zh, this message translates to:
+  /// **'{who} 回复 {to}'**
+  String roomReplies(String who, String to);
+
+  /// No description provided for @roomTells.
+  ///
+  /// In zh, this message translates to:
+  /// **'{who} 对 {to} 说'**
+  String roomTells(String who, String to);
+
+  /// No description provided for @roomAsksYou.
+  ///
+  /// In zh, this message translates to:
+  /// **'{who} 问你'**
+  String roomAsksYou(String who);
+
+  /// No description provided for @roomRepliesYou.
+  ///
+  /// In zh, this message translates to:
+  /// **'{who} 回复你'**
+  String roomRepliesYou(String who);
+
+  /// No description provided for @roomTellsYou.
+  ///
+  /// In zh, this message translates to:
+  /// **'{who} 对你说'**
+  String roomTellsYou(String who);
 
   /// No description provided for @roomWorking.
   ///

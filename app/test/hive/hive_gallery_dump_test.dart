@@ -10,6 +10,8 @@ import 'dart:ui' as ui;
 import 'package:dsh_app/state/agent_backend_state.dart' show agentNewChatCwdProvider;
 import 'package:dsh_app/state/agent_known_state.dart';
 import 'package:dsh_app/state/hive_state.dart';
+import 'package:dsh_app/state/hive_talk_style.dart';
+import 'package:dsh_app/ui/chat/dock/dock_stack.dart';
 import 'package:dsh_app/ui/common/side_insets.dart';
 import 'package:dsh_app/ui/hive/hive_bits.dart';
 import 'package:dsh_app/ui/hive/hive_map.dart';
@@ -69,6 +71,7 @@ void main() {
         List<HiveSource> Function(int more)? live,
         double scale = 1,
         bool still = false,
+        HiveTalkStyle? style,
       }) => RepaintBoundary(
         key: key,
         child: ProviderScope(
@@ -79,6 +82,7 @@ void main() {
             ),
             knownAgentsProvider.overrideWith(_Known.new),
             hiveClockProvider.overrideWithValue(() => hiveNow),
+            if (style != null) hiveTalkStyleProvider.overrideWithBuild((ref, notifier) => style),
             agentNewChatCwdProvider.overrideWithValue('/work/dsh-app'),
           ],
           child: MaterialApp(
@@ -120,6 +124,7 @@ void main() {
         Size size = const Size(390, 844),
         double scale = 1,
         bool still = false,
+        HiveTalkStyle? style,
         Future<void> Function(WidgetTester tester)? act,
       }) {
         testWidgets('$name ${brightness.name}', (tester) async {
@@ -129,7 +134,9 @@ void main() {
           tester.view.physicalSize = size * 2;
           mockClipboard(tester);
           final key = GlobalKey();
-          await tester.pumpWidget(app(home, key, quiet: quiet, sources: sources, scale: scale, still: still));
+          await tester.pumpWidget(
+            app(home, key, quiet: quiet, sources: sources, scale: scale, still: still, style: style),
+          );
           await ready(tester);
           await act?.call(tester);
           final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -305,6 +312,41 @@ void main() {
         },
         act: tell,
       );
+      // The deck over the composer as who is at work goes and comes, and as its cards change places.
+      const deck = Rect.fromLTWH(0, 690, 390, 80);
+      const steps = [0, 16, 32, 48, 64, 80, 104, 128, 152, 176, 200, 224, 256, 288, 320, 360, 400, 480];
+      film(
+        'dock-goes',
+        const RoomPage(room: 'r4'),
+        live: talking,
+        crop: deck,
+        at: steps,
+        across: 3,
+        before: (tester) async {
+          for (var i = 0; i < 2; i++) {
+            await tell(tester);
+            await run(tester, 1200);
+          }
+        },
+        act: tell,
+      );
+      film(
+        'dock-comes',
+        const RoomPage(room: 'r4'),
+        live: (more) => hiveSampleTalk(more: more == 0 ? 3 : 0),
+        crop: deck,
+        at: steps,
+        across: 3,
+        act: tell,
+      );
+      film(
+        'dock-turns',
+        const RoomPage(room: 'r1'),
+        crop: deck,
+        at: steps,
+        across: 3,
+        act: (tester) => tester.fling(find.byType(DockStack), const Offset(0, -40), 900),
+      );
       film(
         'room-files',
         const RoomPage(room: 'r4'),
@@ -334,6 +376,65 @@ void main() {
         across: 8,
         act: (tester) => tester.tap(find.text('登录重构')),
       );
+      // Both ways the talk may be set, over the same rooms.
+      for (final style in HiveTalkStyle.values) {
+        final name = '13-${style.name}';
+        shot('$name-login', const RoomPage(room: 'r1'), style: style);
+        shot(
+          '$name-login-named',
+          const RoomPage(room: 'r1'),
+          sources: () => hiveSample(named: true),
+          style: style,
+        );
+        shot(
+          '$name-export',
+          const RoomPage(room: 'r4'),
+          sources: hiveSampleTalk,
+          style: style,
+        );
+        shot(
+          '$name-export-above',
+          const RoomPage(room: 'r4'),
+          sources: hiveSampleTalk,
+          style: style,
+          act: (tester) async {
+            await tester.drag(find.byType(RoomTalk), const Offset(0, 620));
+            await run(tester, 900);
+          },
+        );
+        shot(
+          '$name-export-over',
+          const RoomPage(room: 'r4'),
+          sources: () => hiveSampleTalk(more: 4),
+          style: style,
+        );
+        shot(
+          '$name-each',
+          const RoomPage(room: 'r7'),
+          sources: () => hiveSampleEach(over: true),
+          style: style,
+        );
+        shot(
+          '$name-across',
+          const RoomPage(room: 'r9'),
+          sources: hiveSampleAcross,
+          style: style,
+        );
+        shot(
+          '$name-large',
+          const RoomPage(room: 'r4'),
+          sources: hiveSampleTalk,
+          scale: 1.6,
+          style: style,
+        );
+        shot(
+          '$name-360',
+          const RoomPage(room: 'r4'),
+          sources: hiveSampleTalk,
+          size: const Size(360, 740),
+          style: style,
+        );
+      }
       shot('11-talk', const RoomPage(room: 'r4'), sources: hiveSampleTalk);
       shot(
         '11-talk-above',

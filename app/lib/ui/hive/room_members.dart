@@ -480,8 +480,9 @@ Future<RoomMemberPick?> showRoomMembers(
                             ?.copyWith(color: DshColors.of(context).textTertiary),
                       ),
                     ),
+                  const RoomTalkStylePick(),
                   if (watched) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 14),
                     RoomDeleteButton(
                       key: const ValueKey('room-members-delete-button'),
                       label: l10n.roomDelete,

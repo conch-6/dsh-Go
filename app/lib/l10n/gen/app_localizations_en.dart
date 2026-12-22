@@ -16022,6 +16022,36 @@ class L10nEn extends L10n {
   String get roomLess => 'Less';
 
   @override
+  String roomAsks(String who, String to) {
+    return '$who asks $to';
+  }
+
+  @override
+  String roomReplies(String who, String to) {
+    return '$who replies to $to';
+  }
+
+  @override
+  String roomTells(String who, String to) {
+    return '$who to $to';
+  }
+
+  @override
+  String roomAsksYou(String who) {
+    return '$who asks you';
+  }
+
+  @override
+  String roomRepliesYou(String who) {
+    return '$who replies to you';
+  }
+
+  @override
+  String roomTellsYou(String who) {
+    return '$who to you';
+  }
+
+  @override
   String roomWorking(String agent, String task) {
     return '$agent: $task';
   }

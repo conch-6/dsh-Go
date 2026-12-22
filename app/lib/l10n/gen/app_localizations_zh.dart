@@ -10568,7 +10568,7 @@ class L10nZh extends L10n {
   String get companionAppearanceTalk => '聊天样式';
 
   @override
-  String get companionTalkPage => '平铺';
+  String get companionTalkPage => '纯文字';
 
   @override
   String get companionTalkBubbles => '气泡';
@@ -15301,6 +15301,36 @@ class L10nZh extends L10n {
 
   @override
   String get roomLess => '收起';
+
+  @override
+  String roomAsks(String who, String to) {
+    return '$who 问 $to';
+  }
+
+  @override
+  String roomReplies(String who, String to) {
+    return '$who 回复 $to';
+  }
+
+  @override
+  String roomTells(String who, String to) {
+    return '$who 对 $to 说';
+  }
+
+  @override
+  String roomAsksYou(String who) {
+    return '$who 问你';
+  }
+
+  @override
+  String roomRepliesYou(String who) {
+    return '$who 回复你';
+  }
+
+  @override
+  String roomTellsYou(String who) {
+    return '$who 对你说';
+  }
 
   @override
   String roomWorking(String agent, String task) {

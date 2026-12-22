@@ -204,6 +204,7 @@ class RoomSide extends StatelessWidget {
               ),
             ),
           ],
+          const RoomTalkStylePick(),
           // Its hours read back, the latest first.
           if (model.events.any((event) => event.room == room.id)) ...[
             title(l10n.roomChronicleTitle),

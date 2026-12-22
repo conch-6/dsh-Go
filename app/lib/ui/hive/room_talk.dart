@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/hive_state.dart';
+import '../../state/hive_talk_style.dart';
 import '../common/fluid_bits.dart';
 import '../common/pressable.dart';
 import '../theme/app_icons.dart';
@@ -21,11 +22,19 @@ import 'room_rows.dart';
 import 'room_slack.dart';
 
 class RoomTalk extends StatefulWidget {
-  const RoomTalk({super.key, required this.room, required this.model, required this.now, required this.onEnter});
+  const RoomTalk({
+    super.key,
+    required this.room,
+    required this.model,
+    required this.now,
+    required this.style,
+    required this.onEnter,
+  });
 
   final HiveRoom room;
   final HiveModel model;
   final int now;
+  final HiveTalkStyle style;
 
   /// Into the conversation of whoever said it.
   final ValueChanged<HiveCell> onEnter;
@@ -98,19 +107,23 @@ class _RoomTalkState extends State<RoomTalk> {
   Widget _row(int at) {
     final entry = _entries[at], first = at == 0, fresh = _old.add(entry.id);
     final you = entry is RoomAnswered || entry is RoomSaid && entry.event.from == HiveCell.you;
+    final parted = roomParts(first ? null : _entries[at - 1], entry, widget.style);
     return HiveComing(
       key: ValueKey(entry.id),
       still: !fresh || _away,
       // Out of the side of whoever it is from.
       from: you ? AlignmentDirectional.topEnd : AlignmentDirectional.topStart,
       child: Padding(
-        padding: EdgeInsets.only(top: first ? 0 : roomGap(entry)),
+        padding: EdgeInsets.only(top: first ? 0 : roomGap(entry, widget.style)),
         child: RoomRow(
           entry: entry,
           room: widget.room,
           model: widget.model,
           now: widget.now,
           fresh: fresh && !_away,
+          style: widget.style,
+          parted: parted,
+          timed: roomTimed(context.l10n, first ? null : _entries[at - 1], entry, widget.now),
           onEnter: widget.onEnter,
         ),
       ),

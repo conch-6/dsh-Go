@@ -15336,6 +15336,36 @@ class L10nJa extends L10n {
   String get roomLess => '折りたたむ';
 
   @override
+  String roomAsks(String who, String to) {
+    return '$who から $to へ質問';
+  }
+
+  @override
+  String roomReplies(String who, String to) {
+    return '$who から $to へ返信';
+  }
+
+  @override
+  String roomTells(String who, String to) {
+    return '$who から $to へ';
+  }
+
+  @override
+  String roomAsksYou(String who) {
+    return '$who からあなたへ質問';
+  }
+
+  @override
+  String roomRepliesYou(String who) {
+    return '$who からあなたへ返信';
+  }
+
+  @override
+  String roomTellsYou(String who) {
+    return '$who からあなたへ';
+  }
+
+  @override
   String roomWorking(String agent, String task) {
     return '$agent：$task';
   }

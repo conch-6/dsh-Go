@@ -155,8 +155,8 @@ class _CompanionAppearanceSheetState extends ConsumerState<_CompanionAppearanceS
                     SegmentedPill<CompanionTalkStyle>(
                       key: const ValueKey('companion-talk-pill'),
                       segments: [
-                        PillSegment(CompanionTalkStyle.page, l10n.companionTalkPage),
                         PillSegment(CompanionTalkStyle.bubbles, l10n.companionTalkBubbles),
+                        PillSegment(CompanionTalkStyle.page, l10n.companionTalkPage),
                       ],
                       selected: appearance.talk,
                       onChanged: (talk) => unawaited(controller.setTalk(talk)),

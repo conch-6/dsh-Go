@@ -40,7 +40,7 @@ class CompanionAppearance {
     this.imagePath,
     this.imageBlur = 6.0,
     this.imageDim = 0.28,
-    this.talk = CompanionTalkStyle.page,
+    this.talk = CompanionTalkStyle.bubbles,
   });
 
   factory CompanionAppearance.fromJson(Map<String, Object?> json) {
@@ -66,7 +66,7 @@ class CompanionAppearance {
       imagePath: rawImage is String && rawImage.isNotEmpty ? rawImage : null,
       imageBlur: rawBlur is num ? rawBlur.toDouble().clamp(0.0, 24.0) : 6.0,
       imageDim: rawDim is num ? rawDim.toDouble().clamp(0.0, 0.68) : 0.28,
-      talk: pick(CompanionTalkStyle.values, json['talk'], CompanionTalkStyle.page),
+      talk: pick(CompanionTalkStyle.values, json['talk'], CompanionTalkStyle.bubbles),
     );
   }
 

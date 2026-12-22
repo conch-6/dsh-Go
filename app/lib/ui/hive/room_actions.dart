@@ -1,23 +1,58 @@
-// Seat management (rebind session, switch agent, remove seat) and room deletion confirmation
-// shared by RoomSide and RoomPage's member sheet.
+// Seat management (rebind session, switch agent, remove seat), room deletion confirmation and
+// how the talk is set, shared by RoomSide and RoomPage's member sheet.
 
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show DshException, RoomSeat;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/hive_state.dart';
+import '../../state/hive_talk_style.dart';
 import '../common/app_sheet.dart';
 import '../common/fluid_bits.dart';
 import '../common/list_page_row.dart';
+import '../common/segmented_pill.dart';
 import '../common/sheet_title_bar.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../workspace/text_prompt.dart';
 import 'hive_bits.dart';
 import 'hive_member_config_sheet.dart' show HiveMemberEditOutcome, showConfigureHiveMemberSheet;
+
+/// How the talk is set: in bubbles, or down the page. The same in every room.
+class RoomTalkStylePick extends ConsumerWidget {
+  const RoomTalkStylePick({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n, theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Text(
+            l10n.companionAppearanceTalk,
+            style: theme.textTheme.labelLarge?.copyWith(color: DshColors.of(context).textTertiary),
+          ),
+          SegmentedPill<HiveTalkStyle>(
+            key: const ValueKey('room-talk-style'),
+            segments: [
+              PillSegment(HiveTalkStyle.bubbles, l10n.companionTalkBubbles),
+              PillSegment(HiveTalkStyle.page, l10n.companionTalkPage),
+            ],
+            selected: ref.watch(hiveTalkStyleProvider),
+            onChanged: (style) => unawaited(ref.read(hiveTalkStyleProvider.notifier).set(style)),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Something seldom done to the whole room, at the end of what there is to know about it.
 class RoomDeleteButton extends StatelessWidget {

@@ -24,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../desktop/ui/file_drop_overlay.dart';
 import '../../l10n/l10n.dart';
 import '../../state/hive_state.dart';
+import '../../state/hive_talk_style.dart';
 import '../common/empty_view.dart';
 import '../shell/page_frame.dart';
 import '../theme/theme.dart';
@@ -119,7 +120,14 @@ class _RoomPageState extends ConsumerState<RoomPage> {
     final talk = Column(
       children: [
         Expanded(
-          child: RoomTalk(key: _talk, room: room, model: model, now: now, onEnter: enter),
+          child: RoomTalk(
+            key: _talk,
+            room: room,
+            model: model,
+            now: now,
+            style: ref.watch(hiveTalkStyleProvider),
+            onEnter: enter,
+          ),
         ),
         // What waits under the talk: work going on, what is held up, the line to write on.
         RoomDock(room: room, model: model, now: now, stuck: model.stuck(room, now), opens: !wide, onOpen: enter),
