@@ -418,6 +418,10 @@ export class Rooms {
       await this.#loaded;
       if (this.#disposed) throw new AgentError('disposed', 'rooms are closed');
       const { target, tx, result } = prepare();
+      // Only a validated seat selection may opt a private Web conversation into the hive.
+      for (const step of tx.steps) {
+        if (step.kind === 'bind' && !this.#peers.describe(step.key)) await this.#peers.join?.(step.key);
+      }
       if (tx.rows.length > 0) {
         await appendBatch(join(this.#dir, 'rooms.jsonl'), tx.rows);
       }

@@ -15024,6 +15024,15 @@ class L10nKo extends L10n {
   String get harmonyPluginVoiceUnavailable => '이 기기에서는 음성 입력을 들을 수 없어요';
 
   @override
+  String get hiveDesktopChat => 'DSH Desktop에서 대화를 열거나 하이브 그룹에 메시지를 보내세요.';
+
+  @override
+  String get hiveUseCurrentDsh => '현재 DSH 대화 사용';
+
+  @override
+  String get hiveUseCurrentDshAbout => '맥락과 설정을 유지합니다. 참여 후의 메시지는 다른 멤버도 읽을 수 있습니다.';
+
+  @override
   String get hiveTitle => '하이브';
 
   @override

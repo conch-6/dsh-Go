@@ -315,6 +315,7 @@ class SshHostLink implements HostLink {
         endpoint = await RemoteDshBootstrap(
           transport,
           launchCommand: _config.launchCommand,
+          joinHive: _config.joinHive,
           workingDirectory: _config.workingDirectory,
           environment: remoteEnvironment,
         ).ensureRunning(

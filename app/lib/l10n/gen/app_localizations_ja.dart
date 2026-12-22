@@ -14996,6 +14996,15 @@ class L10nJa extends L10n {
   String get harmonyPluginVoiceUnavailable => 'この端末では音声の聞き取りを利用できません';
 
   @override
+  String get hiveDesktopChat => 'DSH Desktop でチャットを開くか、ハイブのグループでメッセージを送信してください。';
+
+  @override
+  String get hiveUseCurrentDsh => '現在の DSH チャットを使う';
+
+  @override
+  String get hiveUseCurrentDshAbout => '文脈と設定を引き継ぎます。参加後のメッセージは他のメンバーも読めます。';
+
+  @override
   String get hiveTitle => 'ハイブ';
 
   @override

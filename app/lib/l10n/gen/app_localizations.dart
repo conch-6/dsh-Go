@@ -27611,6 +27611,24 @@ abstract class L10n {
   /// **'这台设备不能听你开口'**
   String get harmonyPluginVoiceUnavailable;
 
+  /// No description provided for @hiveDesktopChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在官方 DSH Desktop 中查看对话，或在蜂巢群里给它发消息。'**
+  String get hiveDesktopChat;
+
+  /// No description provided for @hiveUseCurrentDsh.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用当前 DSH 对话'**
+  String get hiveUseCurrentDsh;
+
+  /// No description provided for @hiveUseCurrentDshAbout.
+  ///
+  /// In zh, this message translates to:
+  /// **'沿用这段对话的上下文和设置。加入后，其他成员可以读取后续消息。'**
+  String get hiveUseCurrentDshAbout;
+
   /// No description provided for @hiveTitle.
   ///
   /// In zh, this message translates to:

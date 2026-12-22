@@ -14963,6 +14963,15 @@ class L10nZh extends L10n {
   String get harmonyPluginVoiceUnavailable => '这台设备不能听你开口';
 
   @override
+  String get hiveDesktopChat => '请在官方 DSH Desktop 中查看对话，或在蜂巢群里给它发消息。';
+
+  @override
+  String get hiveUseCurrentDsh => '使用当前 DSH 对话';
+
+  @override
+  String get hiveUseCurrentDshAbout => '沿用这段对话的上下文和设置。加入后，其他成员可以读取后续消息。';
+
+  @override
   String get hiveTitle => '蜂巢';
 
   @override

@@ -15853,6 +15853,16 @@ class L10nEs extends L10n {
   String get harmonyPluginVoiceUnavailable => 'Este dispositivo no puede escucharte';
 
   @override
+  String get hiveDesktopChat => 'Abre el chat en DSH Desktop o envía un mensaje al grupo de la colmena.';
+
+  @override
+  String get hiveUseCurrentDsh => 'Usar el chat actual de DSH';
+
+  @override
+  String get hiveUseCurrentDshAbout =>
+      'Conserva el contexto y los ajustes. Los demás miembros podrán leer los mensajes nuevos.';
+
+  @override
   String get hiveTitle => 'Colmena';
 
   @override

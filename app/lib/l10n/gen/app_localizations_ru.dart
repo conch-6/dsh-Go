@@ -16361,6 +16361,16 @@ class L10nRu extends L10n {
   String get harmonyPluginVoiceUnavailable => 'Это устройство не может вас слушать';
 
   @override
+  String get hiveDesktopChat => 'Откройте чат в DSH Desktop или отправьте сообщение в группу улья.';
+
+  @override
+  String get hiveUseCurrentDsh => 'Использовать текущий чат DSH';
+
+  @override
+  String get hiveUseCurrentDshAbout =>
+      'Контекст и настройки сохранятся. Другие участники смогут читать новые сообщения после присоединения.';
+
+  @override
   String get hiveTitle => 'Улей';
 
   @override
