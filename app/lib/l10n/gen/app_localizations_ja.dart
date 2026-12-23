@@ -28990,7 +28990,31 @@ class L10nJa extends L10n {
   String get skydiveSettings => 'システム設定の操作を許可';
 
   @override
-  String get skydiveSettingsHint => '許可するのはシステム設定だけです。金融やセキュリティの画面は引き続き保護されます';
+  String get skydivePermissions => '操作権限';
+
+  @override
+  String get skydivePermissionsHint => 'DSH Go、システム設定、権限の確認画面など';
+
+  @override
+  String get skydiveLiveGrants => '自動保存され、次回のリアルタイムセッションから適用されます';
+
+  @override
+  String get skydiveOwnAppHint => '会話の閲覧、設定の変更、「停止」や「確認」のタップができます。';
+
+  @override
+  String get skydiveSystemUi => 'システムの権限とセキュリティ';
+
+  @override
+  String get skydiveProtectedHint => '標準の保護対象アプリを操作できます。金銭的な損失の恐れがあります。個別のブロックは維持されます。';
+
+  @override
+  String get skydiveSecretsHint => 'メイン画面のユーザー補助モードでのみ、機密情報の入力欄への入力を許可します。';
+
+  @override
+  String get skydiveAccessDisconnected => 'ユーザー補助はオンですが、サービスはまだ接続されていません';
+
+  @override
+  String get skydiveSettingsHint => '設定アプリの操作を許可します。権限の確認画面は別途許可してください。';
 
   @override
   String get skydiveContext => 'スマート画面アシスト';
@@ -29002,7 +29026,34 @@ class L10nJa extends L10n {
   String get skydiveInitialApp => 'バックグラウンド画面で最初に開くアプリ';
 
   @override
-  String get skydiveInitialAppHint => '例：com.android.settings';
+  String get skydiveInitialAppHint => 'アプリを検索またはパッケージ名を入力';
+
+  @override
+  String get skydivePickApp => 'アプリを選択';
+
+  @override
+  String get skydiveAppMissing => 'アプリが見つかりません。別のアプリを選んでください。';
+
+  @override
+  String get skydiveAppLaunchFailed => 'バックグラウンド画面で開けませんでした。別のアプリを選ぶか、メイン画面を使ってください。';
+
+  @override
+  String get skydiveFloatingPreview => 'フローティング表示';
+
+  @override
+  String get skydivePreview => 'バックグラウンド画面のプレビュー';
+
+  @override
+  String get skydivePreviewWaiting => '映像を待っています…';
+
+  @override
+  String get skydivePreviewFailed => 'プレビューを表示できません。バックグラウンドセッションは継続中です。';
+
+  @override
+  String get skydiveAppNoResults => '該当するアプリがありません。パッケージ名をすべて入力して Enter を押してください。';
+
+  @override
+  String get skydiveAppListFailed => '一覧を読み込めません。パッケージ名をすべて入力して Enter を押してください。';
 
   @override
   String get skydiveTest => '接続テスト';

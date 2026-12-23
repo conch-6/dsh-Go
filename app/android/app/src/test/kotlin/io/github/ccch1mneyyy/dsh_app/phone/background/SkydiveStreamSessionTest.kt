@@ -83,6 +83,17 @@ class SkydiveStreamSessionTest {
         assertEquals("launcher", top)
     }
 
+    @Test fun coldLaunchWaitsForTargetOnTheVirtualDisplayAndTimesOutOnAnEmptyDisplay() {
+        var elapsed = 0L
+        val match = observeSkydiveLaunch("target", { elapsed }, { elapsed += it }, timeoutMs = 2_000L) {
+            if (elapsed < 600L) null else "target"
+        }
+        assertEquals("target", match)
+        assertEquals(600L, elapsed)
+        assertNull(observeSkydiveLaunch("target", { elapsed }, { elapsed += it }, timeoutMs = 2_000L) { null })
+        assertEquals(2_600L, elapsed)
+    }
+
     @Test fun slowProbesUseUpTheSameWaitBudget() {
         var elapsed = 0L
         val waits = mutableListOf<Long>()

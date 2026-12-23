@@ -28895,7 +28895,31 @@ class L10nZh extends L10n {
   String get skydiveSettings => '允许操作系统设置';
 
   @override
-  String get skydiveSettingsHint => '只放行系统设置，金融和安全页面仍受保护';
+  String get skydivePermissions => '操控权限';
+
+  @override
+  String get skydivePermissionsHint => 'DSH Go 自身、系统设置、授权弹窗等';
+
+  @override
+  String get skydiveLiveGrants => '自动保存，下一次开始实时会话时生效';
+
+  @override
+  String get skydiveOwnAppHint => '可查看对话、修改设置，也能点「停止」和「确认」';
+
+  @override
+  String get skydiveSystemUi => '系统授权与安全界面';
+
+  @override
+  String get skydiveProtectedHint => '可操作内置保护名单中的应用，可能造成资金损失。自定义禁用仍生效';
+
+  @override
+  String get skydiveSecretsHint => '仅主屏无障碍模式，可在敏感输入框内填入文字';
+
+  @override
+  String get skydiveAccessDisconnected => '无障碍已开启，服务尚未连接';
+
+  @override
+  String get skydiveSettingsHint => '允许操作设置应用。系统授权界面需单独开启';
 
   @override
   String get skydiveContext => '智能界面辅助';
@@ -28907,7 +28931,34 @@ class L10nZh extends L10n {
   String get skydiveInitialApp => '后台屏先打开的应用';
 
   @override
-  String get skydiveInitialAppHint => '例如 com.android.settings';
+  String get skydiveInitialAppHint => '搜索应用名或输入包名';
+
+  @override
+  String get skydivePickApp => '选择应用';
+
+  @override
+  String get skydiveAppMissing => '找不到这个应用，请重新选择。';
+
+  @override
+  String get skydiveAppLaunchFailed => '应用未能在后台屏打开，请换一个应用或改用主屏。';
+
+  @override
+  String get skydiveFloatingPreview => '悬浮预览';
+
+  @override
+  String get skydivePreview => '后台屏预览';
+
+  @override
+  String get skydivePreviewWaiting => '等待后台屏画面…';
+
+  @override
+  String get skydivePreviewFailed => '本机无法显示预览，后台会话仍在运行。';
+
+  @override
+  String get skydiveAppNoResults => '未找到应用，可输入完整包名后按回车。';
+
+  @override
+  String get skydiveAppListFailed => '应用列表加载失败，可输入完整包名后按回车。';
 
   @override
   String get skydiveTest => '连接自检';

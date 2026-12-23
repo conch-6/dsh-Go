@@ -321,10 +321,14 @@ internal class SkydiveStreamSession(private val context: Context) {
             startTxWriterThread(gen)
             codec.start()
 
-            if (initialPkg.isNotEmpty()) {
-                runCatching {
-                    launchAppOnDisplay(initialPkg, emptyList(), denyPackages, vd.display)
-                }
+            val topPackage = if (initialPkg.isEmpty()) {
+                queryTopPackage(displayId)
+            } else {
+                val target = launchAppOnDisplay(initialPkg, emptyList(), denyPackages, vd.display)
+                // A successful PendingIntent.send can still leave this display empty.
+                observeSkydiveLaunch(target, SystemClock::uptimeMillis, { sleepChecked(it, gen) }, timeoutMs = 2_000L) {
+                    queryTopPackage(displayId)
+                }?.takeIf { it == target } ?: throw SessionFault("launchNotVisible", target)
             }
 
             Bundle().apply {
@@ -336,7 +340,7 @@ internal class SkydiveStreamSession(private val context: Context) {
                 socketName?.let { putString(Proto.SKYDIVE_SOCKET_NAME, it) }
                 if (tcpPort > 0) putInt(Proto.SKYDIVE_TCP_PORT, tcpPort)
                 putString(Proto.SKYDIVE_TOKEN, token)
-                queryTopPackage(displayId)?.let { putString(Proto.SKYDIVE_TOP_PKG, it) }
+                topPackage?.let { putString(Proto.SKYDIVE_TOP_PKG, it) }
                 putBoolean(Proto.SKYDIVE_LOCKED, false)
             }
         } catch (e: Throwable) {
@@ -1228,9 +1232,9 @@ internal class SkydiveStreamSession(private val context: Context) {
         val pm = privileged.packageManager
         val trimmed = query.trim()
 
-        // 1. Direct package name
+        // A missing explicit package must not open a similarly named app.
         if (PACKAGE_REGEX.matches(trimmed)) {
-            pm.getLaunchIntentForPackage(trimmed)?.let { return trimmed to it }
+            return pm.getLaunchIntentForPackage(trimmed)?.let { trimmed to it }
         }
 
         // 2. Caller candidates + built-in alias table
@@ -1524,14 +1528,14 @@ internal inline fun observeSkydiveLaunch(
     target: String,
     nowMs: () -> Long,
     waitMs: (Long) -> Unit,
+    timeoutMs: Long = 150L,
     topPackage: () -> String?,
 ): String? {
-    val deadline = nowMs() + 150L
+    val deadline = nowMs() + timeoutMs
     var observed = topPackage()
-    repeat(3) {
-        if (observed == target) return observed
+    while (observed != target) {
         val remaining = deadline - nowMs()
-        if (remaining <= 0L) return observed
+        if (remaining <= 0L) break
         waitMs(minOf(50L, remaining))
         observed = topPackage()
     }
