@@ -2,6 +2,16 @@
 
 每个版本先中文、后英文。发版时把对应版本的正文（不含版本标题）作为 Release 正文，见 `docs/release.md`。
 
+## 2.3.1 · 2026-12-23
+
+### 中文
+
+- **Android · Skydive 实验室** 修复部分设备使用 Shizuku 或自连 ADB 时，发送第一条指令后因系统校验调用包名与 UID 2000 失败，导致「后台屏」无法启动的问题。已配对的设备无需重新配对。
+
+### English
+
+- **Android · Skydive Lab** Fixed a startup failure on some devices where sending the first instruction with Shizuku or wireless ADB connected triggered a package name mismatch for UID 2000. Existing ADB pairings remain valid.
+
 ## 2.3.0 · 2026-12-22
 
 ### 中文
