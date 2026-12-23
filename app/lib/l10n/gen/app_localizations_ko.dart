@@ -29084,7 +29084,7 @@ class L10nKo extends L10n {
   String get skydiveUnknownError => '알 수 없는 오류';
 
   @override
-  String get skydiveHintPlan => '요금제와 지역이 Skydive를 지원하는지 확인하세요.';
+  String get skydiveHintForbidden => '서버가 연결을 거부했습니다(403). 앱 버전, 계정 권한 또는 지역과 관련된 문제일 수 있습니다.';
 
   @override
   String get skydiveHintAuth => '로그인이 만료됐어요. 브라우저로 다시 로그인하세요.';

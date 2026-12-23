@@ -30365,7 +30365,8 @@ class L10nEn extends L10n {
   String get skydiveUnknownError => 'Unknown error';
 
   @override
-  String get skydiveHintPlan => 'Check whether your plan and region support Skydive.';
+  String get skydiveHintForbidden =>
+      'The server denied the connection (403). This may be related to your app version, account permissions, or region.';
 
   @override
   String get skydiveHintAuth => 'Your session expired. Sign in again in a browser.';

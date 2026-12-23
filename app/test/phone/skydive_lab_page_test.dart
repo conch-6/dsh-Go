@@ -72,10 +72,13 @@ class _LabFakeVoiceBridge implements VoiceBridge {
 }
 
 class _LabFakeChannel extends SkydiveChannel {
-  _LabFakeChannel(this._events, {this.overlayAvailable = true});
+  _LabFakeChannel(this._events, {this.overlayAvailable = true, this.micGranted = true});
 
   final Stream<SkydiveEvent> _events;
   final bool overlayAvailable;
+  final bool micGranted;
+  SkydiveStartResult startResult = const SkydiveStartResult(ok: true, sessionId: 'sd_lab_1');
+  SkydiveProbeResult? probeResult;
   final List<Map<String, Object?>> starts = [];
   final List<bool> micMutes = [];
   final List<bool> speakerMutes = [];
@@ -107,7 +110,7 @@ class _LabFakeChannel extends SkydiveChannel {
     a11yConnected: overlayAvailable,
     recommendedStreamWidth: 480,
     recommendedStreamHeight: 1056,
-    micPermissionGranted: true,
+    micPermissionGranted: micGranted,
     overlayMode: overlayAvailable ? 'accessibility' : 'none',
     overlayAvailable: overlayAvailable,
   );
@@ -147,7 +150,7 @@ class _LabFakeChannel extends SkydiveChannel {
       'pointerEnabled': pointerEnabled,
       'pointerGlides': pointerGlides,
     });
-    return const SkydiveStartResult(ok: true, sessionId: 'sd_lab_1');
+    return startResult;
   }
 
   @override
@@ -193,14 +196,16 @@ class _LabFakeChannel extends SkydiveChannel {
     SkydiveSpeed speed = SkydiveSpeed.standard,
     SkydiveReasoning reasoning = SkydiveReasoning.low,
     String? model,
-  }) async => const SkydiveProbeResult(
-    ok: true,
-    sessionId: 'sd_probe_1',
-    handshakeMs: 112,
-    iceMs: 48,
-    sessionCreatedMs: 190,
-    rttMs: 36,
-  );
+  }) async =>
+      probeResult ??
+      const SkydiveProbeResult(
+        ok: true,
+        sessionId: 'sd_probe_1',
+        handshakeMs: 112,
+        iceMs: 48,
+        sessionCreatedMs: 190,
+        rttMs: 36,
+      );
 
   @override
   Future<bool> stopSession() async {
@@ -291,6 +296,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('what is picked on the page is what the session starts with', (tester) async {
+    SharedPreferences.setMockInitialValues({'skydive_voice_enabled_v1': false});
     final events = StreamController<SkydiveEvent>.broadcast();
     addTearDown(events.close);
     final channel = _LabFakeChannel(events.stream);
@@ -343,14 +349,68 @@ void main() {
     expect(channel.starts.single['captureMode'], 'main_privileged');
     expect(channel.starts.single['prompt'], '打开设置查看电池');
     expect(channel.starts.single['voiceEnabled'], isFalse);
+    expect(voice.requestCount, 0);
+    expect(find.text('正在与 ChatGPT 共享所选屏幕'), findsOneWidget);
+  });
+
+  testWidgets('first start can listen without typing and requests the mic only on start', (tester) async {
+    final events = StreamController<SkydiveEvent>.broadcast();
+    addTearDown(events.close);
+    final channel = _LabFakeChannel(events.stream, micGranted: false);
+    final voice = _LabFakeVoiceBridge(VoicePermission.granted);
+    await _pumpLab(
+      tester,
+      channel: channel,
+      voice: voice,
+      creds: const SkydiveCredentials(accessToken: 'tok', accountId: 'acct', expiresAt: 9999999999),
+    );
+
+    expect(_toggle(tester, 'skydive-voice-switch').toggled, isTrue);
+    expect(find.text('开始后，屏幕和麦克风声音将共享给 ChatGPT'), findsOneWidget);
+    expect(voice.requestCount, 0);
+    expect(channel.starts, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('skydive-start-button')));
+    await settlePhone(tester);
+    expect(voice.requestCount, 1);
+    expect(channel.starts.single['prompt'], '');
+    expect(channel.starts.single['voiceEnabled'], isTrue);
+    events.add(const SkydivePhaseEvent(phase: 'streaming'));
+    await settlePhone(tester);
+    expect(find.text('直接说出你想做的事'), findsOneWidget);
+    expect(channel.instructions, isEmpty);
+  });
+
+  testWidgets('denying the mic keeps the typed task for an explicit text-only retry', (tester) async {
+    final events = StreamController<SkydiveEvent>.broadcast();
+    addTearDown(events.close);
+    final channel = _LabFakeChannel(events.stream, micGranted: false);
+    final voice = _LabFakeVoiceBridge(VoicePermission.denied);
+    await _pumpLab(
+      tester,
+      channel: channel,
+      voice: voice,
+      creds: const SkydiveCredentials(accessToken: 'tok', accountId: 'acct', expiresAt: 9999999999),
+    );
+    await tester.enterText(find.byType(TextField), '查看电量');
+    final start = find.byKey(const ValueKey('skydive-start-button'));
+    await tester.tap(start);
+    await settlePhone(tester);
+    expect(channel.starts, isEmpty);
+    expect(_toggle(tester, 'skydive-voice-switch').toggled, isFalse);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '查看电量');
+    await tester.tap(start);
+    await settlePhone(tester);
+    expect(voice.requestCount, 1);
+    expect(channel.starts.single['prompt'], '查看电量');
+    expect(channel.starts.single['voiceEnabled'], isFalse);
   });
 
   testWidgets(
-    'voice switch handles blocked permission and live voice controls (mute mic/speaker & blank prompt start)',
+    'blocked microphone prevents a blank start until the voice switch is enabled again with permission',
     (tester) async {
       final events = StreamController<SkydiveEvent>.broadcast();
       addTearDown(events.close);
-      final channel = _LabFakeChannel(events.stream);
+      final channel = _LabFakeChannel(events.stream, micGranted: false);
       final voice = _LabFakeVoiceBridge(VoicePermission.blocked);
 
       await _pumpLab(
@@ -366,9 +426,10 @@ void main() {
         ),
       );
 
-      // 1) Blocked permission: stays off, and offers the way to the settings.
-      await tester.tap(find.byKey(const ValueKey('skydive-voice-switch')));
+      // 1) A blocked microphone must not start a text-only session.
+      await tester.tap(find.byKey(const ValueKey('skydive-start-button')));
       await tester.pumpAndSettle();
+      expect(channel.starts, isEmpty);
       expect(voice.requestCount, 1);
       expect(_toggle(tester, 'skydive-voice-switch').toggled, isFalse);
       expect(find.text('去设置'), findsOneWidget);
@@ -481,9 +542,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(channel.openOverlaySettingsCalls, 1);
 
-      // Enable voice and start interactive session (passes maxDurationSec: 0).
-      await tester.tap(find.byKey(const ValueKey('skydive-voice-switch')));
-      await tester.pumpAndSettle();
+      // A live session has no time limit.
       await tester.tap(find.byKey(const ValueKey('skydive-start-button')));
       await settlePhone(tester);
       expect(channel.starts.single['maxDurationSec'], 0);
@@ -561,7 +620,7 @@ void main() {
     await _startPhoneSession(tester, _LabFakeChannel(events.stream), Brightness.dark);
     events.add(const SkydivePhaseEvent(phase: 'streaming'));
     await settlePhone(tester);
-    expect(find.text('正在与 ChatGPT 共享所选屏幕'), findsOneWidget);
+    expect(find.text('正在与 ChatGPT 共享屏幕和麦克风声音'), findsOneWidget);
     events.add(const SkydiveLabelEvent(text: '当前电量 18%，省电模式未开启。', labelId: 'battery'));
     events.add(const SkydiveConfirmRequestEvent(commandId: 'cfm', prompt: '是否开启省电模式？后台同步可能会暂停。'));
     await tester.pumpAndSettle();
@@ -809,6 +868,41 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('skydive-stop-button')));
     await settlePhone(tester);
     expect(channel.stopCalls, 1);
+  });
+
+  testWidgets('start and probe explain a forbidden handshake without assuming the plan is at fault', (tester) async {
+    final events = StreamController<SkydiveEvent>.broadcast();
+    addTearDown(events.close);
+    final channel = _LabFakeChannel(events.stream)
+      ..startResult = const SkydiveStartResult(ok: false, errorCode: 'forbidden', errorMessage: 'invalid_request_error')
+      ..probeResult = const SkydiveProbeResult(
+        ok: false,
+        errorCode: 'forbidden',
+        errorMessage: 'invalid_request_error',
+      );
+    final voice = _LabFakeVoiceBridge(VoicePermission.granted);
+    await _pumpLab(
+      tester,
+      channel: channel,
+      voice: voice,
+      creds: const SkydiveCredentials(accessToken: 'tok', accountId: 'acct', expiresAt: 9999999999),
+    );
+    await tester.tap(find.byKey(const ValueKey('skydive-start-button')));
+    await settlePhone(tester);
+    expect(voice.requestCount, 0);
+    expect(find.textContaining('服务器拒绝了连接（403）'), findsOneWidget);
+    await _openMore(tester);
+    await tester.tap(find.text('自检'));
+    await settlePhone(tester);
+    expect(find.textContaining('forbidden · invalid_request_error'), findsOneWidget);
+    expect(find.textContaining('客户端版本、账号权限或所在地区'), findsOneWidget);
+    expect(find.textContaining('请检查套餐'), findsNothing);
+    channel.probeResult = const SkydiveProbeResult(ok: false, errorCode: 'unauthorized');
+    await tester.tap(find.text('自检'));
+    await settlePhone(tester);
+    expect(find.textContaining('登录已失效'), findsOneWidget);
+    expect(find.textContaining('服务器拒绝了连接（403）'), findsNothing);
+    expect(voice.requestCount, 0);
   });
 
   testWidgets('the connection test shows its result where it was asked for', (tester) async {

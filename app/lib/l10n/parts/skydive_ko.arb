@@ -105,7 +105,7 @@
   "skydiveHandshake": "핸드셰이크 {time} ms",
   "skydiveReady": "준비 완료 {time} ms",
   "skydiveUnknownError": "알 수 없는 오류",
-  "skydiveHintPlan": "요금제와 지역이 Skydive를 지원하는지 확인하세요.",
+  "skydiveHintForbidden": "서버가 연결을 거부했습니다(403). 앱 버전, 계정 권한 또는 지역과 관련된 문제일 수 있습니다.",
   "skydiveHintAuth": "로그인이 만료됐어요. 브라우저로 다시 로그인하세요.",
   "skydiveHintRtc": "실시간 채널에 연결하지 못했어요. 프록시를 쓴다면 UDP 전달을 확인하세요.",
   "skydiveFrames": "{count}프레임",

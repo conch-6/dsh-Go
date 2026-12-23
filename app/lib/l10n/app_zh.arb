@@ -17754,7 +17754,7 @@
     }
   },
   "skydiveUnknownError": "未知错误",
-  "skydiveHintPlan": "请检查套餐和地区是否支持 Skydive。",
+  "skydiveHintForbidden": "服务器拒绝了连接（403）。可能与客户端版本、账号权限或所在地区有关。",
   "skydiveHintAuth": "登录已失效，请通过浏览器重新登录。",
   "skydiveHintRtc": "实时通道连接失败，如使用代理，请检查 UDP 转发。",
   "skydiveFrames": "{count} 帧",

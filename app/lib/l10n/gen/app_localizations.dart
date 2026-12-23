@@ -52943,11 +52943,11 @@ abstract class L10n {
   /// **'未知错误'**
   String get skydiveUnknownError;
 
-  /// No description provided for @skydiveHintPlan.
+  /// No description provided for @skydiveHintForbidden.
   ///
   /// In zh, this message translates to:
-  /// **'请检查套餐和地区是否支持 Skydive。'**
-  String get skydiveHintPlan;
+  /// **'服务器拒绝了连接（403）。可能与客户端版本、账号权限或所在地区有关。'**
+  String get skydiveHintForbidden;
 
   /// No description provided for @skydiveHintAuth.
   ///

@@ -144,9 +144,14 @@ class _SkydiveLabPageState extends ConsumerState<SkydiveLabPage> {
   }
 
   Future<void> _start() async {
-    // Nothing said and nobody listening: show where to say it.
-    if (_task.text.trim().isEmpty && !ref.read(skydiveStateProvider).voiceEnabled) return _taskFocus.requestFocus();
+    final s = ref.read(skydiveStateProvider);
+    if (_task.text.trim().isEmpty && !s.voiceEnabled) return _taskFocus.requestFocus();
     _taskFocus.unfocus();
+    // Default voice is a preference, not permission to record when the page opens.
+    if (s.voiceEnabled && !s.nativeStatus.micPermissionGranted) {
+      await _toggleVoice(true);
+      if (!mounted || !ref.read(skydiveStateProvider).voiceEnabled) return;
+    }
     _followUp.clear();
     await _ctrl.startSession(
       prompt: _task.text,
@@ -261,6 +266,7 @@ class _SkydiveLabPageState extends ConsumerState<SkydiveLabPage> {
 }
 
 String _sessionError(L10n l10n, String error) => switch (error) {
+  _ when error == 'forbidden' || error.startsWith('forbidden: ') => l10n.skydiveHintForbidden,
   'skydive_send_failed' => l10n.skydiveSendFailed,
   'skydive_stop_failed' => l10n.skydiveStopFailed,
   'skydive_handoff_failed' => l10n.skydiveHandoffFailed,

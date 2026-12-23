@@ -142,7 +142,7 @@ class _ProbeRow extends ConsumerWidget {
     final said = '${r.errorCode ?? ''} ${r.errorMessage ?? ''}'.toLowerCase();
     bool about(List<String> words) => words.any(said.contains);
     final hint = about(['403', 'forbidden'])
-        ? l10n.skydiveHintPlan
+        ? l10n.skydiveHintForbidden
         : about(['401', 'unauthorized'])
         ? l10n.skydiveHintAuth
         : about(['ice', 'timeout', 'udp', 'webrtc'])

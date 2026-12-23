@@ -29033,7 +29033,7 @@ class L10nJa extends L10n {
   String get skydiveUnknownError => '不明なエラー';
 
   @override
-  String get skydiveHintPlan => 'プランと地域が Skydive に対応しているか確認してください。';
+  String get skydiveHintForbidden => 'サーバーが接続を拒否しました（403）。アプリのバージョン、アカウントの権限、地域が影響している可能性があります。';
 
   @override
   String get skydiveHintAuth => 'ログインの有効期限が切れました。ブラウザーで再ログインしてください。';

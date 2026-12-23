@@ -101,7 +101,7 @@ class SkydiveState {
     this.pointerEnabled = true,
     this.pointerGlides = true,
     this.overlayEnabled = true,
-    this.voiceEnabled = false,
+    this.voiceEnabled = true,
     this.voicePlayback = true,
     this.activeVoiceEnabled = false,
     this.micMuted = false,
@@ -309,7 +309,7 @@ class SkydiveController extends Notifier<SkydiveState> {
     var pointerEnabled = true;
     var pointerGlides = true;
     var overlayEnabled = true;
-    var voiceEnabled = false;
+    bool? voiceEnabled;
     var voicePlayback = true;
 
     try {
@@ -324,7 +324,7 @@ class SkydiveController extends Notifier<SkydiveState> {
       pointerEnabled = prefs.getBool(_prefPointerEnabled) ?? true;
       pointerGlides = prefs.getBool(_prefPointerGlides) ?? true;
       overlayEnabled = prefs.getBool(_prefOverlayEnabled) ?? true;
-      voiceEnabled = prefs.getBool(_prefVoiceEnabled) ?? false;
+      voiceEnabled = prefs.getBool(_prefVoiceEnabled);
       voicePlayback = prefs.getBool(_prefVoicePlayback) ?? true;
     } on Object {
       // Fall back to defaults if SharedPreferences is unavailable.
@@ -964,7 +964,7 @@ class SkydiveController extends Notifier<SkydiveState> {
           phase: 'idle',
           micPermissionBlocked: needMic ? true : state.micPermissionBlocked,
           voiceNotice: needMic ? '需要麦克风权限才能开启原生实时语音控屏，请前往系统设置开启。' : state.voiceNotice,
-          lastError: res.errorMessage ?? res.errorCode ?? '启动实时会话失败',
+          lastError: res.errorCode == 'forbidden' ? 'forbidden' : res.errorMessage ?? res.errorCode ?? '启动实时会话失败',
         );
         return false;
       }

@@ -105,7 +105,7 @@
   "skydiveHandshake": "Handshake {time} ms",
   "skydiveReady": "Ready {time} ms",
   "skydiveUnknownError": "Unknown error",
-  "skydiveHintPlan": "Check whether your plan and region support Skydive.",
+  "skydiveHintForbidden": "The server denied the connection (403). This may be related to your app version, account permissions, or region.",
   "skydiveHintAuth": "Your session expired. Sign in again in a browser.",
   "skydiveHintRtc": "Could not establish WebRTC. If you use a proxy, check UDP forwarding.",
   "skydiveFrames": "{count} frames",

@@ -105,7 +105,7 @@
   "skydiveHandshake": "ハンドシェイク {time} ms",
   "skydiveReady": "準備完了 {time} ms",
   "skydiveUnknownError": "不明なエラー",
-  "skydiveHintPlan": "プランと地域が Skydive に対応しているか確認してください。",
+  "skydiveHintForbidden": "サーバーが接続を拒否しました（403）。アプリのバージョン、アカウントの権限、地域が影響している可能性があります。",
   "skydiveHintAuth": "ログインの有効期限が切れました。ブラウザーで再ログインしてください。",
   "skydiveHintRtc": "リアルタイム接続に失敗しました。プロキシを使っている場合は UDP 転送を確認してください。",
   "skydiveFrames": "{count} フレーム",

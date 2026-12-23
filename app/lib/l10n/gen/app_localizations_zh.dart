@@ -28938,7 +28938,7 @@ class L10nZh extends L10n {
   String get skydiveUnknownError => '未知错误';
 
   @override
-  String get skydiveHintPlan => '请检查套餐和地区是否支持 Skydive。';
+  String get skydiveHintForbidden => '服务器拒绝了连接（403）。可能与客户端版本、账号权限或所在地区有关。';
 
   @override
   String get skydiveHintAuth => '登录已失效，请通过浏览器重新登录。';

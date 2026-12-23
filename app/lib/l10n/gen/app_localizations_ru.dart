@@ -31629,7 +31629,8 @@ class L10nRu extends L10n {
   String get skydiveUnknownError => 'Неизвестная ошибка';
 
   @override
-  String get skydiveHintPlan => 'Проверьте, доступен ли Skydive в вашем тарифе и регионе.';
+  String get skydiveHintForbidden =>
+      'Сервер отклонил подключение (403). Возможные причины — версия приложения, права доступа к аккаунту или регион.';
 
   @override
   String get skydiveHintAuth => 'Срок входа истёк. Войдите заново через браузер.';
