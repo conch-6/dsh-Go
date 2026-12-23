@@ -183,7 +183,6 @@ internal class SkydiveStreamSession(private val context: Context) {
         val locked = runCatching { isKeyguardLocked() }.getOrDefault(false)
         if (locked) throw SessionFault("locked")
 
-        val gen = sessionGen.incrementAndGet()
         if (mode == MODE_MAIN_PRIVILEGED) {
             active = true
             activeMode = MODE_MAIN_PRIVILEGED
@@ -203,10 +202,16 @@ internal class SkydiveStreamSession(private val context: Context) {
             }
         }
 
-        // background_virtual mode
         if (Build.VERSION.SDK_INT < BackgroundPolicy.MIN_SDK) {
             throw SessionFault("displayUnsupported", "requires Android 14+")
         }
+        withSkydiveSettings(Process.myUid(), { installShellSettings(context, it) }) {
+            startBackgroundLocked(request)
+        }
+    }
+
+    private fun startBackgroundLocked(request: Bundle): Bundle {
+        val gen = sessionGen.incrementAndGet()
         val width = align16(request.getInt(Proto.SKYDIVE_WIDTH, 480).coerceIn(160, 1440))
         val height = align16(request.getInt(Proto.SKYDIVE_HEIGHT, 1056).coerceIn(160, 2160))
         val dpi = request.getInt(Proto.SKYDIVE_DPI, 240).coerceIn(160, 480)
@@ -230,7 +235,7 @@ internal class SkydiveStreamSession(private val context: Context) {
         var socketName: String? = null
         var tcpPort = -1
 
-        try {
+        return try {
             val encThread = HandlerThread("dsh-skydive-enc").apply { start() }
             encoderThread = encThread
             val encHandler = Handler(encThread.looper)
@@ -646,6 +651,8 @@ internal class SkydiveStreamSession(private val context: Context) {
             } catch (e: Throwable) {
                 lastError = e
                 runCatching { codec.release() }
+                // Changing AVC profiles cannot fix a Settings provider lookup.
+                if (e is SecurityException && e.isSkydiveSettingsFailure(Process.myUid())) throw e
             }
         }
         throw SessionFault("encoderInitFailed", lastError?.message)
