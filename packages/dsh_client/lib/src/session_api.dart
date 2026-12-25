@@ -692,10 +692,11 @@ class DshClient {
   // ---------------------------------------------------------------------------
   // History and live events
 
-  /// `session/page`: events strictly before [beforeSeq] (when given), or the
-  /// tail page ending exactly at [throughSeq]. [throughSeq] is the newest seq
-  /// you hold (the follow cursor); pass the oldest seq you hold as
-  /// [beforeSeq] to load older history.
+  /// History via `session/page` (older Hosts/relays) or `session/events`.
+  /// Events strictly before [beforeSeq] (when given), or the tail page ending
+  /// exactly at [throughSeq]. [throughSeq] is the newest seq you hold (the
+  /// follow cursor); pass the oldest seq you hold as [beforeSeq] to load older
+  /// history.
   Future<HistoryPage> history(
     String sessionId, {
     required int throughSeq,
@@ -703,17 +704,31 @@ class DshClient {
     int? maxMessages,
     TurnWindow? turnWindow,
   }) async {
-    final value = asMapOrEmpty(
-      await rpc.call('session/page', {
-        'request': {
-          'address': sessionAddressOf(sessionId),
-          'throughSeq': throughSeq,
-          'beforeSeq': ?beforeSeq,
-          'maxMessages': ?maxMessages,
-          if (turnWindow != null) 'turnWindow': turnWindow.toJson(),
-        },
-      }),
-    );
+    const legacy = 'session/page';
+    const current = 'session/events';
+    final args = <String, Object?>{
+      'request': {
+        'address': sessionAddressOf(sessionId),
+        'throughSeq': throughSeq,
+        'beforeSeq': ?beforeSeq,
+        'maxMessages': ?maxMessages,
+        if (turnWindow != null) 'turnWindow': turnWindow.toJson(),
+      },
+    };
+    // Both endpoints implement the same read/cursor contract. Older relays
+    // allow only page, so preserve that path until its absence is established.
+    // A Host denial or transport failure does not authorize another request.
+    Future<Object?> read() async {
+      if (!supportsEndpoint(legacy) && supportsEndpoint(current)) return rpc.call(current, args);
+      try {
+        return await rpc.call(legacy, args);
+      } on DshException catch (error) {
+        if (!isRemoteEndpointAbsent(error, legacy) || !supportsEndpoint(current)) rethrow;
+        return rpc.call(current, args);
+      }
+    }
+
+    final value = asMapOrEmpty(await read());
     return HistoryPage(
       asListOrEmpty(
         value['records'],
