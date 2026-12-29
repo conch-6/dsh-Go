@@ -52,8 +52,9 @@ Future<void> showModelDropdown(
         final above = spaceAbove >= 240 || spaceAbove >= spaceBelow;
         final maxHeight = math.max(150.0, math.min(380.0, above ? spaceAbove : spaceBelow));
 
-        Widget card = ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight, minWidth: width, maxWidth: width),
+        Widget card = SizedBox(
+          width: width,
+          height: maxHeight,
           child: _ModelDropdownCard(current: current, onSelected: onSelected),
         );
         card = themes.wrap(card);
@@ -88,8 +89,12 @@ class _ModelDropdownCard extends ConsumerStatefulWidget {
 }
 
 class _ModelDropdownCardState extends ConsumerState<_ModelDropdownCard> {
+  static const _rowExtent = 42.0;
+
   late ModelSelection? _selection = widget.current;
   late final TextEditingController _search = TextEditingController();
+  final ScrollController _listController = ScrollController();
+  bool _didRevealSelected = false;
 
   /// The channel being browsed; null follows the selected model's.
   String? _channel;
@@ -102,8 +107,22 @@ class _ModelDropdownCardState extends ConsumerState<_ModelDropdownCard> {
 
   @override
   void dispose() {
+    _listController.dispose();
     _search.dispose();
     super.dispose();
+  }
+
+  void _revealSelectedLater(List<ModelInfo> models) {
+    if (_didRevealSelected) return;
+    _didRevealSelected = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_listController.hasClients) return;
+      final index = models.indexWhere((m) => m.provider == _selection?.provider && m.id == _selection?.model);
+      if (index < 0) return;
+      final pos = _listController.position;
+      final target = math.max(0.0, math.min(pos.maxScrollExtent, index * _rowExtent - pos.viewportDimension / 2 + _rowExtent / 2));
+      _listController.jumpTo(target);
+    });
   }
 
   void _pickModel(ModelInfo model) {
@@ -148,10 +167,9 @@ class _ModelDropdownCardState extends ConsumerState<_ModelDropdownCard> {
 
     Widget body;
     if (catalog == null) {
-      body = catalogAsync.hasError
-          ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              child: Column(
+      body = Center(
+        child: catalogAsync.hasError
+            ? Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(l10n.viewModelLoadFailed, style: theme.textTheme.bodySmall),
@@ -160,17 +178,13 @@ class _ModelDropdownCardState extends ConsumerState<_ModelDropdownCard> {
                     child: Text(l10n.commonRetry),
                   ),
                 ],
-              ),
-            )
-          : const Padding(
-              padding: EdgeInsets.symmetric(vertical: 36),
-              child: Center(child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))),
-            );
+              )
+            : const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+      );
     } else {
       final groups = [for (final group in catalog.groups) if (group.models.isNotEmpty) group];
       if (groups.isEmpty) {
-        body = Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        body = Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -200,8 +214,9 @@ class _ModelDropdownCardState extends ConsumerState<_ModelDropdownCard> {
         final efforts = selectedModel?.efforts ?? const <ReasoningEffort>[];
         final currentEffort = _selection?.reasoningEffort ?? selectedModel?.defaultEffort ?? (efforts.isEmpty ? null : efforts.first.id);
 
+        _revealSelectedLater(models);
         body = Column(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: MainAxisSize.max,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
@@ -271,12 +286,12 @@ class _ModelDropdownCardState extends ConsumerState<_ModelDropdownCard> {
             const SizedBox(height: 6),
             Flexible(
               child: models.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
+                  ? Center(
                       child: Text(l10n.viewModelNone, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
                     )
                   : ListView.builder(
-                      shrinkWrap: true,
+                      controller: _listController,
+                      itemExtent: _rowExtent,
                       padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
                       itemCount: models.length,
                       itemBuilder: (context, i) {

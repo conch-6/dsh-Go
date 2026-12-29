@@ -74,7 +74,7 @@ void main() {
     final cardRect = tester.getRect(find.byKey(_cardKey));
     final pillRect = tester.getRect(find.byKey(const ValueKey('composer-model')));
     expect(cardRect.width, lessThanOrEqualTo(320));
-    expect(cardRect.height, lessThan(380));
+    expect(cardRect.height, lessThanOrEqualTo(380));
     expect(cardRect.bottom, lessThanOrEqualTo(pillRect.top), reason: 'dropdown sits above the composer pill');
 
     await tester.tap(find.byKey(const ValueKey('model-option-p1-m2')));
@@ -173,5 +173,56 @@ void main() {
     await pumpFrames(tester, 6);
     expect(find.byKey(_cardKey), findsOneWidget);
     expect(focusNode.hasFocus, isFalse, reason: 'opening the dropdown must not summon the keyboard');
+  });
+
+  testWidgets('dropdown keeps fixed height across channels and reveals the selected model', (tester) async {
+    usePhoneView(tester);
+    const tallCatalog = ModelCatalog(
+      defaultSelection: ModelSelection(provider: 'many', model: 'm15'),
+      routableProviders: ['many', 'tiny'],
+      groups: [
+        ProviderGroup('many', 'Many', [
+          for (var i = 0; i < 20; i++) ModelInfo(provider: 'many', id: 'm$i', name: 'Model Number $i'),
+        ]),
+        ProviderGroup('tiny', 'Tiny', [ModelInfo(provider: 'tiny', id: 't1', name: 'Only One')]),
+      ],
+      failures: [],
+    );
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: Align(
+            alignment: Alignment.bottomLeft,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: ComposerModelPill(
+                selection: const ModelSelection(provider: 'many', model: 'm15'),
+                onSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+        overrides: [
+          modelCatalogProvider.overrideWith((ref) async => tallCatalog),
+          currentModelCatalogProvider.overrideWith((ref) => tallCatalog),
+          modelListViewProvider.overrideWith((ref) => const ReadListView<ModelCatalog>(value: tallCatalog)),
+        ],
+      ),
+    );
+    await pumpFrames(tester, 4);
+    await tester.tap(find.byKey(const ValueKey('composer-model')));
+    await pumpFrames(tester, 8);
+
+    final firstRect = tester.getRect(find.byKey(_cardKey));
+    final selectedRow = find.byKey(const ValueKey('model-option-many-m15'));
+    expect(selectedRow, findsOneWidget, reason: 'selected model far down the list is scrolled into view');
+    final rowRect = tester.getRect(selectedRow);
+    expect(rowRect.top, greaterThanOrEqualTo(firstRect.top));
+    expect(rowRect.bottom, lessThanOrEqualTo(firstRect.bottom));
+
+    await tester.tap(find.text('Tiny'));
+    await pumpFrames(tester, 4);
+    final tinyRect = tester.getRect(find.byKey(_cardKey));
+    expect(tinyRect.height, firstRect.height, reason: 'card height does not change with channel model count');
   });
 }
