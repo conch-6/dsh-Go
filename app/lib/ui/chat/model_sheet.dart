@@ -31,6 +31,7 @@ import '../providers/providers_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'composer.dart';
+import 'model_dropdown.dart';
 
 /// 模型名的短写:去掉重复的厂商路径(`deepseek/deepseek-…`)和 "DeepSeek-" 前缀,连字符换空格,
 /// 首字母大写。`DeepSeek-V4-Pro` → `V4 Pro`;`deepseek/deepseek-v4.1-flash` → `V4.1 Flash`。
@@ -86,7 +87,7 @@ class ComposerModelPill extends ConsumerWidget {
     final label = effort == null ? name : '$name ${effortLabel(effort)}';
     void open() {
       Composer.prepareFooterAction(context);
-      showModelSheet(context, current: effective, onSelected: onSelected);
+      showModelDropdown(context, current: effective, onSelected: onSelected);
     }
 
     return ComposerFootPill(
@@ -190,7 +191,7 @@ class ModelChip extends ConsumerWidget {
     final scramble = AppMotion.textScramble(context);
     final em = MediaQuery.textScalerOf(context).scale(13);
     final style = theme.textTheme.labelMedium?.copyWith(fontSize: 13);
-    void open() => showModelSheet(context, current: effective, onSelected: onSelected);
+    void open() => showModelDropdown(context, current: effective, onSelected: onSelected);
     final chipLabel = scramble
         ? _ChipLabel(
             gap: 5,
