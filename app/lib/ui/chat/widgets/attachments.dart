@@ -79,11 +79,31 @@ class _AttachButtonState extends State<AttachButton> {
           decoration: keyShape == null
               ? BoxDecoration(color: fill, shape: BoxShape.circle)
               : ShapeDecoration(color: fill, shape: keyShape),
-          child: Icon(
-            _armed ? AppIcons.scrollToTop : AppIcons.add,
-            size: 22,
-            color: _armed ? scheme.onPrimaryContainer : scheme.onSurface.withValues(alpha: canAttach ? 1 : 0.38),
-          ),
+          child: switch (widget.contextFraction) {
+            final fraction? when !_armed => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      formatPercent(fraction),
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        height: 1,
+                        color: scheme.onSurface.withValues(alpha: canAttach ? 0.88 : 0.38),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            _ => Icon(
+                _armed ? AppIcons.scrollToTop : AppIcons.add,
+                size: 22,
+                color: _armed ? scheme.onPrimaryContainer : scheme.onSurface.withValues(alpha: canAttach ? 1 : 0.38),
+              ),
+          },
         ),
       ),
     );

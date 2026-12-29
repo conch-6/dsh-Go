@@ -6,6 +6,7 @@ import 'package:dsh_app/ui/chat/composer.dart';
 import 'package:dsh_app/ui/chat/widgets/attachments.dart';
 import 'package:dsh_app/ui/chat/widgets/context_ring.dart';
 import 'package:dsh_app/ui/chat/widgets/send_mode.dart';
+import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,6 +40,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(find.byType(TextField)), field);
     expect(tester.getSize(find.byType(ContextRing)), const Size(36, 36));
+    expect(find.text('34%'), findsOneWidget);
+    expect(find.byIcon(AppIcons.add), findsNothing);
+    await tester.tap(find.byType(AttachButton));
     expect(tester.getSemantics(find.bySemanticsLabel(RegExp('^添加图片或文件'))).value, '上下文已用 34%');
     semantics.dispose();
   });

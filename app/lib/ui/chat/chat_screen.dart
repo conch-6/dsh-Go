@@ -992,7 +992,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       if (ok && generate != null && mounted) ref.read(usageStatsProvider.notifier).count(UsageCount.gen);
     }
     // The send sound once it has really gone: not for a slash command, an @ pick, or a failed send.
-    if (ok) Feel.cue(Cue.send);
+    if (ok) {
+      Feel.cue(Cue.send);
+      _focus.unfocus();
+    }
     if (!ok && _sameHost(client)) _giveBack(sessionId, typed, drafts, quote: quote);
   }
 

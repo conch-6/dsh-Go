@@ -268,4 +268,37 @@ void main() {
     expect(chipRect.left, greaterThanOrEqualTo(cardRect.left));
     expect(chipRect.right, lessThanOrEqualTo(cardRect.right), reason: 'selected channel chip is scrolled into view');
   });
+
+  testWidgets('composer keeps footer row open after input unfocuses', (tester) async {
+    usePhoneView(tester);
+    final controller = TextEditingController();
+    final focusNode = FocusNode();
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: Composer(
+              controller: controller,
+              focusNode: focusNode,
+              connected: true,
+              running: false,
+              onSend: () {},
+              onStop: () {},
+              alwaysOpenFooter: true,
+              footer: const SizedBox(width: 120, height: 30, child: Text('model-pill')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await pumpFrames(tester, 4);
+    focusNode.requestFocus();
+    await pumpFrames(tester, 6);
+    final focusedHeight = tester.getRect(find.byType(Composer)).height;
+    focusNode.unfocus();
+    await pumpFrames(tester, 8);
+    expect(focusNode.hasFocus, isFalse);
+    expect(tester.getRect(find.byType(Composer)).height, closeTo(focusedHeight, 0.5));
+  });
 }
