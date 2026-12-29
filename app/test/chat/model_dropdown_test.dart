@@ -225,4 +225,47 @@ void main() {
     final tinyRect = tester.getRect(find.byKey(_cardKey));
     expect(tinyRect.height, firstRect.height, reason: 'card height does not change with channel model count');
   });
+
+  testWidgets('channel chip row auto-scrolls to the selected provider', (tester) async {
+    usePhoneView(tester);
+    final groups = [
+      for (var i = 0; i < 18; i++)
+        ProviderGroup('c$i', 'Provider Channel $i', [ModelInfo(provider: 'c$i', id: 'm$i', name: 'Model $i')]),
+    ];
+    final catalog = ModelCatalog(
+      defaultSelection: const ModelSelection(provider: 'c15', model: 'm15'),
+      routableProviders: [for (final g in groups) g.id],
+      groups: groups,
+      failures: const [],
+    );
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: Align(
+            alignment: Alignment.bottomLeft,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: ModelChip(
+                selection: const ModelSelection(provider: 'c15', model: 'm15'),
+                onSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+        overrides: [
+          modelCatalogProvider.overrideWith((ref) async => catalog),
+          currentModelCatalogProvider.overrideWith((ref) => catalog),
+          modelListViewProvider.overrideWith((ref) => ReadListView<ModelCatalog>(value: catalog)),
+        ],
+      ),
+    );
+    await pumpFrames(tester, 4);
+    await tester.tap(find.byType(ModelChip));
+    await pumpFrames(tester, 8);
+
+    final cardRect = tester.getRect(find.byKey(_cardKey));
+    final chipRect = tester.getRect(find.text('Provider Channel 15'));
+    expect(chipRect.left, greaterThanOrEqualTo(cardRect.left));
+    expect(chipRect.right, lessThanOrEqualTo(cardRect.right), reason: 'selected channel chip is scrolled into view');
+  });
 }

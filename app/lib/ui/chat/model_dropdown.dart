@@ -94,7 +94,9 @@ class _ModelDropdownCardState extends ConsumerState<_ModelDropdownCard> {
   late ModelSelection? _selection = widget.current;
   late final TextEditingController _search = TextEditingController();
   final ScrollController _listController = ScrollController();
+  final Map<String, GlobalKey> _chipKeys = {};
   bool _didRevealSelected = false;
+  String? _lastRevealedChannel;
 
   /// The channel being browsed; null follows the selected model's.
   String? _channel;
@@ -122,6 +124,16 @@ class _ModelDropdownCardState extends ConsumerState<_ModelDropdownCard> {
       final pos = _listController.position;
       final target = math.max(0.0, math.min(pos.maxScrollExtent, index * _rowExtent - pos.viewportDimension / 2 + _rowExtent / 2));
       _listController.jumpTo(target);
+    });
+  }
+
+  void _revealChannelLater(String channelId) {
+    if (_lastRevealedChannel == channelId) return;
+    _lastRevealedChannel = channelId;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final targetContext = (_chipKeys[channelId] ??= GlobalKey()).currentContext;
+      if (targetContext != null) Scrollable.ensureVisible(targetContext, alignment: 0.5);
     });
   }
 
@@ -215,6 +227,7 @@ class _ModelDropdownCardState extends ConsumerState<_ModelDropdownCard> {
         final currentEffort = _selection?.reasoningEffort ?? selectedModel?.defaultEffort ?? (efforts.isEmpty ? null : efforts.first.id);
 
         _revealSelectedLater(models);
+        _revealChannelLater(shown.id);
         body = Column(
           mainAxisSize: MainAxisSize.max,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -246,41 +259,43 @@ class _ModelDropdownCardState extends ConsumerState<_ModelDropdownCard> {
             if (groups.length > 1)
               SizedBox(
                 height: 30,
-                child: ListView.separated(
+                child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: groups.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 6),
-                  itemBuilder: (context, i) {
-                    final g = groups[i];
-                    final selected = g.id == shown.id;
-                    return Semantics(
-                      button: true,
-                      selected: selected,
-                      label: g.name,
-                      excludeSemantics: true,
-                      child: InkWell(
-                        onTap: () => setState(() => _channel = g.id),
-                        borderRadius: BorderRadius.circular(999),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 11),
-                          alignment: Alignment.center,
-                          decoration: ShapeDecoration(
-                            color: selected ? colors.primary.withValues(alpha: 0.13) : colors.onSurface.withValues(alpha: 0.05),
-                            shape: const StadiumBorder(),
-                          ),
-                          child: Text(
-                            g.name,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                              color: selected ? colors.primary : colors.onSurfaceVariant,
+                  child: Row(
+                    children: [
+                      for (final (i, g) in groups.indexed) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        Semantics(
+                          key: _chipKeys.putIfAbsent(g.id, GlobalKey.new),
+                          button: true,
+                          selected: g.id == shown.id,
+                          label: g.name,
+                          excludeSemantics: true,
+                          child: InkWell(
+                            onTap: () => setState(() => _channel = g.id),
+                            borderRadius: BorderRadius.circular(999),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 11),
+                              alignment: Alignment.center,
+                              decoration: ShapeDecoration(
+                                color: g.id == shown.id ? colors.primary.withValues(alpha: 0.13) : colors.onSurface.withValues(alpha: 0.05),
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Text(
+                                g.name,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: g.id == shown.id ? FontWeight.w600 : FontWeight.w400,
+                                  color: g.id == shown.id ? colors.primary : colors.onSurfaceVariant,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      ],
+                    ],
+                  ),
                 ),
               ),
             const SizedBox(height: 6),
