@@ -195,7 +195,7 @@ class DropdownRow extends StatelessWidget {
     final colors = theme.colorScheme;
     final hasSubtitle = subtitle != null && subtitle!.isNotEmpty;
     final glyph = leading ??
-        (icon == null ? null : Icon(icon, size: 17, color: enabled ? colors.onSurfaceVariant : colors.disabledColor));
+        (icon == null ? null : Icon(icon, size: 17, color: enabled ? colors.onSurfaceVariant : colors.onSurface.withValues(alpha: 0.38)));
 
     final children = <Widget>[
       if (glyph != null) ...[
@@ -216,7 +216,7 @@ class DropdownRow extends StatelessWidget {
                   fontSize: 13.5,
                   height: 1.3,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: enabled ? colors.onSurface : colors.disabledColor,
+                  color: enabled ? colors.onSurface : colors.onSurface.withValues(alpha: 0.38),
                 ),
               ),
             if (hasSubtitle)
