@@ -3,6 +3,7 @@
 
 import 'package:dsh_app/state/models_state.dart';
 import 'package:dsh_app/state/read_list_cache.dart';
+import 'package:dsh_app/ui/chat/composer.dart';
 import 'package:dsh_app/ui/chat/model_sheet.dart';
 import 'package:dsh_app/ui/common/sheet_title_bar.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -130,5 +131,47 @@ void main() {
     await pumpFrames(tester, 6);
     expect(picked!.reasoningEffort, 'low');
     expect(find.byKey(_cardKey), findsNothing);
+  });
+
+  testWidgets('alwaysOpenFooter shows model pill in a bottom row when empty and unfocused, tap skips keyboard', (tester) async {
+    usePhoneView(tester);
+    final controller = TextEditingController();
+    final focusNode = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focusNode.dispose);
+
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: Composer(
+              controller: controller,
+              focusNode: focusNode,
+              connected: true,
+              running: false,
+              onSend: () {},
+              onStop: () {},
+              alwaysOpenFooter: true,
+              footer: ComposerModelPill(selection: _catalog.defaultSelection, onSelected: (_) {}),
+            ),
+          ),
+        ),
+        overrides: _overrides(),
+      ),
+    );
+    await pumpFrames(tester, 8);
+
+    final pill = find.byKey(const ValueKey('composer-model'));
+    expect(pill, findsOneWidget);
+    expect(focusNode.hasFocus, isFalse);
+    final fieldRect = tester.getRect(find.byType(TextField));
+    final pillRect = tester.getRect(pill);
+    expect(fieldRect.bottom, lessThanOrEqualTo(pillRect.top + 1), reason: 'hint on top row, pill on the bottom row');
+
+    await tester.tap(pill);
+    await pumpFrames(tester, 6);
+    expect(find.byKey(_cardKey), findsOneWidget);
+    expect(focusNode.hasFocus, isFalse, reason: 'opening the dropdown must not summon the keyboard');
   });
 }

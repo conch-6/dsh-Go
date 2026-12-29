@@ -86,6 +86,8 @@ class ComposerModelPill extends ConsumerWidget {
     final name = modelShortName(effective, catalog);
     final label = effort == null ? name : '$name ${effortLabel(effort)}';
     void open() {
+      // 只弹下拉框:先把焦点从输入框拿开,不把输入法叫起来。
+      FocusManager.instance.primaryFocus?.unfocus();
       Composer.prepareFooterAction(context);
       showModelDropdown(context, current: effective, onSelected: onSelected);
     }
