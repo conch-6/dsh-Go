@@ -31,10 +31,10 @@ import '../../../state/session_search.dart' show folderLabel;
 import '../../../state/settings_state.dart';
 import '../../../state/workspaces_state.dart' show selectedWorkspaceProvider, workspaceTitle;
 import '../../plugins/native/native_empty_starters.dart';
-import '../../remote/agent_engine_bar.dart' show showAgentEngineSheet;
+import '../../remote/agent_engine_bar.dart' show showAgentEngineDropdown;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
-import '../../workspace/workspace_switcher.dart' show showWorkspaceSheet;
+import '../../workspace/workspace_switcher.dart' show showWorkspaceDropdown;
 import '../../workspace/workspaces_page.dart';
 import '../empty_actions.dart';
 import '../empty_state.dart';
@@ -133,9 +133,9 @@ class AgentEmptyState extends ConsumerWidget {
     final controls = ref.watch(agentChatControlsProvider).view;
     final modes = controls.capabilities.modes;
     final mode = modes.where((m) => m.id == controls.mode).firstOrNull?.label ?? l10n.commonDefault;
-    void pickFolder() => showWorkspaceSheet(
-      context,
-      onManage: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WorkspacesPage())),
+    void pickFolder(BuildContext chipContext) => showWorkspaceDropdown(
+      chipContext,
+      onManage: () => Navigator.of(chipContext).push(MaterialPageRoute<void>(builder: (_) => const WorkspacesPage())),
     );
     final options = Wrap(
       alignment: DshThemeStyle.of(context).emptyState.layout == ThemeEmptyLayout.editorial
@@ -146,12 +146,14 @@ class AgentEmptyState extends ConsumerWidget {
       children: [
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 190),
-          child: SetupItem(
-            icon: AppIcons.engine,
-            label: label,
-            semanticsLabel: '${l10n.agentBackendGroup}: $label',
-            onTapHint: l10n.viewNewChatChange,
-            onTap: () => showAgentEngineSheet(context),
+          child: Builder(
+            builder: (chipContext) => SetupItem(
+              icon: AppIcons.engine,
+              label: label,
+              semanticsLabel: '${l10n.agentBackendGroup}: $label',
+              onTapHint: l10n.viewNewChatChange,
+              onTap: () => showAgentEngineDropdown(chipContext),
+            ),
           ),
         ),
         if (modes.isNotEmpty)
@@ -167,12 +169,14 @@ class AgentEmptyState extends ConsumerWidget {
           ),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 190),
-          child: SetupItem(
-            icon: AppIcons.folder,
-            label: folder,
-            semanticsLabel: l10n.viewEmptyWorkspace(folder),
-            onTapHint: l10n.viewEmptySwitchWorkspace,
-            onTap: pickFolder,
+          child: Builder(
+            builder: (chipContext) => SetupItem(
+              icon: AppIcons.folder,
+              label: folder,
+              semanticsLabel: l10n.viewEmptyWorkspace(folder),
+              onTapHint: l10n.viewEmptySwitchWorkspace,
+              onTap: () => pickFolder(chipContext),
+            ),
           ),
         ),
       ],
@@ -199,6 +203,7 @@ class AgentEmptyState extends ConsumerWidget {
                       ))
               : const [],
           tips: tips(l10n, backendId),
+          showTips: false,
           onSuggestion: (suggestion) => onSuggestion(suggestion.prompt),
         ),
       ),

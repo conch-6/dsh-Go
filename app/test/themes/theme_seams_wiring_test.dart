@@ -435,7 +435,7 @@ void main() {
     await _pump(
       tester,
       _pack,
-      ChatEmptyState(connected: true, onSuggestion: (_) {}, workspace: '项目', onWorkspace: () {}, tips: const ['提示']),
+      ChatEmptyState(connected: true, onSuggestion: (_) {}, workspace: '项目', onWorkspace: (_) {}, tips: const ['提示']),
     );
     expect(find.text('见字如面'), findsOneWidget);
     expect(find.text('落笔吧'), findsOneWidget);

@@ -201,7 +201,7 @@ void main() {
             connected: !failed,
             onSuggestion: (_) {},
             workspace: failed ? null : '项目',
-            onWorkspace: () {},
+            onWorkspace: (_) {},
             onReconnect: failed ? () {} : null,
           ),
         );
@@ -408,7 +408,7 @@ void main() {
       var opened = 0;
       await _pumpState(
         tester,
-        ChatEmptyState(connected: true, onSuggestion: (_) {}, workspace: '项目', onWorkspace: () => opened++),
+        ChatEmptyState(connected: true, onSuggestion: (_) {}, workspace: '项目', onWorkspace: (_) => opened++),
       );
       final semantics = tester.getSemantics(_pill('在「项目」中'));
       expect(semantics.label, '在「项目」中');

@@ -103,7 +103,7 @@ import '../shell/drawer/folder_sheets.dart';
 import '../terminal/terminal_open.dart';
 import '../theme/theme.dart';
 import '../wallpaper/wallpaper_backdrop.dart';
-import '../workspace/workspace_switcher.dart' show showWorkspaceSheet;
+import '../workspace/workspace_switcher.dart' show showWorkspaceDropdown;
 import '../workspace/workspaces_page.dart';
 import 'balance_widgets.dart';
 import 'chat_chrome.dart';
@@ -1305,7 +1305,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   // ---------------------------------------------------------------------------
   // 附件
 
-  Future<void> _attach() async {
+  Future<void> _attach({BuildContext? anchorContext}) async {
     final room = maxAttachments - _drafts.length;
     final client = ref.read(activeConnectionProvider).value?.client;
     // A draft or connection that changes away and back still retires this pick.
@@ -1330,6 +1330,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       final usage = sessionId == null ? null : ref.read(sessionUsageProvider(sessionId));
       final choice = await showPlusPanel(
         context,
+        anchorContext: anchorContext,
         files: canStageFiles(ref.read(activeConnectionProvider).value, ref.read(activeHostProvider)),
         sessionId: sessionId,
         contextUse: (fraction: usage?.contextFraction, used: usage?.contextTokens, window: usage?.contextWindow),
@@ -2323,6 +2324,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                   connecting: connAsync.isLoading,
                                   starting: starting,
                                   tidying: tidying,
+                                  showTips: false,
                                   idle: idle ?? (conn != null && !conn.hasDsh ? _noDshAction(host) : null),
                                   onReconnect: connAsync.hasError && !connAsync.isLoading && !failureCard
                                       ? _reconnect
@@ -2341,8 +2343,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                       : inHostDefault
                                       ? context.l10n.viewEmptyHostDefaultDirectory
                                       : null,
-                                  onWorkspace: () => showWorkspaceSheet(
-                                    context,
+                                  onWorkspace: (chipContext) => showWorkspaceDropdown(
+                                    chipContext,
                                     onManage: () =>
                                         Navigator.of(context)
                                             .push(MaterialPageRoute<void>(builder: (_) => const WorkspacesPage())),
@@ -2738,10 +2740,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                           hasAttachments: _drafts.isNotEmpty,
                           leading: TextFieldTapRegion(
                             groupId: _composerGroup,
-                            child: AttachButton(
-                              onPressed: connected ? _attach : null,
-                              onExpand: _creating == null && _syncWait == null ? () => _setDraftEditor(true) : null,
-                              contextFraction: contextFraction,
+                            child: Builder(
+                              builder: (btnContext) => AttachButton(
+                                onPressed: connected ? () => _attach(anchorContext: btnContext) : null,
+                                onExpand: _creating == null && _syncWait == null ? () => _setDraftEditor(true) : null,
+                                contextFraction: contextFraction,
+                              ),
                             ),
                           ),
                           keyboardInset: MediaQuery.viewInsetsOf(context).bottom,

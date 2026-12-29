@@ -18,13 +18,11 @@ import '../../state/agent_backend_state.dart';
 import '../../state/agent_known_state.dart';
 import '../../state/agent_live_state.dart';
 import '../chat/agent/agent_mark.dart';
-import '../common/app_sheet.dart';
+import '../common/anchor_dropdown.dart';
 import '../common/pressable.dart';
-import '../common/sheet_title_bar.dart';
 import '../common/status_chip.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import 'agent_backend_section.dart';
 import 'agent_sign_in_page.dart';
 import 'agents_page.dart';
 import 'channels/agent_route_chip.dart';
@@ -182,23 +180,74 @@ class _EngineCapsule extends StatelessWidget {
   }
 }
 
-/// The same choice from a new chat: the host sheet's 「Agent 引擎」 group on
-/// its own.
-Future<void> showAgentEngineSheet(BuildContext context) => showAppSheet<void>(
-  context,
-  isScrollControlled: true,
-  builder: (sheet) => SafeArea(
-    top: false,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: SheetTitleBar.inset + 4),
-          child: SheetTitleBar(sheet.l10n.agentsPick),
-        ),
-        const AgentBackendSection(title: false),
-      ],
-    ),
-  ),
-);
+/// The same choice from a new chat: a small dropdown anchored to its chip.
+Future<void> showAgentEngineDropdown(BuildContext context) {
+  return showAnchorDropdown<void>(
+    context,
+    width: 252,
+    maxHeight: 340,
+    builder: (_) => _EngineDropdown(outerContext: context),
+  );
+}
+
+class _EngineDropdown extends ConsumerWidget {
+  const _EngineDropdown({required this.outerContext});
+
+  final BuildContext outerContext;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final choice = ref.watch(agentBackendChoiceProvider);
+    final options = resolveAgentEngineOptions(
+      known: ref.watch(knownAgentsProvider),
+      dshLabel: l10n.agentBackendDsh,
+      hasNativeDsh: ref.watch(activeHostHasNativeDshProvider),
+    );
+    final shown = options.isEmpty
+        ? [AgentEngineOption(backendId: null, iconId: 'dsh', label: l10n.agentBackendDsh)]
+        : options;
+
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DropdownTitleBar(l10n.agentsPick),
+          const SizedBox(height: 4),
+          for (final option in shown)
+            DropdownRow(
+              leading: AgentGlyph(id: option.iconId, label: option.label, size: 18),
+              title: option.label,
+              selected: choice == option.backendId,
+              chevron: option.signInMissing && option.backendId != null,
+              onTap: () {
+                final navigator = Navigator.of(context, rootNavigator: true);
+                navigator.pop();
+                if (option.signInMissing && option.backendId != null) {
+                  if (outerContext.mounted) {
+                    unawaited(Navigator.of(outerContext).push(AgentSignInPage.route(option.backendId!, choose: true)));
+                  }
+                } else {
+                  unawaited(ref.read(agentBackendChoiceProvider.notifier).select(option.backendId));
+                }
+              },
+            ),
+          const DropdownDivider(),
+          DropdownRow(
+            icon: AppIcons.configure,
+            title: l10n.agentsManage,
+            chevron: true,
+            onTap: () {
+              Navigator.of(context, rootNavigator: true).pop();
+              if (outerContext.mounted) {
+                unawaited(Navigator.of(outerContext).push(AgentsPage.route()));
+              }
+            },
+          ),
+          const SizedBox(height: 4),
+        ],
+      ),
+    );
+  }
+}

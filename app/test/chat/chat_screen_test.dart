@@ -269,7 +269,7 @@ void main() {
               onSuggestion: (_) {},
               suggestions: const [],
               workspace: failed ? null : '项目',
-              onWorkspace: () {},
+              onWorkspace: (_) {},
               onReconnect: failed ? () {} : null,
             ),
           ),
@@ -287,7 +287,7 @@ void main() {
     expect(await gap(true), closeTo(await gap(false), 0.1));
   });
 
-  testWidgets('relay attachment menu keeps two equal targets', (tester) async {
+  testWidgets('relay attachment dropdown keeps two equal stacked rows', (tester) async {
     usePhoneView(tester);
     await tester.pumpWidget(
       testApp(
@@ -306,7 +306,8 @@ void main() {
     final left = tester.getRect(album);
     final right = tester.getRect(camera);
     expect(left.width, right.width);
-    expect(left.left, closeTo(390 - right.right, 0.1));
+    expect(left.width, lessThan(300));
+    expect(left.top, lessThan(right.top));
   });
 
   group('direct question answers', () {

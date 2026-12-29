@@ -11,19 +11,19 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../remote/agent_engine_bar.dart' show showAgentEngineSheet;
+import '../remote/agent_engine_bar.dart' show showAgentEngineDropdown;
 import '../../l10n/l10n.dart';
 import '../../runtime/runtime_state.dart';
-import '../../state/agent_backend_state.dart' show agentBackendsConnectionProvider;
+import '../../state/agent_backend_state.dart'
+    show agentBackendsConnectionProvider, agentBackendChoiceProvider, activeHostHasNativeDshProvider;
+import '../../state/agent_known_state.dart' show resolveAgentEngineOptions, knownAgentsProvider;
 import '../../state/connection_state.dart';
 import '../../state/features_state.dart';
 import '../../state/models_state.dart' show modelSelectionScopeProvider;
 import '../../state/new_chat_modes.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
 import '../../state/settings_state.dart';
-import '../common/app_sheet.dart';
-import '../common/list_page_row.dart';
-import '../common/sheet_title_bar.dart';
+import '../common/anchor_dropdown.dart';
 import '../features/feature_format.dart';
 import '../features/permission_page.dart' show confirmPermission;
 import '../theme/app_icons.dart';
@@ -124,17 +124,31 @@ class NewChatOptions extends ConsumerWidget {
       permissionLabel = permissionName(permission, hostName);
     }
 
-    Widget item(Key key, IconData icon, String label, String name, VoidCallback onTap) => ConstrainedBox(
-      key: key,
-      constraints: const BoxConstraints(maxWidth: _itemMaxWidth),
-      child: SetupItem(
-        icon: icon,
-        label: label,
-        semanticsLabel: '$name: $label',
-        onTapHint: l10n.viewNewChatChange,
-        onTap: onTap,
-      ),
+    final engineChoice = ref.watch(agentBackendChoiceProvider);
+    final engineOptions = resolveAgentEngineOptions(
+      known: ref.watch(knownAgentsProvider),
+      dshLabel: l10n.agentBackendDsh,
+      hasNativeDsh: ref.watch(activeHostHasNativeDshProvider),
     );
+    var engineLabel = l10n.agentBackendDsh;
+    for (final option in engineOptions) {
+      if (option.backendId == engineChoice) engineLabel = option.label;
+    }
+
+    Widget item(Key key, IconData icon, String label, String name, void Function(BuildContext chipContext) onTap) =>
+        ConstrainedBox(
+          key: key,
+          constraints: const BoxConstraints(maxWidth: _itemMaxWidth),
+          child: Builder(
+            builder: (chipContext) => SetupItem(
+              icon: icon,
+              label: label,
+              semanticsLabel: '$name: $label',
+              onTapHint: l10n.viewNewChatChange,
+              onTap: () => onTap(chipContext),
+            ),
+          ),
+        );
 
     final items = <Widget>[
       // Which engine the chat runs on, where this Host can run agents. Asked
@@ -143,9 +157,9 @@ class NewChatOptions extends ConsumerWidget {
         item(
           const ValueKey('new-chat-engine'),
           AppIcons.engine,
-          l10n.agentBackendDsh,
+          engineLabel,
           l10n.agentBackendGroup,
-          () => unawaited(showAgentEngineSheet(context)),
+          (chipContext) => unawaited(showAgentEngineDropdown(chipContext)),
         ),
       if (presets.length > 1 && shownPreset != null)
         item(
@@ -153,7 +167,7 @@ class NewChatOptions extends ConsumerWidget {
           presetIcon(shownPreset.id),
           agentPresetName(shownPreset),
           l10n.featuresAgentPresets,
-          () => unawaited(_pickPreset(context, ref)),
+          (chipContext) => unawaited(_pickPreset(chipContext, ref)),
         ),
       if (permissionLabel != null)
         item(
@@ -161,10 +175,16 @@ class NewChatOptions extends ConsumerWidget {
           AppIcons.permissions,
           permissionLabel,
           l10n.featuresPermissions,
-          () => unawaited(_pickPermission(context, ref)),
+          (chipContext) => unawaited(_pickPermission(chipContext, ref)),
         ),
       if (folderLabel != null && onFolder != null)
-        item(const ValueKey('new-chat-folder'), AppIcons.folder, folderLabel!, l10n.viewNewChatFolder, onFolder!),
+        item(
+          const ValueKey('new-chat-folder'),
+          AppIcons.folder,
+          folderLabel!,
+          l10n.viewNewChatFolder,
+          (_) => onFolder!(),
+        ),
     ];
     if (items.isEmpty) return const SizedBox.shrink();
     // The editorial empty state is set left; a centred second line would step off its left line.
@@ -185,10 +205,11 @@ class NewChatOptions extends ConsumerWidget {
     final fallback = defaultPreset(presets);
     if (presets.isEmpty || fallback == null) return;
     final selected = ref.read(pendingNewChatModesProvider).preset ?? fallback.id;
-    final pick = await showAppSheet<String>(
+    final pick = await showAnchorDropdown<String>(
       context,
-      isScrollControlled: true,
-      builder: (sheet) => _ChoiceSheet(
+      width: 268,
+      maxHeight: 340,
+      builder: (sheet) => _ChoiceDropdown(
         title: sheet.l10n.viewNewChatPresetTitle,
         rows: [
           for (final preset in presets)
@@ -215,10 +236,11 @@ class NewChatOptions extends ConsumerWidget {
     if (state == null || state.options.isEmpty) return;
     final fallback = _readEffectivePermission(ref, state);
     final selected = ref.read(pendingNewChatModesProvider).permission ?? fallback;
-    final pick = await showAppSheet<String>(
+    final pick = await showAnchorDropdown<String>(
       context,
-      isScrollControlled: true,
-      builder: (sheet) => _ChoiceSheet(
+      width: 276,
+      maxHeight: 360,
+      builder: (sheet) => _ChoiceDropdown(
         title: sheet.l10n.viewNewChatPermissionTitle,
         rows: [
           for (final option in state.options)
@@ -261,9 +283,10 @@ class _Choice {
   final bool enabled;
 }
 
-/// One short list to pick from: the rows, a check on the selected one.
-class _ChoiceSheet extends StatelessWidget {
-  const _ChoiceSheet({required this.title, required this.rows, required this.selected});
+/// One compact dropdown list to pick from: small header, tight rows, a check on
+/// the selected one.
+class _ChoiceDropdown extends StatelessWidget {
+  const _ChoiceDropdown({required this.title, required this.rows, required this.selected});
 
   final String title;
   final List<_Choice> rows;
@@ -271,38 +294,25 @@ class _ChoiceSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SafeArea(
-      top: false,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SheetTitleBar(title),
-              SheetGroup(
-                margin: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
-                children: [
-                  for (final row in rows)
-                    ListPageRow(
-                      icon: row.icon,
-                      title: row.title,
-                      subtitle: row.subtitle,
-                      subtitleMaxLines: 2,
-                      meta: row.meta,
-                      trailing: row.value == selected
-                          ? Icon(AppIcons.selected, size: 20, color: scheme.primary)
-                          : const SizedBox(width: 20),
-                      onTap: row.enabled ? () => Navigator.of(context).pop(row.value) : null,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 4),
-            ],
-          ),
-        ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(top: 4, bottom: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DropdownTitleBar(title),
+          const SizedBox(height: 2),
+          for (final row in rows)
+            DropdownRow(
+              icon: row.icon,
+              title: row.title,
+              subtitle: row.subtitle,
+              meta: row.meta,
+              selected: row.value == selected,
+              enabled: row.enabled,
+              onTap: row.enabled ? () => Navigator.of(context, rootNavigator: true).pop(row.value) : null,
+            ),
+        ],
       ),
     );
   }

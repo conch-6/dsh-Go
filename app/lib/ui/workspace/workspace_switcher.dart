@@ -13,6 +13,7 @@ import '../../state/connection_state.dart';
 import '../../state/drawer_view_state.dart';
 import '../../state/sessions_state.dart';
 import '../../state/workspaces_state.dart';
+import '../common/anchor_dropdown.dart';
 import '../common/app_sheet.dart';
 import '../common/empty_view.dart';
 import '../common/list_page_row.dart';
@@ -117,6 +118,171 @@ Future<void> showWorkspaceSheet(BuildContext context, {required VoidCallback onM
       onManage();
     case null:
       break;
+  }
+}
+
+/// 欢迎页工作区胶囊的小下拉框:全部对话、各工作区、添加和管理。
+Future<void> showWorkspaceDropdown(BuildContext context, {required VoidCallback onManage}) async {
+  final action = await showAnchorDropdown<_SheetAction>(
+    context,
+    width: 276,
+    maxHeight: 360,
+    builder: (_) => const _WorkspaceDropdown(),
+  );
+  if (!context.mounted) return;
+  switch (action) {
+    case _SheetAction.add:
+      await addWorkspace(context);
+    case _SheetAction.manage:
+      onManage();
+    case null:
+      break;
+  }
+}
+
+class _WorkspaceDropdown extends ConsumerStatefulWidget {
+  const _WorkspaceDropdown();
+
+  @override
+  ConsumerState<_WorkspaceDropdown> createState() => _WorkspaceDropdownState();
+}
+
+class _WorkspaceDropdownState extends ConsumerState<_WorkspaceDropdown> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final workspaces = ref.watch(workspacesProvider.select((s) => s.workspaces));
+    final searchable = workspaces.length >= 5 || _search.text.isNotEmpty;
+    final query = _search.text.trim().toLowerCase();
+    var sections = ref.watch(workspaceSectionsProvider);
+    final selected = ref.watch(selectedWorkspaceProvider)?.workspaceId;
+    final counts = ref.watch(workspaceCountsProvider);
+    final total = ref.watch(sessionsProvider.select((s) => s.value?.length ?? 0));
+    final prefs = ref.read(workspacePrefsProvider.notifier);
+
+    if (query.isNotEmpty) {
+      final groups = ref.watch(workspacePrefsProvider.select((p) => p.groups));
+      bool matches(String? text) => text?.toLowerCase().contains(query) ?? false;
+      final filtered = <WorkspaceSection>[];
+      for (final section in sections) {
+        final items = [
+          for (final w in section.items)
+            if (matches(workspaceTitle(w)) || matches(w.path) || matches(groups[w.workspaceId])) w,
+        ];
+        if (items.isNotEmpty) filtered.add(WorkspaceSection(section.kind, section.title, items));
+      }
+      sections = filtered;
+    }
+
+    void pick(String? id) {
+      prefs.select(id);
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownTitleBar(l10n.remoteWorkspace),
+        if (searchable)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+            child: SizedBox(
+              height: 34,
+              child: TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: MaterialLocalizations.of(context).searchFieldLabel,
+                  hintStyle: TextStyle(fontSize: 12.5, color: theme.colorScheme.onSurfaceVariant),
+                  filled: true,
+                  fillColor: theme.colorScheme.onSurface.withValues(alpha: 0.05),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Flexible(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.only(top: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (query.isEmpty)
+                  DropdownRow(
+                    icon: AppIcons.conversations,
+                    title: l10n.remoteWorkspaceAllChats,
+                    meta: total == 0 ? null : '$total',
+                    selected: selected == null,
+                    onTap: () => pick(null),
+                  )
+                else if (sections.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      l10n.botsNoResults,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                for (final section in sections) ...[
+                  if (sections.length > 1 && section.title != null && section.title!.isNotEmpty)
+                    DropdownGroupLabel(section.title!),
+                  for (final w in section.items)
+                    DropdownRow(
+                      icon: AppIcons.workspace,
+                      title: workspaceTitle(w),
+                      meta: (counts[w.workspaceId] ?? 0) == 0 ? null : '${counts[w.workspaceId]}',
+                      selected: selected == w.workspaceId,
+                      onTap: () => pick(w.workspaceId),
+                      onLongPress: feelPress(() => showWorkspaceActions(context, w)),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const DropdownDivider(),
+        DropdownRow(
+          icon: AppIcons.newFolder,
+          title: l10n.remoteWorkspaceAdd,
+          onTap: () => Navigator.of(context, rootNavigator: true).pop(_SheetAction.add),
+        ),
+        if (workspaces.isNotEmpty)
+          DropdownRow(
+            icon: AppIcons.configure,
+            title: l10n.remoteWorkspaceManage,
+            chevron: true,
+            onTap: () => Navigator.of(context, rootNavigator: true).pop(_SheetAction.manage),
+          ),
+        const SizedBox(height: 6),
+      ],
+    );
   }
 }
 

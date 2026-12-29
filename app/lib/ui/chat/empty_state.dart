@@ -210,6 +210,7 @@ class ChatEmptyState extends StatelessWidget {
     this.options,
     this.tips,
     this.tipStart,
+    this.showTips = true,
     this.hero,
     this.title,
     this.subtitle,
@@ -237,8 +238,8 @@ class ChatEmptyState extends StatelessWidget {
   /// The workspace the new conversation starts in (null: the default).
   final String? workspace;
 
-  /// Switches [workspace].
-  final VoidCallback? onWorkspace;
+  /// Switches [workspace]; receives the chip's own context to anchor a dropdown.
+  final void Function(BuildContext chipContext)? onWorkspace;
 
   /// The new conversation's options (folder, preset, permissions), one row of
   /// quiet chips under the workspace chip. Shown only while connected.
@@ -249,6 +250,9 @@ class ChatEmptyState extends StatelessWidget {
 
   /// The first tip shown (tests); defaults to a random one.
   final int? tipStart;
+
+  /// Off on the welcome screen where the tip line is hidden.
+  final bool showTips;
 
   /// Another page's own head (an external agent's mark) in place of the
   /// theme's: shown whatever the theme's hero style, and kept while the pet
@@ -349,12 +353,14 @@ class ChatEmptyState extends StatelessWidget {
         ? ConstrainedBox(
             key: const ValueKey('workspace'),
             constraints: const BoxConstraints(maxWidth: 280),
-            child: QuietChip(
-              icon: AppIcons.workspace,
-              label: l10n.viewEmptyWorkspace(workspace!),
-              trailing: onWorkspace == null ? null : AppIcons.expand,
-              onTap: onWorkspace,
-              onTapHint: l10n.viewEmptySwitchWorkspace,
+            child: Builder(
+              builder: (chipContext) => QuietChip(
+                icon: AppIcons.workspace,
+                label: l10n.viewEmptyWorkspace(workspace!),
+                trailing: onWorkspace == null ? null : AppIcons.expand,
+                onTap: onWorkspace == null ? null : () => onWorkspace!(chipContext),
+                onTapHint: l10n.viewEmptySwitchWorkspace,
+              ),
             ),
           )
         : null;
@@ -582,7 +588,7 @@ class ChatEmptyState extends StatelessWidget {
     children: [
       if (suggestions.isNotEmpty)
         SuggestionCards(suggestions: suggestions, enabled: connected, onSuggestion: onSuggestion, firstIndex: order),
-      if (connected && tipList.isNotEmpty) ...[
+      if (showTips && connected && tipList.isNotEmpty) ...[
         SizedBox(height: isDesktop ? 10 : tipGap),
         FadeSlideIn(
           index: order + suggestions.length,

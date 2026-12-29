@@ -1,18 +1,7 @@
-// The composer's ＋ panel: the attachment tiles (相册 · 拍照 · 文件, and 生成 where the host can
-// generate), then what applies to this conversation (本对话: permissions and
-// plan mode) and, while phone control is on, how it confirms.
-//
-// ```
-//                  ───
-//  ╭──────╮  ╭──────╮  ╭──────╮  ╭──────╮
-//  │ 相册 │  │ 拍照 │  │ 文件 │  │ 生成 │     equal, 8 apart, 16 from the sides
-//  ╰──────╯  ╰──────╯  ╰──────╯  ╰──────╯
-//   本对话
-//  ╭────────────────────────────────────╮   card edges = the tiles' edges
-//  │ 权限               工作区内修改  › │
-//  │ 计划模式                     [○  ] │
-//  ╰────────────────────────────────────╯
-// ```
+// The composer's ＋ dropdown: anchored above the ＋ key, compact rows for the
+// attachment sources (相册 · 拍照 · 文件, and 生成 where the host can generate),
+// then what applies to this conversation (本对话: permissions and plan mode)
+// and, while phone control is on, how it confirms.
 
 import 'dart:async';
 
@@ -34,6 +23,7 @@ import '../../../state/phone_state.dart';
 import '../../../state/session_modes.dart';
 import '../../../state/settings_state.dart';
 import '../../../state/system_actions_state.dart';
+import '../../common/anchor_dropdown.dart';
 import '../../common/app_sheet.dart';
 import '../../common/list_page_row.dart';
 import '../../common/risk_notice.dart';
@@ -43,10 +33,10 @@ import '../../features/feature_format.dart';
 import '../../features/permission_page.dart' show confirmPermission, writePermissionDefault;
 import '../../phone/phone_control_screen.dart' show PhoneConfirmModeText;
 import '../../phone/system_actions_page.dart';
-import '../../session/conversation_overview.dart' show PanelContextRow;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../new_chat_options.dart' show effectiveNewChatPermission;
+import '../usage_sheet.dart' show formatPercent;
 
 /// Where a picked attachment comes from.
 enum AttachSource { gallery, camera, files }
@@ -83,22 +73,11 @@ final class NativeToolChoice extends PlusChoice {
   final NativeAction action;
 }
 
-/// The panel's measured geometry; `test/chat/plus_panel_test.dart` checks it.
-abstract final class PlusPanelMetrics {
-  /// Panel edge → first / last tile, and → the cards below.
-  static const side = 16.0;
-
-  /// Between tiles.
-  static const gap = 8.0;
-
-  /// The tile's coloured square.
-  static const square = 60.0;
-}
-
 /// How much of the conversation's context window is used.
 typedef ContextUse = ({double? fraction, int? used, int? window});
 
-/// The ＋ panel. [files] false (DSH Remote stages no files) leaves 文件 out;
+/// The ＋ dropdown. [anchorContext] is the ＋ key's own context (defaults to
+/// [context]). [files] false (DSH Remote stages no files) leaves 文件 out;
 /// [generate] adds 生成; [call] adds 语音通话; [sessionId] adds 本对话 (a new
 /// chat has no conversation to set yet), and [contextUse] how full its context
 /// is. [dsh] false (an external agent's chat) leaves out DSH-only phone control
@@ -106,6 +85,7 @@ typedef ContextUse = ({double? fraction, int? used, int? window});
 /// [backend] when a host bridge is available.
 Future<PlusChoice?> showPlusPanel(
   BuildContext context, {
+  BuildContext? anchorContext,
   bool files = true,
   bool generate = false,
   bool call = false,
@@ -114,22 +94,20 @@ Future<PlusChoice?> showPlusPanel(
   bool dsh = true,
   String backend = 'dsh',
 }) {
-  return showAppSheet<PlusChoice>(
-    context,
-    isScrollControlled: true,
-    builder: (sheet) => SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        child: SheetNavigator(
-          root: (_) => _PlusRoot(
-            files: files,
-            generate: generate,
-            call: call,
-            sessionId: sessionId,
-            contextUse: contextUse,
-            dsh: dsh,
-            backend: backend,
-          ),
+  return showAnchorDropdown<PlusChoice>(
+    anchorContext ?? context,
+    width: 264,
+    maxHeight: 390,
+    builder: (_) => SingleChildScrollView(
+      child: SheetNavigator(
+        root: (_) => _PlusRoot(
+          files: files,
+          generate: generate,
+          call: call,
+          sessionId: sessionId,
+          contextUse: contextUse,
+          dsh: dsh,
+          backend: backend,
         ),
       ),
     ),
@@ -181,48 +159,47 @@ class _PlusRoot extends ConsumerWidget {
       if (generate) (const GenerateChoice(), AppIcons.generateMedia, l10n.mediaGenerateTile, 6),
       if (call) (const CallChoice(), AppIcons.call, l10n.speechCallTile, 1),
     ];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(PlusPanelMetrics.side, 4, PlusPanelMetrics.side, 0),
-          child: Row(
-            spacing: PlusPanelMetrics.gap,
-            children: [
-              for (final (choice, icon, label, tint) in tiles)
-                Expanded(
-                  child: PlusTile(icon: icon, label: label, tint: tint, onTap: () => Navigator.pop(context, choice)),
-                ),
-            ],
-          ),
-        ),
-        _PluginTools(dsh: dsh, backend: backend),
-        if (sessionId != null || contextUse.fraction != null) ...[
-          const SizedBox(height: 16),
-          _ThisChatCard(sessionId: sessionId, contextUse: contextUse),
+    final hasThisChat = sessionId != null || contextUse.fraction != null;
+    final showSystemActions =
+        dsh && ref.watch(operatingSystemProvider) == 'ohos' && ref.watch(systemActionsProvider.select((s) => s.enabled));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (choice, icon, label, tint) in tiles)
+            PlusTile(
+              icon: icon,
+              label: label,
+              tint: tint,
+              onTap: () => Navigator.of(context, rootNavigator: true).pop(choice),
+            ),
+          _PluginTools(dsh: dsh, backend: backend),
+          if (hasThisChat) ...[
+            const DropdownDivider(),
+            _ThisChatCard(sessionId: sessionId, contextUse: contextUse),
+          ],
+          if (phoneOn) ...[
+            const DropdownDivider(),
+            const _PhoneCard(),
+          ],
+          if (showSystemActions) ...[
+            const DropdownDivider(),
+            const _SystemActionsCard(),
+          ],
         ],
-        if (phoneOn) ...[const SizedBox(height: 24), const _PhoneCard()],
-        if (dsh &&
-            ref.watch(operatingSystemProvider) == 'ohos' &&
-            ref.watch(systemActionsProvider.select((s) => s.enabled))) ...[
-          const SizedBox(height: 24),
-          const _SystemActionsCard(),
-        ],
-        const SizedBox(height: 20),
-      ],
+      ),
     );
   }
 }
 
-/// Plugins' tools on the attachment tiles' grid, four to a row; nothing without any.
+/// Plugins' tools as extra dropdown rows; nothing without any.
 class _PluginTools extends ConsumerWidget {
   const _PluginTools({required this.dsh, required this.backend});
 
   final bool dsh;
   final String backend;
-
-  static const _perRow = 4;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -232,27 +209,18 @@ class _PluginTools extends ConsumerWidget {
     if (tools.isEmpty) return const SizedBox.shrink();
     return Padding(
       key: const ValueKey('plus-plugin-tools'),
-      padding: const EdgeInsets.fromLTRB(PlusPanelMetrics.side, 16, PlusPanelMetrics.side, 0),
+      padding: const EdgeInsets.only(top: 4),
       child: Column(
-        spacing: PlusPanelMetrics.gap,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var start = 0; start < tools.length; start += _perRow)
-            Row(
-              spacing: PlusPanelMetrics.gap,
-              children: [
-                for (var i = start; i < start + _perRow; i++)
-                  Expanded(
-                    child: i < tools.length
-                        ? PlusTile(
-                            key: ValueKey('plus-tool|${tools[i].package}|${tools[i].id}'),
-                            icon: tools[i].icon ?? AppIcons.plugin,
-                            label: tools[i].label,
-                            tint: 1,
-                            onTap: () => Navigator.pop(context, NativeToolChoice(tools[i])),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-              ],
+          for (final tool in tools)
+            PlusTile(
+              key: ValueKey('plus-tool|${tool.package}|${tool.id}'),
+              icon: tool.icon ?? AppIcons.plugin,
+              label: tool.label,
+              tint: 1,
+              onTap: () => Navigator.of(context, rootNavigator: true).pop(NativeToolChoice(tool)),
             ),
         ],
       ),
@@ -260,8 +228,7 @@ class _PluginTools extends ConsumerWidget {
   }
 }
 
-/// One attachment tile: a 60 coloured square and its name, the whole tile
-/// the tap target.
+/// One compact attachment row: icon and name, the whole row the tap target.
 class PlusTile extends StatelessWidget {
   const PlusTile({super.key, required this.icon, required this.label, required this.tint, required this.onTap});
 
@@ -272,41 +239,22 @@ class PlusTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = DshColors.of(context);
-    final bg = colors.identity[tint % colors.identity.length];
-    final fg = colors.onIdentity[tint % colors.onIdentity.length];
     return Semantics(
       button: true,
       label: label,
       onTap: onTap,
       excludeSemantics: true,
-      child: InkWell(
+      child: DropdownRow(
+        icon: icon,
+        title: label,
         onTap: onTap,
-        customBorder: AppShape.card,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: PlusPanelMetrics.square,
-                height: PlusPanelMetrics.square,
-                decoration: ShapeDecoration(color: bg, shape: Squircle.border(AppShape.lg)),
-                child: Icon(icon, size: 26, color: fg),
-              ),
-              const SizedBox(height: 8),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelLarge),
-            ],
-          ),
-        ),
       ),
     );
   }
 }
 
-/// 本对话: how full the context is, and for a DSH session the preset (opens its
-/// page) and plan mode.
+/// 本对话: how full the context is, and for a DSH session permissions and plan
+/// mode, as compact rows without a nested card.
 class _ThisChatCard extends ConsumerWidget {
   const _ThisChatCard({required this.sessionId, required this.contextUse});
 
@@ -318,30 +266,32 @@ class _ThisChatCard extends ConsumerWidget {
     final l10n = context.l10n;
     final sessionId = this.sessionId;
     final preset = sessionId == null ? null : ref.watch(sessionModesProvider(sessionId).select((m) => m.preset));
-    return ListPageCard(
-      title: l10n.nearbyThisChat,
-      margin: const EdgeInsets.symmetric(horizontal: PlusPanelMetrics.side),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        DropdownGroupLabel(l10n.nearbyThisChat),
         if (contextUse.fraction case final fraction?)
-          PanelContextRow(
+          DropdownRow(
             key: const ValueKey('plus-context'),
-            fraction: fraction,
-            used: contextUse.used,
-            window: contextUse.window,
-            hasTokens: true,
-            facts: const [],
-            onTap: () => Navigator.pop(context, const ContextChoice()),
+            icon: AppIcons.chart,
+            title: l10n.hubTabContext,
+            meta: formatPercent(fraction),
+            chevron: true,
+            onTap: () => Navigator.of(context, rootNavigator: true).pop(const ContextChoice()),
           ),
         if (sessionId != null) ...[
-          ListPageRow(
+          DropdownRow(
+            icon: AppIcons.permissions,
             title: l10n.featuresPermissions,
-            value: switch (preset) {
+            meta: switch (preset) {
               final preset? => permissionName(preset),
               null => null,
             },
+            chevron: true,
             onTap: () => SheetNavigator.of(context).push((_) => SessionPermissionPage(sessionId: sessionId)),
           ),
-          PlanModeRow(sessionId: sessionId),
+          PlanModeRow(sessionId: sessionId, compact: true),
         ],
       ],
     );
@@ -351,10 +301,11 @@ class _ThisChatCard extends ConsumerWidget {
 /// 计划模式 as a switch row: [sessionId]'s, switched with `/plan`. The ＋ panel and
 /// the side panel's 信息 both show it.
 class PlanModeRow extends ConsumerStatefulWidget {
-  const PlanModeRow({super.key, required this.sessionId, this.icon});
+  const PlanModeRow({super.key, required this.sessionId, this.icon, this.compact = false});
 
   final String sessionId;
   final IconData? icon;
+  final bool compact;
 
   @override
   ConsumerState<PlanModeRow> createState() => _PlanModeRowState();
@@ -386,6 +337,22 @@ class _PlanModeRowState extends ConsumerState<PlanModeRow> {
     final logged = ref.watch(sessionModesProvider(widget.sessionId).select((m) => m.plan));
     if (_plan == logged) _plan = null;
     final plan = _plan ?? logged;
+    if (widget.compact) {
+      return MergeSemantics(
+        child: DropdownRow(
+          icon: widget.icon,
+          title: context.l10n.hubSessionPlanMode,
+          onTap: _busy ? null : () => unawaited(_togglePlan(!plan)),
+          trailing: SizedBox(
+            width: 44,
+            height: 26,
+            child: FittedBox(
+              child: Switch.adaptive(value: plan, onChanged: _busy ? null : (v) => unawaited(_togglePlan(v))),
+            ),
+          ),
+        ),
+      );
+    }
     return MergeSemantics(
       child: ListPageRow(
         icon: widget.icon,
@@ -405,13 +372,15 @@ class _PhoneCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final mode = ref.watch(phoneProvider.select((s) => s.policies?.confirmMode));
-    return ListPageCard(
-      title: l10n.phoneControlTitle,
-      margin: const EdgeInsets.symmetric(horizontal: PlusPanelMetrics.side),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListPageRow(
+        DropdownGroupLabel(l10n.phoneControlTitle),
+        DropdownRow(
           title: l10n.phoneConfirmTitle,
-          value: mode?.label,
+          meta: mode?.label,
+          chevron: true,
           onTap: mode == null ? null : () => SheetNavigator.of(context).push((_) => const _ConfirmModePage()),
         ),
       ],
@@ -427,17 +396,20 @@ class _SystemActionsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return ListPageCard(
-      title: l10n.systemActionsTitle,
-      margin: const EdgeInsets.symmetric(horizontal: PlusPanelMetrics.side),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListPageRow(
+        DropdownGroupLabel(l10n.systemActionsTitle),
+        DropdownRow(
           title: l10n.systemActionsConfirmTitle,
-          value: l10n.systemActionsConfirmValue,
-          onTap: () => Navigator.of(
-            context,
-            rootNavigator: true,
-          ).push(MaterialPageRoute<void>(builder: (_) => const SystemActionsPage())),
+          meta: l10n.systemActionsConfirmValue,
+          chevron: true,
+          onTap: () {
+            final navigator = Navigator.of(context, rootNavigator: true);
+            navigator.pop();
+            navigator.push(MaterialPageRoute<void>(builder: (_) => const SystemActionsPage()));
+          },
         ),
       ],
     );

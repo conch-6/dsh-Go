@@ -630,11 +630,12 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
   int _maxPictures(AgentChatView view) =>
       min(maxAttachments, view.capabilities.imageLimits?.maxImagesPerMessage ?? maxAttachments);
 
-  Future<void> _attach() async {
+  Future<void> _attach({BuildContext? anchorContext}) async {
     final key = _draftKey;
     final view = ref.read(agentChatProvider);
     final choice = await showPlusPanel(
       context,
+      anchorContext: anchorContext,
       contextUse: (
         fraction: view.contextFraction,
         used: view.transcript.contextUsed,
@@ -1362,10 +1363,12 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
                     hasAttachments: _drafts.isNotEmpty,
                     leading: TextFieldTapRegion(
                       groupId: _composerGroup,
-                      child: AttachButton(
-                        onPressed: connected ? _attach : null,
-                        onExpand: view.opening ? null : () => _setDraftEditor(true),
-                        contextFraction: fraction,
+                      child: Builder(
+                        builder: (btnContext) => AttachButton(
+                          onPressed: connected ? () => _attach(anchorContext: btnContext) : null,
+                          onExpand: view.opening ? null : () => _setDraftEditor(true),
+                          contextFraction: fraction,
+                        ),
                       ),
                     ),
                     keyboardInset: MediaQuery.viewInsetsOf(context).bottom,

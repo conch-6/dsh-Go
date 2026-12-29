@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       run_chat_tests:
-        description: '跑新对话补全与模型下拉框测试'
+        description: '跑新对话补全与模型/预设/权限下拉框测试'
         type: boolean
         default: false
 
@@ -76,13 +76,13 @@ jobs:
         env:
           DSH_TEST_FONT_DIR: /usr/share/fonts/opentype/noto
 
-      - name: Test chat lookup and model dropdown (manual)
+      - name: Test chat lookup, model and new-chat option dropdowns (manual)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_chat_tests }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-cjk-extra
           cd app
-          flutter test test/chat/new_chat_lookup_test.dart test/chat/model_dropdown_test.dart test/chat/context_ring_test.dart
+          flutter test test/chat/new_chat_lookup_test.dart test/chat/model_dropdown_test.dart test/chat/context_ring_test.dart test/chat/new_chat_options_test.dart
         env:
           DSH_TEST_FONT_DIR: /usr/share/fonts/opentype/noto
 

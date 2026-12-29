@@ -296,12 +296,10 @@ void main() {
 
     await tester.tap(find.byType(ModelChip));
     await pumpFrames(tester, 6);
-    expect(find.text('选择模型'), findsOneWidget);
+    expect(find.byKey(const ValueKey('model-dropdown-card')), findsOneWidget);
     await tester.tap(find.text('V41 Flash'));
-    await pumpFrames(tester, 2);
-    expect(_container(tester).read(pendingModelProvider)?.model, 'deepseek-flash');
-    await tester.tapAt(const Offset(20, 120)); // dismiss the sheet
     await pumpFrames(tester, 4);
+    expect(_container(tester).read(pendingModelProvider)?.model, 'deepseek-flash');
     expect(find.descendant(of: find.byType(ModelChip), matching: find.textContaining('V41 Flash')), findsOneWidget);
 
     await _send(tester, '你好');
