@@ -126,6 +126,7 @@ import 'mention/mention_picker.dart';
 import 'mention/mention_text_controller.dart';
 import 'model_sheet.dart';
 import 'run_info.dart';
+import 'session_usage_footer.dart';
 import 'slash_palette.dart';
 import 'trajectory_sheet.dart';
 import 'usage_sheet.dart';
@@ -2778,6 +2779,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                         ),
                       ),
                     ),
+                  if (sessionId != null && !readOnly && !_fullscreenDraft)
+                    TextFieldTapRegion(groupId: _composerGroup, child: SessionUsageFooter(sessionId: sessionId)),
                 ],
               ),
             ),

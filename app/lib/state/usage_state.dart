@@ -21,6 +21,9 @@ class SessionUsage {
     this.toolsTokens,
     this.messageTokens,
     this.turns,
+    this.steps,
+    this.tokensPerSecond,
+    this.meanFirstTokenMs,
     this.llmMs,
     this.toolMs,
   });
@@ -41,6 +44,11 @@ class SessionUsage {
     final pressure = map('contextPressure');
     final breakdown = map('contextBreakdown');
     final stats = map('sessionStats');
+    // Only steps with timing samples contribute to the Host's decode and TTFT totals.
+    final decoded = n(stats, 'decodeTokens');
+    final decodeMs = n(stats, 'decodeMs') ?? 0;
+    final ttftMs = n(stats, 'ttftMs');
+    final ttftSteps = n(stats, 'ttftSteps') ?? 0;
     return SessionUsage(
       uncachedInput: n(tokens, 'uncachedInputTokens') ?? 0,
       output: n(tokens, 'outputTokens') ?? 0,
@@ -53,6 +61,9 @@ class SessionUsage {
       toolsTokens: n(breakdown, 'toolsTokens'),
       messageTokens: n(breakdown, 'messageTokens'),
       turns: n(stats, 'turns'),
+      steps: n(stats, 'steps'),
+      tokensPerSecond: decodeMs > 0 && decoded != null ? decoded / (decodeMs / 1000) : null,
+      meanFirstTokenMs: ttftSteps > 0 && ttftMs != null ? ttftMs / ttftSteps : null,
       llmMs: n(stats, 'llmMs'),
       toolMs: n(stats, 'toolMs'),
     );
@@ -77,6 +88,9 @@ class SessionUsage {
   final int? toolsTokens;
   final int? messageTokens;
   final int? turns;
+  final int? steps;
+  final double? tokensPerSecond;
+  final double? meanFirstTokenMs;
   final int? llmMs;
   final int? toolMs;
 

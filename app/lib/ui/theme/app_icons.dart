@@ -383,6 +383,8 @@ abstract final class AppIcons {
   static const translate = DshGlyphs.translate;
   static const history = DshGlyphs.clockCounterClockwise;
   static const sessionDetails = DshGlyphs.chartLineUp;
+  static const sessionStats = DshGlyphs.gauge;
+  static const sessionTokens = DshGlyphs.database;
   static const trajectory = DshGlyphs.path;
   static const diagnostics = DshGlyphs.stethoscope;
   static const cordis = DshGlyphs.squaresFour;

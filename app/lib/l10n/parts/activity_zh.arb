@@ -328,6 +328,22 @@
   "activityTraceNoSteps": "本轮没有可计时的步骤",
   "activityUsageInputIncludesCache": "输入含缓存命中",
   "activityCacheHit": "缓存命中",
+  "activitySessionCounts": "{turns} 轮 {steps} 步",
+  "@activitySessionCounts": {
+    "placeholders": {
+      "turns": {"type": "int"},
+      "steps": {"type": "int"}
+    }
+  },
+  "activitySessionStats": "会话统计",
+  "activitySessionTokens": "Token 用量",
+  "activitySessionModelTime": "模型用时",
+  "activitySessionToolTime": "工具调用用时",
+  "activitySessionFirstToken": "首 token 平均（TTFT）",
+  "activitySessionSpeed": "输出速度（TPS）",
+  "activitySessionUncached": "未缓存输入",
+  "activitySessionRead": "缓存读取",
+  "activitySessionWrite": "缓存写入",
   "activitySummaryTodo": "更新了待办",
   "activityUsageBalance": "DeepSeek 余额",
   "activityUsageContext": "上下文",

@@ -83,6 +83,7 @@ abstract final class DshGlyphs {
   static const cpu = IconData(0xe077, fontFamily: family);
   static const crownSimple = IconData(0xe0c8, fontFamily: family);
   static const cursorText = IconData(0xe04b, fontFamily: family);
+  static const database = IconData(0xe0f3, fontFamily: family);
   static const deviceMobile = IconData(0xe07a, fontFamily: family);
   static const devices = IconData(0xe07b, fontFamily: family);
   static const doorOpen = IconData(0xe0ef, fontFamily: family);
@@ -120,6 +121,7 @@ abstract final class DshGlyphs {
   static const folderUser = IconData(0xe08d, fontFamily: family);
   static const folders = IconData(0xe08b, fontFamily: family);
   static const funnelX = IconData(0xe070, fontFamily: family);
+  static const gauge = IconData(0xe0f2, fontFamily: family);
   static const gearSix = IconData(0xe03c, fontFamily: family);
   static const gitDiff = IconData(0xe091, fontFamily: family);
   static const gitFork = IconData(0xe023, fontFamily: family);
@@ -323,6 +325,7 @@ abstract final class DshGlyphs {
     'cpu': cpu,
     'crownSimple': crownSimple,
     'cursorText': cursorText,
+    'database': database,
     'deviceMobile': deviceMobile,
     'devices': devices,
     'doorOpen': doorOpen,
@@ -360,6 +363,7 @@ abstract final class DshGlyphs {
     'folderUser': folderUser,
     'folders': folders,
     'funnelX': funnelX,
+    'gauge': gauge,
     'gearSix': gearSix,
     'gitDiff': gitDiff,
     'gitFork': gitFork,
