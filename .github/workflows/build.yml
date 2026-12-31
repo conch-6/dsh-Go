@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       run_chat_tests:
-        description: '跑聊天输入、消息菜单、团队开关、归档查看、用量和下拉框测试'
+        description: '跑聊天输入、首发模式、消息引用与时间、归档查看、用量和下拉框测试'
         type: boolean
         default: false
 
@@ -84,12 +84,14 @@ jobs:
           cd app
           flutter test test/chat/new_chat_lookup_test.dart test/chat/model_dropdown_test.dart \
             test/chat/context_ring_test.dart test/chat/new_chat_options_test.dart test/chat/session_usage_footer_test.dart \
-            test/chat/chat_enhancements_test.dart test/chat/user_bubble_quote_test.dart \
+            test/chat/chat_enhancements_test.dart test/chat/user_bubble_quote_test.dart test/share/share_entries_test.dart \
             test/chat/slash_palette_dismiss_test.dart test/chat/app_notes_test.dart \
             test/search/archive_browser_test.dart test/search/archive_initial_loading_test.dart \
             test/search/session_search_widget_test.dart
-          flutter test test/chat/plus_panel_test.dart --plain-name 'team mode'
-          flutter test test/chat/message_actions_test.dart --plain-name 'prompt actions'
+          flutter test test/chat/plus_panel_test.dart test/chat/perf_invariants_test.dart \
+            --name 'team mode|plan mode|计划模式|standalone attachment|foldSessionModes'
+          flutter test test/chat/message_actions_test.dart test/chat/message_flow_test.dart test/chat/turn_landing_test.dart \
+            --name 'prompt actions|long-press menu|reply row|quote a reply|a failed send gives|message times'
           flutter test test/chat/compact_composer_test.dart --plain-name 'fullscreen keeps focus'
         env:
           DSH_TEST_FONT_DIR: /usr/share/fonts/opentype/noto
