@@ -4,11 +4,17 @@
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 
+import '../../../desktop/platform.dart';
+import '../../../l10n/l10n.dart';
 import '../../../state/chat_state.dart';
 import '../../../state/composer_quote.dart' show splitQuote;
+import '../../common/brief_notice.dart';
 import '../../common/expand_reveal.dart';
 import '../../plugins/native/message_plugin_menu.dart';
+import '../../replay/conversation_out.dart' show conversationOutProvider;
+import '../../speech/speech_ui.dart' show readAloudReply;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../media/generate_header.dart';
@@ -25,8 +31,7 @@ import 'theme_role_tag.dart';
 /// 禁配:气泡底上只用主文字 / 次级文字;三级文字(4.32)与主色(4.22)
 /// 不过 AA。
 ///
-/// 长按气泡里的字就地选字([MessageSelection])，可直接「编辑后重发」([onEdit])；
-/// 选区上的「更多」打开完整菜单。
+/// 手机上长按操作整条消息，进入「选择文字」后再选片段。桌面保留就地选字。
 ///
 /// 以引用块开头的消息(引用追问),引文画在气泡顶部([BubbleQuote]),
 /// 下面是正文;复制、选择文字、编辑拿到的仍是发出去的原文。
@@ -81,28 +86,54 @@ class UserBubble extends StatelessWidget {
   /// What the bubble shows: a generation request without its header.
   String get _shown => GenerateHeader.parse(text)?.description ?? text;
 
+  Future<void> _share(BuildContext context, String text) async {
+    try {
+      await ProviderScope.containerOf(context, listen: false)
+          .read(conversationOutProvider).shareText(maskSecrets(text, mark: '•'));
+    } catch (_) {
+      if (context.mounted) showBriefNotice(context, context.l10n.viewShareOpenFailed);
+    }
+  }
+
   Future<void> _menu(BuildContext context) async {
     final onEdit = this.onEdit;
     final onQuote = this.onQuote;
-    final action = await showMessageMenu(
-      context,
-      // 菜单顶部的预览也是显示,同样遮挡;预览会把 `**` 当粗体删掉,
-      // 所以这里用 •。
-      text: maskSecrets(_shown, mark: '•'),
-      extra: item == null ? const [] : nativeUserMessageMenuGroups(context, item!, text: _shown),
-      actions: [
-        MessageAction.copy,
-        MessageAction.selectText,
-        if (onQuote != null) MessageAction.quote,
-        if (onEdit != null) MessageAction.edit,
-      ],
-    );
+    final action = isDesktop
+        ? await showMessageMenu(
+            context,
+            text: maskSecrets(_shown, mark: '•'),
+            extra: item == null ? const [] : nativeUserMessageMenuGroups(context, item!, text: _shown),
+            actions: [
+              MessageAction.copy,
+              MessageAction.selectText,
+              if (onQuote != null) MessageAction.quote,
+              if (onEdit != null) MessageAction.edit,
+            ],
+          )
+        : await showPromptActions(context, canQuote: onQuote != null);
     if (!context.mounted || action == null) return;
     switch (action) {
       case MessageAction.copy:
         await copyMessage(context, _shown);
       case MessageAction.selectText:
-        await showSelectTextSheet(context, _shown, onQuote: onQuote);
+        await showSelectTextSheet(
+          context,
+          _shown,
+          onQuote: onQuote,
+          promptActions: isDesktop ? const [] : [
+            if (onEdit != null)
+              MenuItem(icon: AppIcons.edit, label: MessageAction.edit.label, onTap: onEdit),
+            MenuItem(icon: AppIcons.share, label: MessageAction.share.label, onTap: () => _share(context, _shown)),
+            MenuItem(
+              icon: AppIcons.readAloud,
+              label: MessageAction.readAloud.label,
+              onTap: () => readAloudReply(context, 'prompt:${item?.seq}:${_shown.hashCode}', _shown),
+            ),
+            if (item != null)
+              for (final group in nativeUserMessageMenuGroups(context, item!, text: _shown)) ...group.items,
+          ],
+          extraActions: isDesktop || item == null ? null : (selected, clear) => _selectionItems(context, selected, clear),
+        );
       case MessageAction.edit:
         onEdit?.call();
       case MessageAction.quote:
@@ -115,6 +146,16 @@ class UserBubble extends StatelessWidget {
           MessageAction.branch:
         break;
     }
+  }
+
+  List<ContextMenuButtonItem> _selectionItems(BuildContext context, String selected, VoidCallback clear) {
+    if (!context.mounted) return const [];
+    return nativeSelectionToolbarItems(
+      context,
+      resolveMessageId: (ref, sessionId) => ref.read(chatProvider(sessionId).notifier).userMessageId(item!),
+      selected: selected,
+      clearSelection: clear,
+    );
   }
 
   @override
@@ -137,8 +178,7 @@ class UserBubble extends StatelessWidget {
     final shown = generate?.description ?? text;
     final (:quote, :body) = splitQuote(shown);
     final interactive = pendingLabel == null;
-    // Long-press selects in place. `@` references draw as chips; text with a
-    // credential stays a plain SecretText.
+    // `@` references draw as chips; credentials stay in SecretText.
     Widget content = ReferenceText(quote == null ? shown : body, style: style, interactive: interactive);
     if (quote != null) {
       content = Column(
@@ -191,9 +231,10 @@ class UserBubble extends StatelessWidget {
       container: true,
       header: true,
       onLongPress: () => _menu(context),
-      // The padding's taps; the text's come through MessageSelection.
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
+        onLongPress: isDesktop ? null : () => _menu(context),
         child: DecoratedBox(
           decoration: bubbleDecoration,
           child: Padding(
@@ -203,23 +244,17 @@ class UserBubble extends StatelessWidget {
                     horizontal: themeStyle.shapes.bubblePadH,
                     vertical: themeStyle.shapes.bubblePadV,
                   ),
-            child: MessageSelection(
-              text: _shown,
-              onQuote: onQuote,
-              onEdit: onEdit,
-              onMore: () => _menu(context),
-              onTap: onTap,
-              extraActions: item == null
-                  ? null
-                  : (selected, clearSelection) => nativeSelectionToolbarItems(
-                      context,
-                      resolveMessageId: (ref, sessionId) =>
-                          ref.read(chatProvider(sessionId).notifier).userMessageId(item!),
-                      selected: selected,
-                      clearSelection: clearSelection,
-                    ),
-              child: content,
-            ),
+            child: isDesktop
+                ? MessageSelection(
+                    text: _shown,
+                    onQuote: onQuote,
+                    onEdit: onEdit,
+                    onMore: () => _menu(context),
+                    onTap: onTap,
+                    extraActions: item == null ? null : (selected, clear) => _selectionItems(context, selected, clear),
+                    child: content,
+                  )
+                : SelectionContainer.disabled(child: content),
           ),
         ),
       ),

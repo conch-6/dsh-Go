@@ -1344,6 +1344,7 @@
   "botsBackToParent": "Back to “{title}”",
   "botsTeamMemberCount": "{count, plural, =1{Agent team, 1 member} other{Agent team, {count} members}}",
   "botsAgentTeam": "Agent team",
+  "botsTeamwork": "Agent teamwork",
   "botsSubagentRunningCount": "{count, plural, =1{1 subagent} other{{count} subagents}}, {running, plural, =1{1 running} other{{running} running}}",
   "botsSubagents": "Subagents",
   "botsNoSubagents": "No subagents sent",

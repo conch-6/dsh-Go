@@ -2678,6 +2678,7 @@
     }
   },
   "botsAgentTeam": "智能体团队",
+  "botsTeamwork": "智能体团队协作",
   "botsSubagentRunningCount": "{count} 个子代理，{running} 个运行中",
   "@botsSubagentRunningCount": {
     "placeholders": {

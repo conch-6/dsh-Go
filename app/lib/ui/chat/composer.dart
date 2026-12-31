@@ -234,9 +234,11 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
   // Keep the editor and its input connection when the footer changes the layout.
   final _fieldKey = GlobalKey();
   late final _draftEmpty = ValueNotifier(widget.controller.text.trim().isEmpty);
+  final _showExpand = ValueNotifier(false);
 
   void _draftChanged() {
     _draftEmpty.value = widget.controller.text.trimLeft().isEmpty;
+    if (widget.onFullscreenChanged != null && !widget.fullscreen) _scheduleMeasure(fromDraft: true);
     if (!_typing) _syncOpen(fromDraft: true);
   }
 
@@ -298,6 +300,18 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     return height > singleLine + line * 0.5;
   }
 
+  // The caret span includes soft wraps and inline chips, even if a short
+  // viewport only shows two lines. Both positions share the scroll offset.
+  void _measureDraftLines() {
+    if (!mounted || widget.fullscreen || widget.onFullscreenChanged == null) return;
+    final editor = widget.focusNode?.context?.findAncestorStateOfType<EditableTextState>();
+    if (editor == null || !editor.renderEditable.hasSize) return;
+    final editable = editor.renderEditable;
+    final first = editable.getLocalRectForCaret(const TextPosition(offset: 0));
+    final last = editable.getLocalRectForCaret(TextPosition(offset: widget.controller.text.length));
+    _showExpand.value = last.top - first.top > 2.5 * editable.preferredLineHeight;
+  }
+
   void _scheduleMeasure({bool fromDraft = false}) {
     if (_measureScheduled) {
       final phase = WidgetsBinding.instance.schedulerPhase;
@@ -315,6 +329,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
           _scheduleMeasure();
           return;
         }
+        _measureDraftLines();
         _syncOpen(canMeasure: true);
       })
       ..ensureVisualUpdate();
@@ -324,7 +339,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     final prev = _restWidth;
     _restWidth = width;
     if (prev != null && (width - prev).abs() <= 0.5) return;
-    if (!_typing && widget.controller.text.isNotEmpty) _scheduleMeasure();
+    if (widget.controller.text.isNotEmpty) _scheduleMeasure();
   }
 
   void _syncOpen({bool canMeasure = false, bool fromDraft = false}) {
@@ -380,7 +395,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _syncOpen(canMeasure: true));
+    _scheduleMeasure();
   }
 
   void _send() {
@@ -467,6 +482,9 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     widget.controller.addListener(_draftChanged);
     widget.voice?.onMessage = _voiceMessage;
     widget.focusNode?.addListener(_focusChanged);
+    _openController.addStatusListener((status) {
+      if (status == AnimationStatus.completed || status == AnimationStatus.dismissed) _scheduleMeasure();
+    });
     if (widget.alwaysOpenFooter && widget.footer != null) _openController.value = 1;
   }
 
@@ -504,7 +522,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     if ((oldWidget.footer == null) != (widget.footer == null) ||
         (oldWidget.fullscreen && !widget.fullscreen) ||
         oldWidget.alwaysOpenFooter != widget.alwaysOpenFooter) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _syncOpen(canMeasure: true));
+      _scheduleMeasure();
     } else if (oldWidget.maxLines != widget.maxLines && !_typing) {
       _scheduleMeasure();
     }
@@ -520,6 +538,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
   void dispose() {
     widget.controller.removeListener(_draftChanged);
     _draftEmpty.dispose();
+    _showExpand.dispose();
     widget.focusNode?.removeListener(_focusChanged);
     _footerFade.dispose();
     _open.dispose();
@@ -583,8 +602,8 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
         open: _open,
         child: ListenableBuilder(
           // The editor listens to text, selection and composing changes itself.
-          // Its surrounding controls only need the draft's empty/nonempty edge.
-          listenable: Listenable.merge([_draftEmpty, ?voice]),
+          // Rebuild the controls only on empty/long draft transitions.
+          listenable: Listenable.merge([_draftEmpty, _showExpand, ?voice]),
           builder: (context, _) {
             final fullscreen = widget.fullscreen;
             final phase = voice?.phase ?? VoicePhase.idle;
@@ -664,6 +683,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
                     groupId: widget.groupId,
                     controller: widget.controller,
                     focusNode: widget.focusNode,
+                    onTapOutside: (_) => (widget.focusNode ?? FocusManager.instance.primaryFocus)?.unfocus(),
                     contentInsertionConfiguration: switch (widget.onContentInserted) {
                       final onInserted? => ContentInsertionConfiguration(
                         onContentInserted: onInserted,
@@ -716,7 +736,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
             if (fullscreen) {
               // Reparent the keyed editor in this frame: no second input connection or draft.
               return FullscreenDraft(
-                groupId: widget.groupId,
                 onDone: () => widget.onFullscreenChanged!(false),
                 child: field,
               );
@@ -769,6 +788,17 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
             );
             final actions = <Widget>[
               accessorySlot,
+              if (_showExpand.value && widget.onFullscreenChanged != null && !dictating)
+                TextFieldTapRegion(
+                  groupId: widget.groupId,
+                  child: IconButton(
+                    tooltip: l10n.viewAppFullscreen,
+                    icon: const Icon(AppIcons.fullscreen, size: 20),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 40, height: _keySize),
+                    onPressed: keyBusy ? null : () => widget.onFullscreenChanged!(true),
+                  ),
+                ),
               // Holding the mic talks, as holding the empty field does.
               VoicePressTarget(
                 onStart: voice?.holding == true || (mode == _KeyMode.mic && !keyBusy)

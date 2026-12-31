@@ -14,6 +14,7 @@ import '../../../l10n/l10n.dart';
 import '../../../plugins/native/native_model.dart';
 import '../../../plugins/native/native_state.dart';
 import '../../../runtime/runtime_state.dart';
+import '../../../state/agents_state.dart' show setTeamMode, subagentParentProvider, teamProvider;
 import '../../../state/android_features.dart';
 import '../../../state/chat_state.dart';
 import '../../../state/connection_state.dart';
@@ -25,6 +26,7 @@ import '../../../state/settings_state.dart';
 import '../../../state/system_actions_state.dart';
 import '../../common/anchor_dropdown.dart';
 import '../../common/app_sheet.dart';
+import '../../common/brief_notice.dart';
 import '../../common/list_page_row.dart';
 import '../../common/risk_notice.dart';
 import '../../common/sheet_navigator.dart';
@@ -97,7 +99,7 @@ Future<PlusChoice?> showPlusPanel(
   return showAnchorDropdown<PlusChoice>(
     anchorContext ?? context,
     width: 264,
-    maxHeight: 390,
+    maxHeight: 430,
     builder: (_) => SingleChildScrollView(
       child: SheetNavigator(
         root: (_) => _PlusRoot(
@@ -292,6 +294,8 @@ class _ThisChatCard extends ConsumerWidget {
             onTap: () => SheetNavigator.of(context).push((_) => SessionPermissionPage(sessionId: sessionId)),
           ),
           PlanModeRow(sessionId: sessionId, compact: true),
+          if (ref.watch(subagentParentProvider(sessionId)) == null)
+            _TeamModeRow(key: ValueKey(sessionId), sessionId: sessionId),
         ],
       ],
     );
@@ -359,6 +363,61 @@ class _PlanModeRowState extends ConsumerState<PlanModeRow> {
         title: context.l10n.hubSessionPlanMode,
         onTap: _busy ? null : () => unawaited(_togglePlan(!plan)),
         trailing: Switch.adaptive(value: plan, onChanged: _busy ? null : (v) => unawaited(_togglePlan(v))),
+      ),
+    );
+  }
+}
+
+/// Only a root with an explicit Team mode projection supports this switch.
+class _TeamModeRow extends ConsumerStatefulWidget {
+  const _TeamModeRow({super.key, required this.sessionId});
+  final String sessionId;
+
+  @override
+  ConsumerState<_TeamModeRow> createState() => _TeamModeRowState();
+}
+
+class _TeamModeRowState extends ConsumerState<_TeamModeRow> {
+  bool _busy = false;
+
+  Future<void> _toggle(bool next) async {
+    final id = widget.sessionId;
+    final client = ref.read(activeConnectionProvider).value?.client;
+    if (_busy || client == null) return;
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    bool current() => mounted && identical(client, ref.read(activeConnectionProvider).value?.client);
+    Feel.toggle(next);
+    setState(() => _busy = true);
+    try {
+      final ok = await setTeamMode(client, id, enabled: next);
+      if (!current()) return;
+      if (!ok) {
+        messenger?.showBriefNotice(l10n.botsTeamModeUnsupported);
+        return;
+      }
+      await ref.read(teamProvider(id).notifier).refresh();
+    } catch (_) {
+      if (current()) messenger?.showBriefNotice(l10n.botsTeamModeFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = ref.watch(teamProvider(widget.sessionId)).value?.enabled;
+    if (enabled == null) return const SizedBox.shrink();
+    return MergeSemantics(
+      child: DropdownRow(
+        key: const ValueKey('plus-team'),
+        title: context.l10n.botsTeamwork,
+        onTap: _busy ? null : () => _toggle(!enabled),
+        trailing: SizedBox(
+          width: 44,
+          height: 26,
+          child: FittedBox(child: Switch.adaptive(value: enabled, onChanged: _busy ? null : _toggle)),
+        ),
       ),
     );
   }

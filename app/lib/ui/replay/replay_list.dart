@@ -41,11 +41,15 @@ class ReplayList extends ConsumerStatefulWidget {
     required this.topInset,
     required this.bottomInset,
     required this.live,
+    this.sessionId = replaySessionId,
+    this.leading,
     this.scrolledUnder,
     this.controller,
   });
 
   final ReplayFrame frame;
+  final String sessionId;
+  final Widget? leading;
 
   /// The header's height (status bar included).
   final double topInset;
@@ -162,6 +166,7 @@ class _ReplayListState extends ConsumerState<ReplayList> {
         physics: _physics,
         slivers: [
           SliverToBoxAdapter(child: SizedBox(height: widget.topInset + AppSpace.sm)),
+          if (widget.leading case final leading?) SliverToBoxAdapter(child: leading),
           SliverList(
             delegate: SliverChildBuilderDelegate(
               (context, i) => _buildRow(rows, i),
@@ -203,11 +208,11 @@ class _ReplayListState extends ConsumerState<ReplayList> {
         text: withoutAppNotes(item.text),
         attachments: item.images.isEmpty && item.files.isEmpty
             ? null
-            : SentAttachments.echoed(sessionId: replaySessionId, images: item.images, files: item.files),
+            : SentAttachments.echoed(sessionId: widget.sessionId, images: item.images, files: item.files),
       ),
       PendingRow() => const SizedBox.shrink(),
       AssistantRow(:final item, :final showActions, :final footnote) => DshUiScope(
-        sessionId: replaySessionId,
+        sessionId: widget.sessionId,
         messageId: item.id,
         state: DshUiState.expired,
         child: AssistantMessage(

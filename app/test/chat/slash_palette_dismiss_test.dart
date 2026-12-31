@@ -144,7 +144,7 @@ void main() {
     expect(harness.controllers['s1']!.sent, isEmpty);
   });
 
-  testWidgets('keyboard dismissal closes a hint without deleting the focused draft', (tester) async {
+  testWidgets('keyboard dismissal closes a hint and releases focus without deleting the draft', (tester) async {
     await mount(tester);
     await enter(tester, '/permission ');
     tester.view.viewInsets = const FakeViewPadding(bottom: 600);
@@ -154,7 +154,7 @@ void main() {
     await pumpFrames(tester, 3);
     expect(find.byType(SlashPalette), findsNothing);
     expect(input(tester).text, '/permission ');
-    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isFalse);
     tester.view.viewInsets = const FakeViewPadding(bottom: 600);
     await pumpFrames(tester, 3);
     expect(find.byType(SlashPalette), findsNothing);

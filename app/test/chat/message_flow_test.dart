@@ -414,9 +414,9 @@ void main() {
 
       await tester.longPress(find.text('那为什么会重试？'));
       await pumpFrames(tester);
-      await tester.tap(find.widgetWithText(TextSelectionToolbarTextButton, '更多'));
+      await tester.tap(find.text('选择文字'));
       await pumpFrames(tester);
-      await tester.tap(find.widgetWithText(SettingsTile, '编辑后重发'));
+      await tester.tap(find.text('编辑后重发'));
       await pumpFrames(tester);
       expect(harness.controllers['s1']!.edited, [1]);
       expect(_container(tester).read(currentSessionProvider), 'fork-session');
@@ -429,7 +429,9 @@ void main() {
     final harness = await _pump(tester);
     await tester.longPress(find.text(_question));
     await pumpFrames(tester);
-    await tester.tap(find.widgetWithText(TextSelectionToolbarTextButton, '编辑后重发').hitTestable());
+    await tester.tap(find.text('选择文字'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('编辑后重发').hitTestable());
     await pumpFrames(tester);
     expect(find.text('2/2'), findsNothing, reason: 'an unsent edit is still just a draft');
     await tester.enterText(find.byType(TextField), '改一下这条提问');

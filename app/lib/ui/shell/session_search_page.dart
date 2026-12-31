@@ -24,6 +24,7 @@ import '../common/side_insets.dart';
 import '../common/status_dot.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import 'archive_history.dart';
 import 'drawer/session_deletion.dart';
 import 'page_frame.dart';
 import 'sessions_drawer.dart' show sessionSelectionColor, sessionTitle;
@@ -552,8 +553,8 @@ class _SearchBody extends ConsumerWidget {
   }
 }
 
-/// Archived conversations can't be opened as they are (the Host stops their
-/// work); offer to restore before opening, or permanently delete them.
+/// Viewing history never selects or restores a session. Only an explicit
+/// action from the reader's menu can leave the archive.
 Future<void> _openArchived(
   BuildContext context,
   WidgetRef ref,
@@ -581,8 +582,8 @@ Future<void> _openArchived(
     bool owned() =>
         !retired && !hosts.closed && !connections.closed && identical(connection?.client.mux.generation, generation);
     try {
-      final action = await showAppSheet<_ArchivedAction>(
-        context,
+      Future<_ArchivedAction?> actions(BuildContext reader) => showAppSheet<_ArchivedAction>(
+        reader,
         builder: (sheet) => SafeArea(
           top: false,
           child: Column(
@@ -590,14 +591,6 @@ Future<void> _openArchived(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SheetHeader(sessionTitle(session)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(kSheetGutter, 0, kSheetGutter, 8),
-                child: Text(
-                  context.l10n.shellRestoreBeforeOpening,
-                  style: Theme.of(sheet).textTheme.bodyMedium
-                      ?.copyWith(color: Theme.of(sheet).colorScheme.onSurfaceVariant),
-                ),
-              ),
               SheetGroup(
                 children: [
                   ListTile(
@@ -614,6 +607,46 @@ Future<void> _openArchived(
                 ],
               ),
               const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      );
+      FocusScope.of(context).unfocus();
+      final action = await showAppSheet<_ArchivedAction>(
+        context,
+        heightFactor: 0.94,
+        glass: false,
+        builder: (sheet) => SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SheetHeader(sessionTitle(session), actions: [
+                IconButton(
+                  key: const ValueKey('archive-actions'),
+                  tooltip: sheet.l10n.commonMore,
+                  icon: const Icon(AppIcons.more),
+                  onPressed: () async {
+                    final picked = await actions(sheet);
+                    if (sheet.mounted && picked != null) Navigator.pop(sheet, picked);
+                  },
+                ),
+              ]),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: kSheetGutter),
+                child: Text(
+                  '${sheet.l10n.shellArchived} · ${sheet.l10n.agentModeReadOnly}',
+                  style: Theme.of(sheet).textTheme.labelMedium,
+                ),
+              ),
+              Expanded(
+                child: Consumer(builder: (context, ref, _) {
+                  ref.watch(activeHostProvider);
+                  ref.watch(activeConnectionProvider);
+                  if (connection == null || !owned()) return Center(child: Text(context.l10n.commonNotConnected));
+                  return ArchiveHistory(session: session, client: connection.client, isCurrent: owned);
+                }),
+              ),
             ],
           ),
         ),

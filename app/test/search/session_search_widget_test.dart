@@ -246,7 +246,9 @@ void main() {
     await settleSearch(tester);
     await tester.tap(tileOf('旧版登录接口迁移笔记'));
     await tester.pumpAndSettle();
-    expect(find.text('已归档的对话需先恢复，才能打开'), findsOneWidget);
+    expect(find.text('未连接'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('archive-actions')));
+    await tester.pumpAndSettle();
     // Not connected in this test: the restore fails and says so.
     await tester.tap(find.text('恢复并打开'));
     await tester.pumpAndSettle();

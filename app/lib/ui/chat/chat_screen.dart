@@ -223,7 +223,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final inset = View.of(context).viewInsets.bottom;
     final hidden = (_keyboardInset ?? 0) > 0 && inset == 0;
     _keyboardInset = inset;
-    if (hidden && (_interactionRoute?.isCurrent ?? true)) _dismissSlashPalette();
+    if (hidden && (_interactionRoute?.isCurrent ?? true)) {
+      _focus.unfocus();
+      _dismissSlashPalette();
+    }
   }
 
   final _input = MentionTextController();
@@ -1307,6 +1310,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   // 附件
 
   Future<void> _attach({BuildContext? anchorContext}) async {
+    _focus.unfocus();
     final room = maxAttachments - _drafts.length;
     final client = ref.read(activeConnectionProvider).value?.client;
     // A draft or connection that changes away and back still retires this pick.
@@ -2779,8 +2783,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                         ),
                       ),
                     ),
-                  if (sessionId != null && !readOnly && !_fullscreenDraft)
-                    TextFieldTapRegion(groupId: _composerGroup, child: SessionUsageFooter(sessionId: sessionId)),
+                  if (sessionId != null && !readOnly && !_fullscreenDraft) SessionUsageFooter(sessionId: sessionId),
                 ],
               ),
             ),

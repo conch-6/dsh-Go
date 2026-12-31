@@ -11,10 +11,12 @@ import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/app_sheet.dart';
 import '../../settings/settings_widgets.dart' show SettingsTile;
+import '../../speech/speech_ui.dart' show readAloudReply;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../render/markdown_body.dart';
 import 'message_actions.dart' show copyMessage;
+import 'message_selection.dart' show speakableSelection;
 
 /// What the message menu offers, in its order. The ones that open a new conversation
 /// ([forks]) sit in the second group.
@@ -123,6 +125,37 @@ Future<MessageAction?> showMessageMenu(
           ],
       ],
       titles: [null, null, for (final group in extra) group.title],
+    ),
+  );
+}
+
+/// A whole-prompt action bar, independent of platform text selection.
+Future<MessageAction?> showPromptActions(BuildContext context, {required bool canQuote}) {
+  Feel.press();
+  final actions = [MessageAction.copy, if (canQuote) MessageAction.quote, MessageAction.selectText];
+  return showAppSheet<MessageAction>(
+    context,
+    builder: (sheet) => SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: Row(
+        children: [
+          for (final action in actions)
+            Expanded(
+              child: TextButton(
+                onPressed: () => Navigator.pop(sheet, action),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(action.icon, size: 22),
+                    const SizedBox(height: 6),
+                    Text(action.label, textAlign: TextAlign.center),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     ),
   );
 }
@@ -298,6 +331,8 @@ Future<void> showSelectTextSheet(
   String text, {
   bool markdown = false,
   ValueChanged<String>? onQuote,
+  List<MenuItem> promptActions = const [],
+  List<ContextMenuButtonItem> Function(String, VoidCallback)? extraActions,
 }) {
   return showAppSheet<void>(
     context,
@@ -305,6 +340,8 @@ Future<void> showSelectTextSheet(
     builder: (sheet) => _SelectTextSheet(
       text: text,
       markdown: markdown,
+      promptActions: promptActions,
+      extraActions: extraActions,
       onCopyAll: () {
         Navigator.pop(sheet);
         copyMessage(context, text);
@@ -320,11 +357,20 @@ Future<void> showSelectTextSheet(
 }
 
 class _SelectTextSheet extends StatefulWidget {
-  const _SelectTextSheet({required this.text, required this.markdown, required this.onCopyAll, this.onQuote});
+  const _SelectTextSheet({
+    required this.text,
+    required this.markdown,
+    required this.onCopyAll,
+    required this.promptActions,
+    this.extraActions,
+    this.onQuote,
+  });
 
   final String text;
   final bool markdown;
   final VoidCallback onCopyAll;
+  final List<MenuItem> promptActions;
+  final List<ContextMenuButtonItem> Function(String, VoidCallback)? extraActions;
   final ValueChanged<String>? onQuote;
 
   @override
@@ -351,6 +397,16 @@ class _SelectTextSheetState extends State<_SelectTextSheet> {
           },
         ),
       );
+    }
+    if (widget.promptActions.isNotEmpty && selected.trim().isNotEmpty) {
+      items.add(ContextMenuButtonItem(
+        label: MessageAction.readAloud.label,
+        onPressed: () {
+          region.hideToolbar();
+          readAloudReply(context, 'selection:${selected.hashCode}', speakableSelection(selected, widget.text));
+        },
+      ));
+      items.addAll(widget.extraActions?.call(selected, region.clearSelection) ?? const []);
     }
     return glassSelectionToolbar(context, region.contextMenuAnchors, items);
   }
@@ -380,6 +436,27 @@ class _SelectTextSheetState extends State<_SelectTextSheet> {
             ),
           ),
         ),
+        if (widget.promptActions.isNotEmpty)
+          SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                children: [
+                  for (final action in widget.promptActions)
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        action.onTap();
+                      },
+                      icon: Icon(action.icon, size: 18),
+                      label: Text(action.label),
+                    ),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }

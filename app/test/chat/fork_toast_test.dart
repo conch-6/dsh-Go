@@ -8,7 +8,6 @@ import 'package:dsh_app/ui/chat/chat_list.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/composer.dart';
 import 'package:dsh_app/ui/chat/composer_toast.dart';
-import 'package:dsh_app/ui/settings/settings_widgets.dart' show SettingsTile;
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -109,9 +108,9 @@ void main() {
     await _pump(tester, prompt: prompt);
     await tester.longPress(find.textContaining('第一行'));
     await pumpFrames(tester);
-    await tester.tap(find.widgetWithText(TextSelectionToolbarTextButton, '更多'));
+    await tester.tap(find.text('选择文字'));
     await pumpFrames(tester);
-    await tester.tap(find.widgetWithText(SettingsTile, '编辑后重发'));
+    await tester.tap(find.text('编辑后重发'));
     await pumpFrames(tester);
 
     expect(_container(tester).read(currentSessionProvider), 'fork-session');

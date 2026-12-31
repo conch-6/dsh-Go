@@ -18,6 +18,33 @@ import '../drawer/support.dart';
 import '../shell/golden_harness.dart';
 import '../workspace/support.dart';
 
+class _HistoryHost extends DrawerHost {
+  @override
+  Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) async {
+    if (endpoint == 'session/projections') return RpcOk({'asOfSeq': 8, 'values': {}});
+    if (endpoint != 'session/page' && endpoint != 'session/events') {
+      return super.call(endpoint, args, timeout: timeout);
+    }
+    calls.add((endpoint, args));
+    final older = (args['request'] as Map)['beforeSeq'] != null;
+    final text = older ? '更早的提问' : '已归档的提问';
+    return RpcOk({
+      'hasMore': !older,
+      'records': [
+        {
+          'event': {
+            'type': 'user/message', 'seq': older ? 1 : 8, 'time': 1792700000000,
+            'data': {
+              'id': text, 'role': 'user', 'content': [{'type': 'text', 'text': text}],
+              'source': {'kind': 'user', 'rpcId': text},
+            },
+          },
+        },
+      ],
+    });
+  }
+}
+
 class _DeletionBackend implements SessionDeletionBackend {
   late DrawerHost host;
   final calls = <String>[];
@@ -51,7 +78,7 @@ Future<(DrawerHost, ProviderContainer)> _openArchive(
   bool archivedOnly = true,
 }) async {
   SharedPreferences.setMockInitialValues({});
-  final host = DrawerHost();
+  final host = _HistoryHost();
   host.seedSession('a1', '归档的旧对话', DateTime(2026, 10, 1));
   host.archived = ['a1'];
   if (backend != null) backend.host = host;
@@ -94,6 +121,8 @@ Finder get _confirm => find.byKey(const ValueKey('session-delete-confirm'));
 Future<void> _openActions(WidgetTester tester) async {
   await tester.tap(find.byType(SearchResultTile));
   await settle(tester);
+  await tester.tap(find.byKey(const ValueKey('archive-actions')));
+  await settle(tester);
   expect(_deleteAction, findsOneWidget);
   expect(find.text('恢复并打开'), findsOneWidget);
 }
@@ -108,10 +137,26 @@ Future<void> _askDelete(WidgetTester tester) async {
 }
 
 void main() {
+  for (final archivedOnly in [true, false]) {
+    testWidgets('read archived history without restoring from browser or search: $archivedOnly', (tester) async {
+      final (host, container) = await _openArchive(tester, archivedOnly: archivedOnly);
+      await tester.tap(find.byType(SearchResultTile));
+      await settle(tester);
+      expect(find.text('已归档的提问'), findsOneWidget);
+      await tester.tap(find.text('加载更早的轮次'));
+      await settle(tester);
+      expect(find.text('更早的提问'), findsOneWidget);
+      expect(find.text('已归档的提问'), findsOneWidget);
+      expect(host.argsOf('workspace/unarchiveSession'), isEmpty);
+      expect(host.archived, ['a1']);
+      expect(container.read(currentSessionProvider), isNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('all-archived drawer remains browsable and restores before opening', (tester) async {
     final (host, container) = await _openArchive(tester);
-    await tester.tap(find.byType(SearchResultTile));
-    await settle(tester);
+    await _openActions(tester);
     expect(host.argsOf('workspace/unarchiveSession'), isEmpty);
     await tester.tap(find.text('恢复并打开'));
     await settle(tester);
@@ -125,8 +170,7 @@ void main() {
   for (final roundTrip in [false, true]) {
     testWidgets('restore confirmation retires across host switch (return: $roundTrip)', (tester) async {
       final (host, container) = await _openArchive(tester);
-      await tester.tap(find.byType(SearchResultTile));
-      await settle(tester);
+      await _openActions(tester);
       container.read(activeHostProvider.notifier).select(const HostRef.ssh('other'));
       if (roundTrip) container.read(activeHostProvider.notifier).select(HostRef.local);
       await settle(tester);

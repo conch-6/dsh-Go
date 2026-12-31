@@ -128,7 +128,7 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'offline');
   });
 
-  testWidgets('fullscreen reuses the focused field through composition, rotation and Done', (tester) async {
+  testWidgets('fullscreen keeps focus through composition and rotation, Done releases it', (tester) async {
     final input = await _open(tester, size: const Size(390, 844), keyboard: 320);
     final field = find.byType(TextField);
     await tester.enterText(field, _draft);
@@ -161,15 +161,15 @@ void main() {
     const edited = TextEditingValue(text: '草稿修改后', selection: TextSelection(baseOffset: 2, extentOffset: 4));
     tester.testTextInput.updateEditingValue(edited);
     await tester.pump();
+    final methods = tester.testTextInput.log.skip(logStart).map((call) => call.method);
+    expect(methods, isNot(contains('TextInput.clearClient')));
+    expect(methods, isNot(contains('TextInput.hide')));
     await tester.tap(find.descendant(of: find.byType(FullscreenDraft), matching: find.text(appL10n.commonDone)));
     await pumpFrames(tester);
     expect(tester.widget<TextField>(field).expands, isFalse);
     expect(tester.state<EditableTextState>(find.byType(EditableText)), same(editor));
-    expect(focus.hasFocus, isTrue);
-    expect(input.value, edited);
-    final methods = tester.testTextInput.log.skip(logStart).map((call) => call.method);
-    expect(methods, isNot(contains('TextInput.clearClient')));
-    expect(methods, isNot(contains('TextInput.hide')));
+    expect(focus.hasFocus, isFalse);
+    expect(input.text, edited.text);
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 

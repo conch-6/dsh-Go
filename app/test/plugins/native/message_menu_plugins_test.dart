@@ -197,7 +197,7 @@ void main() {
   });
 
   group('UserBubble message.actions', () {
-    testWidgets('durable user bubble menu shows plugin groups and sends user message id & text', (tester) async {
+    testWidgets('select text offers plugins and sends user message id & text', (tester) async {
       final bridge = FakeBridge(
         contributions([
           plugin(
@@ -215,10 +215,12 @@ void main() {
         ],
       });
       final composer = await pumpUser(tester, bridge, item: _user);
-      await openMenu(tester, target: 'beta');
-
-      final groups = tester.widgetList<SheetGroup>(find.byType(SheetGroup)).toList();
-      expect(groups.map((g) => g.title), [null, '批注助手']);
+      await tester.longPress(find.textContaining('beta'));
+      await tester.pumpAndSettle();
+      expect(find.text('记笔记'), findsNothing);
+      await tester.tap(find.text('选择文字'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('记笔记'));
       await tester.tap(find.text('记笔记'));
       await tester.pumpAndSettle();
       expect(find.text('「批注助手」要读取这条回复'), findsOneWidget);
@@ -249,10 +251,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextSelectionToolbarTextButton, '记笔记'), findsNothing);
 
-      await tester.tap(find.widgetWithText(TextSelectionToolbarTextButton, '更多'));
+      await tester.tap(find.text('选择文字'));
       await tester.pumpAndSettle();
       expect(find.text('记笔记'), findsNothing);
-      expect(tester.widgetList<SheetGroup>(find.byType(SheetGroup)).map((g) => g.title), [null]);
+      expect(find.text('全部复制'), findsOneWidget);
     });
   });
 
@@ -312,6 +314,10 @@ void main() {
       await pumpUser(tester, bridge, item: _user);
 
       await tester.longPress(find.textContaining('beta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('选择文字'));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.descendant(of: find.byType(SelectionArea), matching: find.textContaining('beta')));
       await tester.pumpAndSettle();
       final button = find.widgetWithText(TextSelectionToolbarTextButton, '解释');
       expect(button, findsOneWidget);

@@ -5,7 +5,6 @@ import 'package:dsh_app/state/app_notes.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/composer.dart';
-import 'package:dsh_app/ui/settings/settings_widgets.dart' show SettingsTile;
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,9 +68,9 @@ void main() {
 
     await tester.longPress(find.text('周末去哪儿玩'));
     await pumpFrames(tester);
-    await tester.tap(find.widgetWithText(TextSelectionToolbarTextButton, '更多'));
+    await tester.tap(find.text('选择文字'));
     await pumpFrames(tester);
-    final edit = find.widgetWithText(SettingsTile, '编辑后重发').hitTestable();
+    final edit = find.text('编辑后重发').hitTestable();
     expect(edit, findsOneWidget);
     await tester.tap(edit);
     await pumpFrames(tester);

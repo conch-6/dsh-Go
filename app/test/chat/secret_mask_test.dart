@@ -267,7 +267,7 @@ void main() {
       expect(find.bySemanticsLabel(display), findsOneWidget);
     });
 
-    testWidgets('copy and the menu use the original; the preview is masked', (tester) async {
+    testWidgets('copy uses the original; the quick bar never previews secrets', (tester) async {
       String? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') {
@@ -279,9 +279,7 @@ void main() {
       // On the plain words before the key: the key itself is a masked run.
       await tester.longPressAt(tester.getTopLeft(find.byType(SecretText)) + const Offset(8, 10));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextSelectionToolbarTextButton, '更多'));
-      await tester.pumpAndSettle();
-      expect(find.text(maskSecrets(text, mark: '•')), findsOneWidget);
+      expect(find.textContaining(_sk), findsNothing);
       await tester.tap(find.text('复制'));
       await tester.pumpAndSettle();
       expect(copied, text);

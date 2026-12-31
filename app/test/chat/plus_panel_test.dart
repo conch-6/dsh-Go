@@ -4,6 +4,8 @@
 // through `setPolicies`; and the permission pill on the composer's edge.
 
 import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/state/agents_state.dart';
+import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/features_state.dart';
@@ -18,11 +20,15 @@ import 'package:dsh_app/ui/common/anchor_dropdown.dart';
 import 'package:dsh_app/ui/phone/system_actions_page.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
+import 'package:dsh_client/dsh_client.dart' show DshClient, DshRemoteException, TeamSnapshot;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../agents/support.dart' show FakeTeam;
 import '../phone/support.dart';
+import '../plugins/support/fake_plugin_host.dart' show FakePluginCarrier, fakeHost;
 import 'support/harness.dart';
 
 final _zh = lookupL10n(AppLocale.zhCN);
@@ -116,6 +122,43 @@ List<Rect> _tiles(WidgetTester tester) => [
 ];
 
 void main() {
+  for (final rejected in [false, true]) {
+    testWidgets('team mode sends the root id and respects host refusal: $rejected', (tester) async {
+      final carrier = FakePluginCarrier();
+      carrier.handlers['agentTeams/setEnabled'] = (_) {
+        if (rejected) throw const DshRemoteException('agentTeams/not-root', 'not a root');
+        return null;
+      };
+      final client = DshClient.withCarrier(carrier);
+      addTearDown(client.close);
+      usePhoneView(tester);
+      await tester.pumpWidget(testApp(
+        Scaffold(body: Builder(builder: (context) => Center(child: TextButton(
+          onPressed: () => showPlusPanel(context, sessionId: 's1'), child: const Text('打开'),
+        )))),
+        overrides: [
+          activeConnectionProvider.overrideWithValue(AsyncData(fakeHost(client))),
+          hostSessionsProvider.overrideWithValue(const {}),
+          teamProvider.overrideWith2((id) => FakeTeam(id, const TeamSnapshot(enabled: false))),
+          ..._extra(),
+        ],
+      ));
+      await tester.tap(find.text('打开'));
+      await pumpFrames(tester);
+      final row = find.byKey(const ValueKey('plus-team'));
+      expect(row, findsOneWidget);
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      await pumpFrames(tester);
+      expect(carrier.argsOf('agentTeams/setEnabled'), [
+        {'agentId': 's1', 'enabled': true},
+      ]);
+      if (rejected) {
+        expect(tester.widget<Switch>(find.descendant(of: row, matching: find.byType(Switch))).value, isFalse);
+      }
+    });
+  }
+
   group('geometry', () {
     for (final width in [320.0, 390.0]) {
       for (final generate in [false, true]) {

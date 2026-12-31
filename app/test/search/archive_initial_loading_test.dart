@@ -189,6 +189,8 @@ void main() {
         // The user opens the sheet only after the initial connection transition.
         await tester.tap(find.byType(SearchResultTile));
         await _frames(tester);
+        await tester.tap(find.byKey(const ValueKey('archive-actions')));
+        await _frames(tester);
         expect(find.text('恢复并打开'), findsOneWidget);
         if (!restoreAfterReady) {
           expect(c.read(activeConnectionProvider).isLoading, isTrue);

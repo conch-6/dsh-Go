@@ -1344,6 +1344,7 @@
   "botsBackToParent": "「{title}」に戻る",
   "botsTeamMemberCount": "エージェントチーム、メンバー {count}名",
   "botsAgentTeam": "エージェントチーム",
+  "botsTeamwork": "チーム連携",
   "botsSubagentRunningCount": "サブエージェント {count}体、{running}体実行中",
   "botsSubagents": "サブエージェント",
   "botsNoSubagents": "サブエージェントは使用されていません",

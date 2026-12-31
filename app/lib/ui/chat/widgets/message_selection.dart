@@ -396,7 +396,6 @@ class _SelectableGate implements SelectionRegistrar {
 /// left). Neither a voice service nor the speaker gets it, as with a whole
 /// reply. Text only, without positions: a cut counts from [_least] characters,
 /// so an ordinary word that merely shares a letter with a key stays.
-@visibleForTesting
 String speakableSelection(String selected, String message) {
   final cut = List.filled(selected.length, false);
   for (final secret in findSecrets(message)) {

@@ -318,8 +318,9 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     final inset = View.of(context).viewInsets.bottom;
     final hidden = (_keyboardInset ?? 0) > 0 && inset == 0;
     _keyboardInset = inset;
-    if (hidden && (ModalRoute.isCurrentOf(context) ?? true) && _input.text.trimLeft().startsWith('/')) {
-      _dismissPalette();
+    if (hidden && (ModalRoute.isCurrentOf(context) ?? true)) {
+      _focus.unfocus();
+      if (_input.text.trimLeft().startsWith('/')) _dismissPalette();
     }
   }
 
@@ -631,6 +632,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
       min(maxAttachments, view.capabilities.imageLimits?.maxImagesPerMessage ?? maxAttachments);
 
   Future<void> _attach({BuildContext? anchorContext}) async {
+    _focus.unfocus();
     final key = _draftKey;
     final view = ref.read(agentChatProvider);
     final choice = await showPlusPanel(

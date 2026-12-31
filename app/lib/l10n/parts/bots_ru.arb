@@ -21,6 +21,7 @@
   "botsBackToParent": "Назад к «{title}»",
   "botsTeamMemberCount": "{count, plural, one{Команда агентов, {count} участник} few{Команда агентов, {count} участника} many{Команда агентов, {count} участников} other{Команда агентов, {count} участника}}",
   "botsAgentTeam": "Команда агентов",
+  "botsTeamwork": "Командная работа",
   "botsSubagentRunningCount": "{count, plural, one{{count} субагент} few{{count} субагента} many{{count} субагентов} other{{count} субагента}}, {running, plural, one{{running} запущен} few{{running} запущены} many{{running} запущено} other{{running} запущено}}",
   "botsSubagents": "Субагенты",
   "botsNoSubagents": "Субагенты не запускались",

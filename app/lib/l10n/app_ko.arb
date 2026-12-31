@@ -1344,6 +1344,7 @@
   "botsBackToParent": "'{title}'(으)로 돌아가기",
   "botsTeamMemberCount": "에이전트 팀, 멤버 {count}명",
   "botsAgentTeam": "에이전트 팀",
+  "botsTeamwork": "에이전트 팀 협업",
   "botsSubagentRunningCount": "서브 에이전트 {count}개, {running}개 실행 중",
   "botsSubagents": "서브 에이전트",
   "botsNoSubagents": "파견된 서브 에이전트가 없어요",

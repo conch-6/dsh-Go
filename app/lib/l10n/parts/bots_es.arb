@@ -21,6 +21,7 @@
   "botsBackToParent": "Volver a \"{title}\"",
   "botsTeamMemberCount": "{count, plural, one{Equipo de agentes, 1 miembro} other{Equipo de agentes, {count} miembros}}",
   "botsAgentTeam": "Equipo de agentes",
+  "botsTeamwork": "Trabajo en equipo",
   "botsSubagentRunningCount": "{count, plural, one{1 subagente} other{{count} subagentes}}, {running, plural, one{1 en ejecución} other{{running} en ejecución}}",
   "botsSubagents": "Subagentes",
   "botsNoSubagents": "No se enviaron subagentes",
