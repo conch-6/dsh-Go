@@ -1,9 +1,7 @@
-// 「跳到这一轮」 and a message's time on a tap, on the real chat screen: a turn
+// 「跳到这一轮」 and persistent message times, on the real chat screen: a turn
 // picked in 对话详情's trajectory lands with its prompt just under the header,
 // whether it is on screen (a glide), far up the list (a fade across) or not
 // loaded yet (older pages first); the page over the chat steps back for it.
-// A tap on a message opens one quiet line with its time, one message at a
-// time.
 
 import 'package:dsh_app/state/chat_reveal.dart';
 import 'package:dsh_app/state/chat_state.dart';
@@ -156,26 +154,18 @@ void main() {
     });
   });
 
-  group('点消息看时间', () {
-    testWidgets('a tap opens the line, the next tap folds it; one message at a time', (tester) async {
-      await _pump(tester, ChatState(items: _turns(0, 2), loading: false));
-      final sent = formatWhen(_prompt(1).time);
-      final answered = '${formatWhen(_reply(1).time!)} · V4 Pro';
-      expect(find.text(sent), findsNothing, reason: 'hidden while reading');
-
-      await tester.tap(find.text('Prompt 1'));
-      await pumpFrames(tester, 4);
-      expect(find.text(sent).hitTestable(), findsOneWidget);
-
-      final answer = find.textContaining('Answer 1', findRichText: true).first;
-      await tester.tap(answer);
-      await pumpFrames(tester, 4);
-      expect(find.text(answered).hitTestable(), findsOneWidget);
-      expect(find.text(sent), findsNothing, reason: 'the other line folds');
-
-      await tester.tap(answer);
-      await pumpFrames(tester, 4);
-      expect(find.text(answered), findsNothing);
-    });
+  testWidgets('message times and reply model stay visible before and after taps', (tester) async {
+    await _pump(tester, ChatState(items: _turns(1, 2), loading: false));
+    void visible() {
+      expect(find.text(formatWhen(_prompt(1).time)).hitTestable(), findsOneWidget);
+      expect(find.text('${formatWhen(_reply(1).time!)} · V4 Pro').hitTestable(), findsOneWidget);
+    }
+    visible();
+    await tester.tap(find.text('Prompt 1'));
+    await pumpFrames(tester, 4);
+    visible();
+    await tester.tap(find.textContaining('Answer 1', findRichText: true).first);
+    await pumpFrames(tester, 4);
+    visible();
   });
 }

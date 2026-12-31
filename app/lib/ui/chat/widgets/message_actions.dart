@@ -1,6 +1,4 @@
-// Message actions after DSH Web's `MessageIconActions` (copy, branch).
-// The menu every message opens (long-press, or ⋯ in a reply's row) is in
-// `message_menu.dart`.
+// Inline reply actions. The selection menu is in `message_menu.dart`.
 
 import 'dart:async';
 
@@ -30,31 +28,27 @@ Future<void> copyMessage(BuildContext context, String text, {bool toast = true})
   }
 }
 
-/// Quiet icons under the last reply of a turn: copy, share ([onShare], the
-/// share panel), 「朗读」 ([onReadAloud]), branch ([onBranch]), 「重新回答」 ([onRegenerate], the
-/// conversation's last reply only) and ⋯ ([onMore]), which opens the same
-/// menu as a long-press (select, quote…). [trailing] (the turn footnote)
-/// sits at the row's right end.
+/// Copy, quote, read aloud, branch and regenerate under the last reply of a
+/// turn, with the turn footnote at the right end.
 class ReplyActionRow extends StatefulWidget {
   const ReplyActionRow({
     super.key,
     required this.text,
-    this.onShare,
+    this.onQuote,
     this.onReadAloud,
     this.reading = ReadAloudPhase.idle,
     this.onBranch,
     this.branching = false,
     this.onRegenerate,
     this.regenerating = false,
-    this.onMore,
     this.trailing,
   });
 
   /// What 「复制」 copies, worked out when it is tapped.
   final String Function() text;
 
-  /// 「分享」: the share panel for this reply.
-  final VoidCallback? onShare;
+  /// Same whole-reply text as copy. Read-only conversations omit this key.
+  final ValueChanged<String>? onQuote;
 
   /// 「朗读」: reads this reply aloud, or stops it while [reading].
   final VoidCallback? onReadAloud;
@@ -72,8 +66,6 @@ class ReplyActionRow extends StatefulWidget {
   /// 正在准备重新回答(读原图、分叉):重答键转圈,不能再点。
   final bool regenerating;
 
-  /// ⋯: the message menu.
-  final VoidCallback? onMore;
   final Widget? trailing;
 
   @override
@@ -147,12 +139,11 @@ class _ReplyActionRowState extends State<ReplyActionRow> {
             : Icon(action.icon, key: ValueKey(action.name)),
       ),
     );
-    final onShare = widget.onShare;
+    final onQuote = widget.onQuote;
     final onBranch = widget.onBranch;
     final onReadAloud = widget.onReadAloud;
     final reading = widget.reading;
     final onRegenerate = widget.onRegenerate;
-    final onMore = widget.onMore;
     final icons = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -166,16 +157,16 @@ class _ReplyActionRowState extends State<ReplyActionRow> {
                 : Icon(_copied ? AppIcons.done : AppIcons.copy, key: ValueKey(_copied)),
           ),
         ),
-        if (onShare != null)
+        if (onQuote != null)
           IconButton(
-            key: const ValueKey('reply-share'),
-            tooltip: l10n.commonShare,
+            key: const ValueKey('reply-quote'),
+            tooltip: MessageAction.quote.label,
             onPressed: () {
               Feel.tap();
-              onShare();
+              onQuote(widget.text());
             },
             style: style,
-            icon: const Icon(AppIcons.share),
+            icon: const Icon(AppIcons.quote),
           ),
         if (onReadAloud != null)
           IconButton(
@@ -202,8 +193,6 @@ class _ReplyActionRowState extends State<ReplyActionRow> {
           ),
         if (onBranch != null) busyKey(MessageAction.branch, onBranch, widget.branching),
         if (onRegenerate != null) busyKey(MessageAction.regenerate, onRegenerate, widget.regenerating),
-        if (onMore != null)
-          IconButton(tooltip: l10n.commonMore, onPressed: onMore, style: style, icon: const Icon(AppIcons.more)),
       ],
     );
     final trailing = widget.trailing;

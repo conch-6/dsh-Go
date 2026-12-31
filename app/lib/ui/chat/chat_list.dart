@@ -1321,8 +1321,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
           ? null
           : () => _secondLook(chat),
       footnote: footnote == null ? null : _footnote(footnote),
-      onTap: stamp == null ? null : () => _toggleStamp(item.key),
-      stamp: stamp == null ? null : MessageStampLine(id: item.key, open: _stamp, label: stamp),
+      stamp: stamp == null ? null : MessageStampLine(label: stamp),
     );
     // Always in a scope, so a reply that grows a visual block keeps its
     // State; only replies that carry one pay for working out whether it can
@@ -1629,7 +1628,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     });
   }
 
-  Widget _userBubble(String key, UserChatItem item) {
+  Widget _userBubble(UserChatItem item) {
     final peer = parsePeerDelivery(item.requestId, item.text);
     if (peer != null) {
       return PeerMessages(
@@ -1648,8 +1647,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
           : SentAttachments.echoed(sessionId: widget.sessionId, images: item.images, files: item.files),
       onEdit: widget.onEditPrompt == null ? null : () => _editPrompt(item),
       onQuote: widget.onQuote == null ? null : _quote,
-      onTap: () => _toggleStamp(key),
-      stamp: MessageStampLine(id: key, open: _stamp, label: () => formatWhen(item.time), end: true),
+      stamp: MessageStampLine(label: formatWhen(item.time), end: true),
     );
     if (!_hasVersions) return bubble;
     return Column(
@@ -1728,7 +1726,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
         glow: _glow,
         child: switch (dshUiReplyChip(item.text)) {
           final chip? => DshUiReplyChip(label: chip),
-          null => _userBubble(key, item),
+          null => _userBubble(item),
         },
       ),
       PendingRow(:final prompt) => _pendingBubble(prompt),

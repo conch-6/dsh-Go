@@ -1,7 +1,6 @@
 part of 'chat_list.dart';
 
-/// 「跳到这一轮」 (a turn picked in 对话详情's trajectory) and the times a tap on
-/// a message shows.
+/// 「跳到这一轮」 (a turn picked in 对话详情's trajectory).
 ///
 /// A landing puts the prompt's row just under the header, its turn reading
 /// down from there, and lights it up ([LandingGlow]):
@@ -12,9 +11,6 @@ part of 'chat_list.dart';
 ///   makes the prompt the first row after the center (where offsets are exact),
 ///   and fades back in, arriving from that side.
 mixin _Landing on ConsumerState<ChatList>, TickerProvider {
-  /// The message whose time line is open; one at a time.
-  final _stamp = ValueNotifier<String?>(null);
-
   /// The prompt just landed on.
   final _glow = ValueNotifier<String?>(null);
 
@@ -42,12 +38,9 @@ mixin _Landing on ConsumerState<ChatList>, TickerProvider {
   void _startAt(int index);
 
   void _disposeLanding() {
-    _stamp.dispose();
     _glow.dispose();
     _veil.dispose();
   }
-
-  void _toggleStamp(String id) => _stamp.value = _stamp.value == id ? null : id;
 
   /// The list fading for a far landing.
   Widget _veiled(Widget list) => FadeTransition(
@@ -147,9 +140,10 @@ mixin _Landing on ConsumerState<ChatList>, TickerProvider {
 
 /// The line under a reply: when it was answered and by which model. None
 /// while it is written.
-String Function()? replyStampOf(AssistantChatItem item) {
+String? replyStampOf(AssistantChatItem item) {
   final time = item.time;
-  if (time == null || item.streaming || item.text.trim().isEmpty) return null;
+  if (item.streaming || item.text.trim().isEmpty) return null;
   final model = item.model;
-  return () => [formatWhen(time), if (model != null && model.isNotEmpty) shortModelName(model)].join(' · ');
+  final parts = [if (time != null) formatWhen(time), if (model != null && model.isNotEmpty) shortModelName(model)];
+  return parts.isEmpty ? null : parts.join(' · ');
 }

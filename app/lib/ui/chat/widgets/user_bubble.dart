@@ -50,7 +50,6 @@ class UserBubble extends StatelessWidget {
     this.pendingActions = const [],
     this.onEdit,
     this.onQuote,
-    this.onTap,
     this.stamp,
   });
 
@@ -77,10 +76,7 @@ class UserBubble extends StatelessWidget {
   /// "引用" in the long-press menu (and in 选择文字); null leaves it out.
   final ValueChanged<String>? onQuote;
 
-  /// A tap on the bubble (its text or its padding); the list opens [stamp].
-  final VoidCallback? onTap;
-
-  /// The line under the bubble that a tap opens (when it was sent).
+  /// When this message was sent, under the bubble.
   final Widget? stamp;
 
   /// What the bubble shows: a generation request without its header.
@@ -234,7 +230,6 @@ class UserBubble extends StatelessWidget {
       onLongPress: () => _menu(context),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
         onLongPressStart: isDesktop ? null : (event) => _menu(context, pressY: event.localPosition.dy),
         child: DecoratedBox(
           decoration: bubbleDecoration,
@@ -251,7 +246,6 @@ class UserBubble extends StatelessWidget {
                     onQuote: onQuote,
                     onEdit: onEdit,
                     onMore: () => _menu(context),
-                    onTap: onTap,
                     extraActions: item == null ? null : (selected, clear) => _selectionItems(context, selected, clear),
                     child: content,
                   )

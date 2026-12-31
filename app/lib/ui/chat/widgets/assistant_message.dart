@@ -44,13 +44,11 @@ const _firstTextIn = Duration(milliseconds: 200);
 /// (思考过程 ⌄)
 /// 正文 Markdown…▍
 /// ⚠ 响应已中断
-/// ⧉ ⇪ ⑂ ↻ ⋯        ← 一轮的最后一条才有(分叉视 DSH 是否支持;
+/// 复制 引用 朗读 分叉 重答  ← 一轮的最后一条才有(分叉视 DSH 是否支持;
 ///                    ↻ 重新回答只给整个对话的最后一条)
 /// ```
 ///
-/// ⇪ 和菜单里的「分享」打开同一个分享面板。⋯:消息菜单(复制 / 选择文字 / 引用 /
-/// 分享 / 重新回答 / 从这里分叉)。正文长按就地选字([MessageSelection]),选区上的
-/// 「更多」也打开这个菜单。
+/// 正文长按就地选字([MessageSelection])，选区上的「更多」保留分享等操作。
 class AssistantMessage extends StatefulWidget {
   const AssistantMessage({
     super.key,
@@ -63,7 +61,6 @@ class AssistantMessage extends StatefulWidget {
     this.onQuote,
     this.onSecondLook,
     this.footnote,
-    this.onTap,
     this.stamp,
   });
 
@@ -93,12 +90,7 @@ class AssistantMessage extends StatefulWidget {
   /// 回合脚注(这一轮在这条回复处结束),挂在操作行右端。
   final Widget? footnote;
 
-  /// A tap on the text (not on a link, a block's button, an image); the list
-  /// opens [stamp].
-  final VoidCallback? onTap;
-
-  /// The line under the text that a tap opens (when it was answered, by which
-  /// model), above the actions.
+  /// When it was answered and by which model, above the actions.
   final Widget? stamp;
 
   @override
@@ -251,7 +243,6 @@ class _AssistantMessageState extends State<AssistantMessage> {
               text: text,
               onQuote: widget.onQuote,
               onMore: () => _menu(text),
-              onTap: widget.onTap,
               live: streaming,
               extraActions: (selected, clearSelection) => nativeSelectionToolbarItems(
                 context,
@@ -274,17 +265,16 @@ class _AssistantMessageState extends State<AssistantMessage> {
           child: actions
               ? Consumer(
                   builder: (context, ref, _) => ReplyActionRow(
-                    // Copy / share carry a one-line summary of each visual
+                    // Copy / quote carry a one-line summary of each visual
                     // reply, never its raw JSON.
                     text: () => dshUiPlainText(text),
                     onBranch: widget.onBranch,
                     branching: widget.branching,
-                    onShare: () => shareReply(context, widget.item),
+                    onQuote: widget.onQuote,
                     onReadAloud: isDesktop ? null : () => readAloudReply(context, widget.item.key, dshUiPlainText(text)),
                     reading: ref.watch(readAloudProvider.select((s) => s.phaseOf(widget.item.key))),
                     onRegenerate: widget.onRegenerate,
                     regenerating: widget.regenerating,
-                    onMore: () => _menu(text),
                     trailing: widget.footnote,
                   ),
                 )

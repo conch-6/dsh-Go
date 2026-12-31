@@ -1,7 +1,7 @@
 // In-chat message actions end to end on the chat screen: the reply row's ↻
 // (重新回答: fork just before the prompt, open the fork, send the prompt
 // there — text and images — and give it back to that composer if the send
-// fails) and ⋯ (the same menu as a long-press); 引用 (the chip above the
+// fails) and one-tap 引用 (the chip above the
 // composer, sent as a blockquote, shown as a quote in the bubble, split back
 // out on 编辑后重发); and 保存到相册 on a picture in a message.
 
@@ -346,22 +346,20 @@ void main() {
     expect(find.text(_question).hitTestable(), findsOneWidget);
   });
 
-  testWidgets('⋯ opens the same menu as a long-press', (tester) async {
+  testWidgets('reply row offers quote directly instead of share or more', (tester) async {
     await _pump(tester);
-    await tester.tap(find.byTooltip('更多'));
-    await pumpFrames(tester);
-    for (final label in ['复制', '选择文字', '引用', '分享', '重新回答', '从这里分叉']) {
-      expect(find.widgetWithText(SettingsTile, label), findsOneWidget);
+    for (final label in ['复制', '引用', '朗读', '重新回答', '从这里分叉']) {
+      expect(find.descendant(of: _lastReply(), matching: find.byTooltip(label)), findsOneWidget);
     }
-    expect(find.widgetWithText(SettingsTile, '分享图片'), findsNothing, reason: 'one 分享 for every form');
+    for (final label in ['分享', '更多', '叫别的 Agent 看看']) {
+      expect(find.descendant(of: _lastReply(), matching: find.byTooltip(label)), findsNothing);
+    }
   });
 
   group('引用', () {
     testWidgets('quote a reply, ask, and it goes as a blockquote', (tester) async {
       final harness = await _pump(tester);
-      await tester.tap(find.byTooltip('更多'));
-      await pumpFrames(tester);
-      await tester.tap(find.widgetWithText(SettingsTile, '引用'));
+      await tester.tap(find.byTooltip('引用'));
       await pumpFrames(tester);
       expect(find.descendant(of: find.byType(QuoteChip), matching: find.text('是超时重试多发了一次请求。')), findsOneWidget);
 
@@ -392,9 +390,7 @@ void main() {
     testWidgets('a failed send gives the quote back as the chip', (tester) async {
       final harness = await _pump(tester);
       harness.controllers['s1']!.sendResult = Future.value(false);
-      await tester.tap(find.byTooltip('更多'));
-      await pumpFrames(tester);
-      await tester.tap(find.widgetWithText(SettingsTile, '引用'));
+      await tester.tap(find.byTooltip('引用'));
       await pumpFrames(tester);
       await tester.enterText(find.byType(TextField), '为什么？');
       await tester.pump();
@@ -481,22 +477,22 @@ void main() {
     expect(find.text('已保存到相册'), findsOneWidget);
   });
 
-  testWidgets('the row: ↻ and ⋯ are the same 36 keys, in one line', (tester) async {
+  testWidgets('reply row: quote and regenerate use the same 36 keys, in one line', (tester) async {
     await _pump(tester);
     Rect key(String tooltip) =>
         tester.getRect(find.ancestor(of: find.byTooltip(tooltip), matching: find.byType(IconButton)).first);
     final copy = key('复制');
     final branch = key('从这里分叉');
     final regenerate = key('重新回答');
-    final more = key('更多');
-    for (final r in [branch, regenerate, more]) {
+    final quote = key('引用');
+    for (final r in [branch, regenerate, quote]) {
       expect(r.size, copy.size);
       expect(r.center.dy, moreOrLessEquals(copy.center.dy, epsilon: 0.5));
     }
     expect(copy.size, const Size.square(36));
     // Side by side, no gaps: the icons keep the row's 8 rhythm.
     expect(regenerate.left, moreOrLessEquals(branch.right, epsilon: 0.5));
-    expect(more.left, moreOrLessEquals(regenerate.right, epsilon: 0.5));
+    expect(quote.left, moreOrLessEquals(copy.right, epsilon: 0.5));
   });
 
   for (final brightness in Brightness.values) {

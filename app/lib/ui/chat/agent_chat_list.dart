@@ -143,17 +143,6 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
 
   Future<void> _noRespond(ApprovalRequest _, ApprovalDecision _) async {}
 
-  /// The one message whose time line shows (a tap on it), as DSH's.
-  final _stamp = ValueNotifier<String?>(null);
-
-  void _toggleStamp(String id) => _stamp.value = _stamp.value == id ? null : id;
-
-  @override
-  void dispose() {
-    _stamp.dispose();
-    super.dispose();
-  }
-
   List<CommandNotice> _commands() {
     final transcript = widget.transcript;
     if (transcript == null) return const [];
@@ -340,14 +329,13 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
             ? null
             : widget.onSecondLook,
         footnote: footnote == null ? null : TurnFootnote(trace: footnote, onTap: widget.onOpenTurn),
-        onTap: stamp == null ? null : () => _toggleStamp(item.key),
-        stamp: stamp == null ? null : MessageStampLine(id: item.key, open: _stamp, label: stamp),
+        stamp: stamp == null ? null : MessageStampLine(label: stamp),
       ),
     );
   }
 
   /// The files sent with a message show as cards, not as the paths the agent reads.
-  Widget _sent(UserChatItem item, String key) {
+  Widget _sent(UserChatItem item) {
     final peer = parsePeerDelivery(item.requestId, item.text);
     if (peer != null) {
       return PeerMessages(delivery: peer, items: widget.items, attachments: _sentAttachments('u${item.seq}', const []));
@@ -362,8 +350,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
         text: text,
         attachments: _sentAttachments('u${item.seq}', files),
         onQuote: widget.readOnly ? null : widget.onQuote,
-        onTap: () => _toggleStamp(key),
-        stamp: MessageStampLine(id: key, open: _stamp, label: () => formatWhen(item.time), end: true),
+        stamp: MessageStampLine(label: formatWhen(item.time), end: true),
       ),
     );
   }
@@ -371,7 +358,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
   Widget _row(ChatRow row) {
     final respond = widget.readOnly ? _noRespond : (widget.onRespond ?? _noRespond);
     return switch (row) {
-      UserRow(:final item, :final key) => _sent(item, key),
+      UserRow(:final item) => _sent(item),
       // The same bubble the agent echoes, its pictures from this phone until then.
       PendingRow(:final prompt) => UserBubble(
         text: prompt.text,

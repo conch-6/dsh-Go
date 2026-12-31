@@ -1,8 +1,5 @@
-// Every way into 「分享」 opens the same panel, and every way out is one tap
-// from it: the key under a reply (beside 复制, the same size), a reply inside
-// a replay (shared from the replay, not from the open chat). The long-press
-// menu, the drawer and a delivered file are covered beside their own widgets
-// (message_actions_test, wiring_test, artifact_card_test).
+// Sharing through the text selection menu uses the reply's own source:
+// a live conversation or the replay being viewed, never another open chat.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -11,9 +8,12 @@ import 'package:dsh_app/share_code/conversation_share.dart';
 import 'package:dsh_app/state/artifacts.dart' show FilesChannel;
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
+import 'package:dsh_app/ui/chat/widgets/assistant_message.dart';
+import 'package:dsh_app/ui/chat/widgets/message_selection.dart';
 import 'package:dsh_app/ui/common/segmented_pill.dart';
 import 'package:dsh_app/ui/replay/conversation_out.dart';
 import 'package:dsh_app/ui/replay/replay_page.dart';
+import 'package:dsh_app/ui/settings/settings_widgets.dart' show SettingsTile;
 import 'package:dsh_app/ui/share/share_card.dart';
 import 'package:dsh_app/ui/share/share_content.dart';
 import 'package:dsh_app/ui/share/share_image_page.dart';
@@ -95,12 +95,22 @@ Future<void> _everyWayOut(WidgetTester tester, _Out out) async {
   expect(find.byType(SharePanelHome), findsOneWidget);
 }
 
+Future<void> _shareLastReply(WidgetTester tester) async {
+  final reply = find.byType(AssistantMessage).last;
+  expect(find.descendant(of: reply, matching: find.byTooltip('分享')), findsNothing);
+  final selection = find.descendant(of: reply, matching: find.byType(MessageSelection));
+  tester.widget<MessageSelection>(selection).onMore!();
+  await pumpFrames(tester);
+  await tester.tap(find.widgetWithText(SettingsTile, '分享'));
+  await _settle(tester);
+}
+
 void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('share-entries'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  testWidgets('the key under a reply: beside 复制, the same size; the panel at this reply', (tester) async {
+  testWidgets('the selection menu shares the current reply', (tester) async {
     final out = _Out(dir);
     final state = shareChatState();
     final harness = ChatHarness(session: 's1', states: {'s1': state});
@@ -117,19 +127,7 @@ void main() {
     );
     await pumpFrames(tester);
 
-    final share = find.byKey(const ValueKey('reply-share')).last;
-    final copy = find.byTooltip('复制').last;
-    final shareBox = tester.getRect(share);
-    final copyBox = tester.getRect(copy);
-    expect(shareBox.size, copyBox.size, reason: 'the row\'s 36 keys');
-    expect(shareBox.top, copyBox.top);
-    expect(shareBox.left, moreOrLessEquals(copyBox.right), reason: 'keys sit box to box, as the row does');
-    expect(tester.getSize(find.descendant(of: share, matching: find.byType(Icon))), const Size.square(20));
-    expect(find.byTooltip('分享'), findsWidgets);
-    expect(find.byTooltip('好的回答'), findsNothing);
-
-    await tester.tap(share);
-    await pumpFrames(tester);
+    await _shareLastReply(tester);
     expect(find.byType(SharePanel), findsOneWidget);
     final scope = tester.widget<SegmentedPill<ShareScope>>(find.byType(SegmentedPill<ShareScope>));
     expect(scope.selected, ShareScope.reply);
@@ -156,8 +154,7 @@ void main() {
     await tester.tap(find.byTooltip('全文'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('reply-share')).last);
-    await _settle(tester);
+    await _shareLastReply(tester);
     expect(find.byType(SharePanel), findsOneWidget);
     final card = tester.widget<ShareCard>(find.byType(ShareCard)).content;
     expect(card.title, '修复登录重复提交');
