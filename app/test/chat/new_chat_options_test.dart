@@ -13,6 +13,7 @@ import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/empty_actions.dart';
 import 'package:dsh_app/ui/chat/model_sheet.dart' show ModelChip;
 import 'package:dsh_app/ui/chat/new_chat_options.dart';
+import 'package:dsh_app/ui/chat/widgets/attachments.dart' show AttachButton;
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -47,6 +48,7 @@ class _Host {
       'defaultPreset': 'workspace-write',
     },
     'settings/describe': (_) => {'namespaces': <Object?>[]},
+    'agentTeams/setEnabled': (_) => null,
     'agentPresets/select': (args) => args['agentPreset'],
     'commands/execute': (args) => {
       'commandId': 'c1',
@@ -94,6 +96,107 @@ void main() {
   setUpAll(() async {
     await loadTestFonts();
     tipStart = (_) => 0;
+  });
+
+  for (final lookup in [false, true]) {
+    testWidgets('welcome plan and team mode stay on the draft until first send (lookup: $lookup)', (tester) async {
+      final host = _Host();
+      final harness = ChatHarness(created: 'fresh', newChatCatalogs: true);
+      await _pump(tester, harness, host);
+      final plan = find.byKey(const ValueKey('plus-plan'));
+      final team = find.byKey(const ValueKey('plus-team'));
+      bool enabled(Finder row) => tester.widget<Switch>(find.descendant(of: row, matching: find.byType(Switch))).value;
+      Future<void> panel() async {
+        await tester.tap(find.byType(AttachButton));
+        await pumpFrames(tester);
+      }
+
+      await panel();
+      for (final row in [plan, team]) {
+        expect(enabled(row), isFalse);
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        await pumpFrames(tester);
+      }
+      await tester.tapAt(const Offset(8, 100));
+      await pumpFrames(tester);
+      await _pick(tester, '标准模式', '极简模式');
+      await _pick(tester, '工作区内修改', '仅可查看');
+      await panel();
+      expect(enabled(plan), isTrue);
+      expect(enabled(team), isTrue);
+      expect(harness.sessions.creates, 0);
+      expect(host.calls('commands/execute'), isEmpty);
+      expect(host.calls('agentTeams/setEnabled'), isEmpty);
+      await tester.tapAt(const Offset(8, 100));
+      await pumpFrames(tester);
+      if (lookup) {
+        await tester.enterText(find.byType(TextField), '/');
+        await pumpFrames(tester, 8);
+        expect(harness.sessions.creates, 1);
+      }
+      await _send(tester, '你好');
+      expect(harness.sessions.creates, 1);
+      expect(host.calls('commands/execute').map((a) => (a['agentId'], a['line'])), [
+        ('fresh', '/permission read-only'), ('fresh', '/plan'),
+      ]);
+      expect(host.calls('agentTeams/setEnabled'), [
+        {'agentId': 'fresh', 'enabled': true},
+      ]);
+      expect(host.calls('settings/mutate'), isEmpty);
+      expect(harness.controllers['fresh']!.sent, ['你好']);
+      expect(_container(tester).read(pendingNewChatModesProvider).isEmpty, isTrue);
+      expect(_container(tester).read(owedSetupsProvider), isEmpty);
+    });
+  }
+
+  testWidgets('an unsupported team mode holds the draft until the choice is cancelled', (tester) async {
+    final host = _Host();
+    host.carrier.handlers.remove('agentTeams/setEnabled');
+    final harness = ChatHarness(created: 'fresh', newChatCatalogs: true);
+    await _pump(tester, harness, host);
+    _container(tester).read(pendingNewChatModesProvider.notifier).selectTeam(true);
+    await _send(tester, '保留我的草稿');
+    expect(harness.controllers['fresh']?.sent ?? const <String>[], isEmpty);
+    expect(_container(tester).read(owedSetupsProvider).values.single.team, isTrue);
+    await tester.pump(const Duration(seconds: 5));
+    await pumpFrames(tester);
+    await tester.tap(find.byType(AttachButton));
+    await pumpFrames(tester);
+    final team = find.byKey(const ValueKey('plus-team'));
+    await tester.ensureVisible(team);
+    await tester.tap(team);
+    await pumpFrames(tester);
+    expect(_container(tester).read(owedSetupsProvider), isEmpty);
+    await tester.tapAt(const Offset(8, 100));
+    await pumpFrames(tester);
+    await tester.tap(find.byIcon(AppIcons.send));
+    await pumpFrames(tester, 8);
+    expect(harness.controllers['fresh']!.sent, ['保留我的草稿']);
+    expect(host.calls('agentTeams/setEnabled'), hasLength(1));
+  });
+
+  testWidgets('an explicit team mode off retries after a failed first send without repeating /plan', (tester) async {
+    final host = _Host();
+    host.carrier.handlers['agentTeams/setEnabled'] = (_) => throw const DshTransportException('offline');
+    final harness = ChatHarness(created: 'fresh', newChatCatalogs: true);
+    await _pump(tester, harness, host);
+    _container(tester).read(pendingNewChatModesProvider.notifier)
+      ..selectPlan(true)
+      ..selectTeam(false);
+    await _send(tester, '你好');
+    expect(harness.controllers['fresh']?.sent ?? const <String>[], isEmpty);
+    final owed = _container(tester).read(owedSetupsProvider).values.single;
+    expect(OwedSetup.fromJson(owed.toJson()).team, isFalse);
+    host.carrier.handlers['agentTeams/setEnabled'] = (_) => null;
+    await tester.pump(const Duration(seconds: 5));
+    await pumpFrames(tester);
+    await tester.tap(find.byIcon(AppIcons.send));
+    await pumpFrames(tester, 8);
+    expect(host.calls('commands/execute').map((a) => a['line']), ['/plan']);
+    expect(host.calls('agentTeams/setEnabled').map((a) => a['enabled']), [false, false]);
+    expect(harness.controllers['fresh']!.sent, ['你好']);
+    expect(_container(tester).read(owedSetupsProvider), isEmpty);
   });
 
   testWidgets('chips name the Host defaults; companion preset is not offered', (tester) async {
@@ -166,6 +269,7 @@ void main() {
     expect(harness.sessions.createdPresets, [null]);
     expect(host.calls('agentPresets/select'), isEmpty);
     expect(host.calls('commands/execute'), isEmpty);
+    expect(host.calls('agentTeams/setEnabled'), isEmpty);
     expect(harness.controllers['fresh']!.sent, ['你好']);
   });
 

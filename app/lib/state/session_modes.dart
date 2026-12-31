@@ -18,8 +18,7 @@ class SessionModes {
   /// null until the log or the snapshot says.
   final String? preset;
 
-  /// Plan mode is on (logged: a selection made mid-turn shows once the next
-  /// step takes it).
+  /// The selected mode, including a change awaiting the next step.
   final bool plan;
 
   /// The agent preset's id, from the snapshot; null until it says.
@@ -44,7 +43,8 @@ final _modesCache = Expando<
 SessionModes foldSessionModes(SessionProjections projections, Iterable<SessionLogEvent> events) {
   final basePreset = projections.permissionPreset;
   final planValue = projections.values['plan'];
-  final basePlan = planValue is Map && planValue['active'] == true;
+  // The client projection's pending flag means a transition, not its target.
+  final basePlan = planValue is Map && (planValue['active'] == true) != (planValue['pending'] == true);
   if (events is SessionLogView) {
     final cached = _modesCache[events];
     final bool incremental =

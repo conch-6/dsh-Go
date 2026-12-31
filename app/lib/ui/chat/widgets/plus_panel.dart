@@ -18,9 +18,12 @@ import '../../../state/agents_state.dart' show setTeamMode, subagentParentProvid
 import '../../../state/android_features.dart';
 import '../../../state/chat_state.dart';
 import '../../../state/connection_state.dart';
+import '../../../state/engine_settings_state.dart' show FieldRef, engineSettingsProvider;
 import '../../../state/features_state.dart';
 import '../../../state/hosts_state.dart';
+import '../../../state/new_chat_modes.dart';
 import '../../../state/phone_state.dart';
+import '../../../state/session_detail_state.dart' show sessionPanelsProvider;
 import '../../../state/session_modes.dart';
 import '../../../state/settings_state.dart';
 import '../../../state/system_actions_state.dart';
@@ -81,8 +84,8 @@ typedef ContextUse = ({double? fraction, int? used, int? window});
 /// The ＋ dropdown. [anchorContext] is the ＋ key's own context (defaults to
 /// [context]). [files] false (DSH Remote stages no files) leaves 文件 out;
 /// [generate] adds 生成; [call] adds 语音通话; [sessionId] adds 本对话 (a new
-/// chat has no conversation to set yet), and [contextUse] how full its context
-/// is. [dsh] false (an external agent's chat) leaves out DSH-only phone control
+/// chat uses [newChat] to stage the switches without creating a session), and
+/// [contextUse] how full its context is. [dsh] false leaves out DSH-only phone control
 /// and system actions while still surfacing plugin `composer.tools` matching
 /// [backend] when a host bridge is available.
 Future<PlusChoice?> showPlusPanel(
@@ -92,6 +95,7 @@ Future<PlusChoice?> showPlusPanel(
   bool generate = false,
   bool call = false,
   String? sessionId,
+  bool newChat = false,
   ContextUse contextUse = (fraction: null, used: null, window: null),
   bool dsh = true,
   String backend = 'dsh',
@@ -107,6 +111,7 @@ Future<PlusChoice?> showPlusPanel(
           generate: generate,
           call: call,
           sessionId: sessionId,
+          newChat: newChat,
           contextUse: contextUse,
           dsh: dsh,
           backend: backend,
@@ -136,6 +141,7 @@ class _PlusRoot extends ConsumerWidget {
     required this.generate,
     required this.call,
     required this.sessionId,
+    required this.newChat,
     required this.contextUse,
     this.dsh = true,
     this.backend = 'dsh',
@@ -145,6 +151,7 @@ class _PlusRoot extends ConsumerWidget {
   final bool generate;
   final bool call;
   final String? sessionId;
+  final bool newChat;
   final ContextUse contextUse;
   final bool dsh;
   final String backend;
@@ -181,6 +188,10 @@ class _PlusRoot extends ConsumerWidget {
           if (hasThisChat) ...[
             const DropdownDivider(),
             _ThisChatCard(sessionId: sessionId, contextUse: contextUse),
+          ] else if (dsh && newChat) ...[
+            const DropdownDivider(),
+            DropdownGroupLabel(l10n.nearbyThisChat),
+            const _NewChatSwitches(),
           ],
           if (phoneOn) ...[
             const DropdownDivider(),
@@ -268,6 +279,11 @@ class _ThisChatCard extends ConsumerWidget {
     final l10n = context.l10n;
     final sessionId = this.sessionId;
     final preset = sessionId == null ? null : ref.watch(sessionModesProvider(sessionId).select((m) => m.preset));
+    final host = ref.watch(activeHostProvider);
+    final owed = sessionId == null ? null : ref.watch(owedSetupsProvider.select((s) => s[OwedSetups.key(host, sessionId)]));
+    // A rejected first-send pick can be withdrawn here even when an old
+    // Host has no corresponding switch. Never present it as confirmed.
+    final pending = '${l10n.shellPending} · ${l10n.plugslotsTapToCancel}';
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -293,10 +309,85 @@ class _ThisChatCard extends ConsumerWidget {
             chevron: true,
             onTap: () => SheetNavigator.of(context).push((_) => SessionPermissionPage(sessionId: sessionId)),
           ),
-          PlanModeRow(sessionId: sessionId, compact: true),
-          if (ref.watch(subagentParentProvider(sessionId)) == null)
+          if (owed?.plan == true)
+            _modeSwitch(
+              key: const ValueKey('plus-plan'),
+              title: l10n.hubSessionPlanMode,
+              subtitle: pending,
+              value: true,
+              onChanged: (_) => ref.read(owedSetupsProvider.notifier).settled(host, sessionId, plan: true),
+            )
+          else
+            PlanModeRow(key: ValueKey('plan:$sessionId'), sessionId: sessionId, compact: true),
+          if (owed?.team case final team?)
+            _modeSwitch(
+              key: const ValueKey('plus-team'),
+              title: l10n.botsTeamwork,
+              subtitle: pending,
+              value: team,
+              onChanged: (_) => ref.read(owedSetupsProvider.notifier).settled(host, sessionId, team: team),
+            )
+          else if (ref.watch(subagentParentProvider(sessionId)) == null)
             _TeamModeRow(key: ValueKey(sessionId), sessionId: sessionId),
         ],
+      ],
+    );
+  }
+}
+
+Widget _modeSwitch({
+  required Key key,
+  required String title,
+  String? subtitle,
+  required bool value,
+  required ValueChanged<bool>? onChanged,
+  IconData? icon,
+}) => MergeSemantics(
+  child: DropdownRow(
+    key: key,
+    icon: icon,
+    title: title,
+    subtitle: subtitle,
+    onTap: onChanged == null ? null : () => onChanged(!value),
+    trailing: SizedBox(
+      width: 44,
+      height: 26,
+      child: FittedBox(child: Switch.adaptive(value: value, onChanged: onChanged)),
+    ),
+  ),
+);
+
+class _NewChatSwitches extends ConsumerWidget {
+  const _NewChatSwitches();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final modes = ref.watch(pendingNewChatModesProvider);
+    final teamDefault = ref.watch(engineSettingsProvider.select(
+      (s) => s.value?.valueOf(const FieldRef('agent-team', ['defaultEnabled'])) == true,
+    ));
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _modeSwitch(
+          key: const ValueKey('plus-plan'),
+          title: context.l10n.hubSessionPlanMode,
+          value: modes.plan,
+          onChanged: (next) {
+            Feel.toggle(next);
+            ref.read(pendingNewChatModesProvider.notifier).selectPlan(next);
+          },
+        ),
+        _modeSwitch(
+          key: const ValueKey('plus-team'),
+          title: context.l10n.botsTeamwork,
+          value: modes.team ?? teamDefault,
+          onChanged: (next) {
+            Feel.toggle(next);
+            ref.read(pendingNewChatModesProvider.notifier).selectTeam(next);
+          },
+        ),
       ],
     );
   }
@@ -338,23 +429,17 @@ class _PlanModeRowState extends ConsumerState<PlanModeRow> {
 
   @override
   Widget build(BuildContext context) {
-    final logged = ref.watch(sessionModesProvider(widget.sessionId).select((m) => m.plan));
+    final logged = ref.watch(sessionPanelsProvider(widget.sessionId).select((s) => s.selectedPlan)) ??
+        ref.watch(sessionModesProvider(widget.sessionId).select((m) => m.plan));
     if (_plan == logged) _plan = null;
     final plan = _plan ?? logged;
     if (widget.compact) {
-      return MergeSemantics(
-        child: DropdownRow(
-          icon: widget.icon,
-          title: context.l10n.hubSessionPlanMode,
-          onTap: _busy ? null : () => unawaited(_togglePlan(!plan)),
-          trailing: SizedBox(
-            width: 44,
-            height: 26,
-            child: FittedBox(
-              child: Switch.adaptive(value: plan, onChanged: _busy ? null : (v) => unawaited(_togglePlan(v))),
-            ),
-          ),
-        ),
+      return _modeSwitch(
+        key: const ValueKey('plus-plan'),
+        icon: widget.icon,
+        title: context.l10n.hubSessionPlanMode,
+        value: plan,
+        onChanged: _busy ? null : _togglePlan,
       );
     }
     return MergeSemantics(
@@ -408,17 +493,11 @@ class _TeamModeRowState extends ConsumerState<_TeamModeRow> {
   Widget build(BuildContext context) {
     final enabled = ref.watch(teamProvider(widget.sessionId)).value?.enabled;
     if (enabled == null) return const SizedBox.shrink();
-    return MergeSemantics(
-      child: DropdownRow(
-        key: const ValueKey('plus-team'),
-        title: context.l10n.botsTeamwork,
-        onTap: _busy ? null : () => _toggle(!enabled),
-        trailing: SizedBox(
-          width: 44,
-          height: 26,
-          child: FittedBox(child: Switch.adaptive(value: enabled, onChanged: _busy ? null : _toggle)),
-        ),
-      ),
+    return _modeSwitch(
+      key: const ValueKey('plus-team'),
+      title: context.l10n.botsTeamwork,
+      value: enabled,
+      onChanged: _busy ? null : _toggle,
     );
   }
 }

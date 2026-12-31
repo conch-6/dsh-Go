@@ -30,7 +30,7 @@ import '../../runtime/runtime_state.dart' show localRuntimeProvider;
 import '../../speech/read_aloud.dart';
 import '../remote/agents_page.dart' show AgentsPage;
 import '../speech/voice_call_page.dart';
-import '../../state/agents_state.dart' show subagentParentProvider;
+import '../../state/agents_state.dart' show setTeamMode, subagentParentProvider, teamProvider;
 import '../../state/attachments.dart';
 import '../../state/balance_state.dart';
 import '../../state/chat_error_text.dart';
@@ -774,7 +774,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       }
       // Picked again while the session was being made: switched to after,
       // as any pick was before it went with the create.
-      final repicked = ref.read(pendingNewChatModesProvider).preset;
+      final modes = ref.read(pendingNewChatModesProvider);
+      final repicked = modes.preset;
       final latest = ref.read(agentPresetsProvider).value;
       final setup = OwedSetup(
         // A lookup session was created with the Host default preset, so any
@@ -782,11 +783,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         preset: reused != null || repicked != picked
             ? newChatPresetToApply(latest, repicked) ?? defaultPreset(newChatPresets(latest))?.id
             : null,
-        permission: newChatPermissionToApply(
-          ref.read(permissionStateProvider(null)).value,
-          ref.read(pendingNewChatModesProvider).permission,
-        ),
+        permission: newChatPermissionToApply(ref.read(permissionStateProvider(null)).value, modes.permission),
         model: ref.read(pendingModelProvider),
+        plan: modes.plan,
+        team: modes.team,
       );
       _draftKey = sessionId;
       _saveDraft();
@@ -819,7 +819,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   /// Applies what [sessionId] still owes from the new-chat screen before its
   /// first prompt: the preset first (it may bring its own defaults), then the
-  /// permission and model picks on top. Each pick stays owed (owedSetupsProvider,
+  /// permission, model and mode picks. Each pick stays owed (owedSetupsProvider,
   /// across screens and restarts) until the Host confirms it, and is retried
   /// on the next send: the message must not go out under a setup the person
   /// did not choose.
@@ -833,6 +833,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final attempt = Object();
     _applyingSetup = attempt;
     bool current() => identical(_applyingSetup, attempt) && mounted && isCurrent();
+    var failure = appL10n.viewNewChatModesFailed;
     try {
       if (owed.preset case final preset?) {
         await client.selectAgentPreset(sessionId, preset);
@@ -856,11 +857,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         setups.settled(host, sessionId, model: model);
         if (!current()) return false;
       }
+      if (owed.plan) {
+        failure = '${appL10n.hubSessionPlanMode} · ${appL10n.featuresSwitchFailed}';
+        final result = await client.executeCommand(sessionId, '/plan');
+        if (!result.success) {
+          if (current()) _toast(failure);
+          return false;
+        }
+        setups.settled(host, sessionId, plan: true);
+        if (!current()) return false;
+      }
+      if (owed.team case final team?) {
+        failure = '${appL10n.botsTeamwork} · ${appL10n.botsTeamModeFailed}';
+        final supported = await setTeamMode(client, sessionId, enabled: team);
+        if (!supported) {
+          if (current()) _toast(appL10n.botsTeamModeUnsupported);
+          return false;
+        }
+        setups.settled(host, sessionId, team: team);
+        if (!current()) return false;
+        container.invalidate(teamProvider(sessionId));
+      }
       return true;
     } catch (e) {
       // The session exists by now, so the new-chat error slot is gone: say it
       // where the person is looking. The message stays in the composer.
-      if (current()) _toast(chatErrorText(e, action: appL10n.viewNewChatModesFailed));
+      if (current()) _toast(chatErrorText(e, action: failure));
       return false;
     } finally {
       if (identical(_applyingSetup, attempt)) _applyingSetup = null;
@@ -1310,6 +1332,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   // 附件
 
   Future<void> _attach({BuildContext? anchorContext}) async {
+    // Don't offer to cancel picks while their Host requests are in flight.
+    if (_applyingSetup != null) return;
     _focus.unfocus();
     final room = maxAttachments - _drafts.length;
     final client = ref.read(activeConnectionProvider).value?.client;
@@ -1338,6 +1362,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         anchorContext: anchorContext,
         files: canStageFiles(ref.read(activeConnectionProvider).value, ref.read(activeHostProvider)),
         sessionId: sessionId,
+        newChat: sessionId == null,
         contextUse: (fraction: usage?.contextFraction, used: usage?.contextTokens, window: usage?.contextWindow),
         generate: ref.read(mediaPluginProvider) != MediaPluginState.absent,
         call: false, // the plus panel's 语音通话 entry is hidden in this fork

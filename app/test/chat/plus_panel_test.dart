@@ -122,6 +122,33 @@ List<Rect> _tiles(WidgetTester tester) => [
 ];
 
 void main() {
+  testWidgets('team mode and plan mode follow the reopened session, not the last panel', (tester) async {
+    usePhoneView(tester);
+    await tester.pumpWidget(testApp(
+      Scaffold(body: Builder(builder: (context) => Center(child: Row(children: [
+        for (final id in ['a', 'b'])
+          TextButton(onPressed: () => showPlusPanel(context, sessionId: id), child: Text(id)),
+      ])))),
+      overrides: [
+        ...ChatHarness().overrides,
+        hostSessionsProvider.overrideWithValue(const {}),
+        sessionModesProvider.overrideWith((ref, id) => SessionModes(plan: id == 'a')),
+        teamProvider.overrideWith2((id) => FakeTeam(id, TeamSnapshot(enabled: id == 'b'))),
+      ],
+    ));
+    for (final id in ['a', 'b', 'a']) {
+      await tester.tap(find.text(id));
+      await pumpFrames(tester);
+      bool enabled(String key) => tester.widget<Switch>(
+        find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Switch)),
+      ).value;
+      expect(enabled('plus-plan'), id == 'a');
+      expect(enabled('plus-team'), id == 'b');
+      await tester.tapAt(const Offset(380, 60));
+      await pumpFrames(tester);
+    }
+  });
+
   for (final rejected in [false, true]) {
     testWidgets('team mode sends the root id and respects host refusal: $rejected', (tester) async {
       final carrier = FakePluginCarrier();
@@ -183,9 +210,10 @@ void main() {
       }
     }
 
-    testWidgets('a new chat has tiles only', (tester) async {
+    testWidgets('a standalone attachment picker does not offer chat modes', (tester) async {
       await _openPanel(tester, session: null);
       expect(find.text('本对话'), findsNothing);
+      expect(find.byType(Switch), findsNothing);
     });
 
     testWidgets('生成 closes the panel with its choice', (tester) async {

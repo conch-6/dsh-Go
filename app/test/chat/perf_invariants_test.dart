@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dsh_app/state/phone_thought.dart';
 import 'package:dsh_app/state/run_pulse.dart';
+import 'package:dsh_app/state/session_detail_state.dart';
 import 'package:dsh_app/state/session_modes.dart';
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui_reply.dart';
 import 'package:dsh_app/ui/chat/render/code_block.dart';
@@ -15,6 +16,23 @@ DshEvent _ev(int seq, String type, Map<String, Object?> data) => parseFollowFram
 });
 
 void main() {
+  test('foldSessionModes restores a pending plan switch in both directions until a newer event', () {
+    expect(SessionPanels.empty.selectedPlan, isNull);
+    for (final active in [false, true]) {
+      final snapshot = SessionProjections(5, {
+        'plan': {'active': active, 'pending': true},
+      });
+      final log = ChatTranscript();
+      expect(SessionPanels.fromProjections(snapshot.values).selectedPlan, !active);
+      expect(SessionPanels(planActive: active).selectedPlan, active);
+      log.apply(_ev(4, 'plan/mode', {'active': active}));
+      expect(foldSessionModes(snapshot, log.events).plan, !active);
+      expect(foldSessionModes(snapshot, log.events.toList()).plan, !active);
+      log.apply(_ev(6, 'plan/mode', {'active': active}));
+      expect(foldSessionModes(snapshot, log.events).plan, active);
+    }
+  });
+
   test('foldSessionModes caches incremental appends and invalidates on epoch or projection changes', () {
     final transcript = ChatTranscript();
     transcript.apply(_ev(1, 'permission/preset', {'preset': 'read-only'}));

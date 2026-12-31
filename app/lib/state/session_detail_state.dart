@@ -49,12 +49,12 @@ class SessionGoal {
 class SessionPanels {
   const SessionPanels({
     this.goal,
-    this.planActive = false,
+    bool? planActive,
     this.planPending = false,
     this.todos,
     this.conversationContinuation,
     this.timeline,
-  });
+  }) : _planActive = planActive;
 
   static const empty = SessionPanels();
 
@@ -63,7 +63,7 @@ class SessionPanels {
     final todos = values['todos'];
     return SessionPanels(
       goal: SessionGoal.fromJson(values['goal']),
-      planActive: plan is Map && plan['active'] == true,
+      planActive: plan is Map ? plan['active'] == true : null,
       planPending: plan is Map && plan['pending'] == true,
       todos: todos is List ? todos.map(TodoItem.fromJson).toList(growable: false) : null,
       conversationContinuation: SessionProjections(-1, values).conversationContinuation,
@@ -72,8 +72,13 @@ class SessionPanels {
   }
 
   final SessionGoal? goal;
-  final bool planActive;
+  final bool? _planActive;
+  bool get planActive => _planActive == true;
   final bool planPending;
+
+  /// Null until the control stream supplies a plan projection. During a turn
+  /// the selected mode can differ from the one the current step is using.
+  bool? get selectedPlan => _planActive == null ? null : planActive != planPending;
 
   /// Null when the projection has no todo list (the chat log may still).
   final List<TodoItem>? todos;
