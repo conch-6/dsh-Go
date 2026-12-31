@@ -1,9 +1,5 @@
-// One menu for every message, after DSH Web's `MessageIconActions` (copy,
-// branch) with a long-press sheet. Long-press a bubble or a reply,
-// or tap ⋯ at the end of a reply's action row: the same sheet. A preview, then
-// what you do with this message, then what opens a new conversation (DSH
-// forks; the source stays as it is). Pictures in messages get the same sheet
-// with the picture as the preview.
+// Mobile prompts float a short action bar next to the bubble. Replies,
+// desktop messages and pictures keep their preview and action sheet.
 
 import 'package:flutter/material.dart';
 
@@ -129,35 +125,100 @@ Future<MessageAction?> showMessageMenu(
   );
 }
 
-/// A whole-prompt action bar, independent of platform text selection.
-Future<MessageAction?> showPromptActions(BuildContext context, {required bool canQuote}) {
+/// [context] belongs to the bubble itself. Screen-reader actions have no [pressY].
+Future<MessageAction?> showPromptActions(BuildContext context, {required bool canQuote, double? pressY}) {
   Feel.press();
+  final box = context.findRenderObject()! as RenderBox;
+  final overlay = Navigator.of(context, rootNavigator: true).overlay!.context.findRenderObject();
+  final anchor = box.localToGlobal(Offset.zero, ancestor: overlay) & box.size;
   final actions = [MessageAction.copy, if (canQuote) MessageAction.quote, MessageAction.selectText];
-  return showAppSheet<MessageAction>(
-    context,
-    builder: (sheet) => SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      child: Row(
+  return showGeneralDialog<MessageAction>(
+    context: context,
+    requestFocus: false,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.transparent,
+    transitionDuration: AppMotion.of(context, AppMotion.quick),
+    pageBuilder: (menu, _, _) {
+      final media = MediaQuery.of(menu);
+      final padding = media.padding + media.viewInsets + const EdgeInsets.all(8);
+      final colors = Theme.of(menu).colorScheme;
+      final style = TextButton.styleFrom(
+        foregroundColor: colors.onSurface,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        shape: const RoundedRectangleBorder(borderRadius: AppShape.radiusSm),
+      );
+      final buttons = Row(
         children: [
           for (final action in actions)
             Expanded(
               child: TextButton(
-                onPressed: () => Navigator.pop(sheet, action),
+                style: style,
+                onPressed: () => Navigator.pop(menu, action),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(action.icon, size: 22),
-                    const SizedBox(height: 6),
+                    Icon(action.icon, size: 20),
+                    const SizedBox(height: 4),
                     Text(action.label, textAlign: TextAlign.center),
                   ],
                 ),
               ),
             ),
         ],
-      ),
-    ),
+      );
+      return Padding(
+        padding: padding,
+        child: CustomSingleChildLayout(
+          delegate: _PromptActionsLayout(anchor.translate(-padding.left, -padding.top), pressY),
+          child: Material(
+            color: colors.surface,
+            elevation: 8,
+            shadowColor: Colors.black.withValues(alpha: 0.3),
+            shape: AppShape.outlined(colors.outlineVariant.withValues(alpha: 0.5)),
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(
+              width: 80.0 * actions.length,
+              child: SingleChildScrollView(child: buttons),
+            ),
+          ),
+        ),
+      );
+    },
   );
+}
+
+class _PromptActionsLayout extends SingleChildLayoutDelegate {
+  const _PromptActionsLayout(this.anchor, this.pressY);
+
+  final Rect anchor;
+  final double? pressY;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    const gap = 8.0;
+    final x = anchor.right - childSize.width;
+    final maxY = size.height - childSize.height;
+    final above = anchor.top - gap - childSize.height;
+    final below = anchor.bottom + gap;
+    var y = above;
+    if (above < 0) {
+      y = below;
+      if (below > maxY) {
+        // A long prompt can span the entire viewport. Stay near the finger.
+        final finger = anchor.top + (pressY ?? anchor.height / 2);
+        final near = finger - gap - childSize.height;
+        y = near >= 0 ? near : finger + gap;
+      }
+    }
+    return Offset(x.clamp(0.0, size.width - childSize.width).toDouble(), y.clamp(0.0, maxY).toDouble());
+  }
+
+  @override
+  bool shouldRelayout(_PromptActionsLayout oldDelegate) => anchor != oldDelegate.anchor || pressY != oldDelegate.pressY;
 }
 
 /// The menu of a picture in a message: [image] as the preview, named [name].

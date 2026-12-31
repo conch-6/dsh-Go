@@ -79,6 +79,63 @@ void main() {
     expect(expand, findsNothing);
   });
 
+  for (final nearTop in [true, false]) {
+    testWidgets('floating prompt actions sit ${nearTop ? 'below' : 'above'} the text bubble', (tester) async {
+      usePhoneView(tester);
+      final quotes = <String>[];
+      await tester.pumpWidget(
+        testApp(
+          Scaffold(
+            body: Stack(
+              children: [
+                Positioned(
+                  top: nearTop ? 32 : 420,
+                  right: 24,
+                  width: 300,
+                  child: UserBubble(
+                    text: '正文',
+                    attachments: nearTop ? null : const SizedBox(height: 100),
+                    onQuote: quotes.add,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final bubble = tester.getRect(find.ancestor(of: find.text('正文'), matching: find.byType(DecoratedBox)).first);
+      await tester.longPress(find.text('正文'));
+      await pumpFrames(tester);
+      final copy = tester.getRect(find.widgetWithText(TextButton, '复制'));
+      final select = tester.getRect(find.widgetWithText(TextButton, '选择文字'));
+      expect(nearTop ? copy.top - bubble.bottom : bubble.top - copy.bottom, inInclusiveRange(4, 16));
+      expect(select.right, closeTo(bubble.right, 8));
+      expect(copy.top, select.top);
+      await tester.tapAt(const Offset(12, 300));
+      await pumpFrames(tester);
+      expect(find.text('复制'), findsNothing);
+      expect(quotes, isEmpty);
+    });
+  }
+
+  testWidgets('floating prompt actions stay near the press on a screen-high prompt with the keyboard up', (tester) async {
+    usePhoneView(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+    final text = List.filled(80, '长消息正文').join('\n');
+    await tester.pumpWidget(testApp(Scaffold(body: SingleChildScrollView(child: UserBubble(text: text)))));
+    final press = Offset(tester.getCenter(find.text(text)).dx, 460);
+    await tester.longPressAt(press);
+    await pumpFrames(tester);
+    final copy = tester.getRect(find.widgetWithText(TextButton, '复制').hitTestable());
+    expect(press.dy - copy.bottom, inInclusiveRange(4, 24));
+    expect(copy.left, greaterThanOrEqualTo(8));
+    expect(find.text('选择文字').hitTestable(), findsOneWidget);
+    expect(find.text('引用'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await pumpFrames(tester);
+    expect(find.text('复制'), findsNothing);
+  });
+
   testWidgets('a prompt opens only three app actions and quotes its own body', (tester) async {
     usePhoneView(tester);
     final quotes = <String>[];

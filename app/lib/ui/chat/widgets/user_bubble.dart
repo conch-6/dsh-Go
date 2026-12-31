@@ -95,7 +95,7 @@ class UserBubble extends StatelessWidget {
     }
   }
 
-  Future<void> _menu(BuildContext context) async {
+  Future<void> _menu(BuildContext context, {double? pressY}) async {
     final onEdit = this.onEdit;
     final onQuote = this.onQuote;
     final action = isDesktop
@@ -110,7 +110,7 @@ class UserBubble extends StatelessWidget {
               if (onEdit != null) MessageAction.edit,
             ],
           )
-        : await showPromptActions(context, canQuote: onQuote != null);
+        : await showPromptActions(context, canQuote: onQuote != null, pressY: pressY);
     if (!context.mounted || action == null) return;
     switch (action) {
       case MessageAction.copy:
@@ -227,14 +227,15 @@ class UserBubble extends StatelessWidget {
               shape: themeStyle.bubbleShape(),
             ),
           };
-    final bubble = Semantics(
+    // Anchor the menu to the painted bubble, not its attachments, stamp or row.
+    Widget buildBubble(BuildContext context) => Semantics(
       container: true,
       header: true,
       onLongPress: () => _menu(context),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        onLongPress: isDesktop ? null : () => _menu(context),
+        onLongPressStart: isDesktop ? null : (event) => _menu(context, pressY: event.localPosition.dy),
         child: DecoratedBox(
           decoration: bubbleDecoration,
           child: Padding(
@@ -285,7 +286,7 @@ class UserBubble extends StatelessWidget {
                   child: AnimatedOpacity(
                     opacity: pendingLabel == null ? 1 : 0.72,
                     duration: AppMotion.of(context, AppMotion.quick),
-                    child: bubble,
+                    child: Builder(builder: buildBubble),
                   ),
                 ),
               if (generate case (:final header, description: _))
