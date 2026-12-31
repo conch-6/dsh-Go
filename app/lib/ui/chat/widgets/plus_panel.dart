@@ -430,7 +430,7 @@ class _PlanModeRowState extends ConsumerState<PlanModeRow> {
   @override
   Widget build(BuildContext context) {
     final logged = ref.watch(sessionPanelsProvider(widget.sessionId).select((s) => s.selectedPlan)) ??
-        ref.watch(sessionModesProvider(widget.sessionId).select((m) => m.plan));
+        ref.watch<bool>(sessionModesProvider(widget.sessionId).select((m) => m.plan));
     if (_plan == logged) _plan = null;
     final plan = _plan ?? logged;
     if (widget.compact) {
