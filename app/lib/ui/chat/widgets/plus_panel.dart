@@ -572,15 +572,19 @@ class _SessionPermissionPageState extends ConsumerState<SessionPermissionPage> {
   void _toast(String text) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _pick(String value, String? current) async {
-    if (_busy || value == current) return;
-    if (!await confirmPermission(context, value) || !mounted) return;
+    final host = ref.read(activeHostProvider);
+    final id = widget.sessionId;
+    final setups = ref.read(owedSetupsProvider.notifier);
+    if (_busy || (value == current && setups.of(host, id)?.permission == null)) return;
+    if (!await confirmPermission(context, value) || !mounted || ref.read(activeHostProvider) != host) return;
     setState(() {
       _busy = true;
       _picked = value;
     });
-    final ok = await ref.read(chatProvider(widget.sessionId).notifier).runCommand('/permission $value');
+    final ok = await ref.read(chatProvider(id).notifier).runCommand('/permission $value');
+    if (ok) await setups.permissionChanged(host, id, value);
     if (!mounted) return;
-    ref.invalidate(permissionStateProvider(widget.sessionId));
+    ref.invalidate(permissionStateProvider(id));
     setState(() {
       _busy = false;
       if (!ok) _picked = null;

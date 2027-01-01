@@ -72,6 +72,7 @@ import '../common/ui_trace.dart';
 import '../common/smooth_size.dart';
 import '../common/status_dot.dart';
 import '../features/all_features_page.dart';
+import '../features/permission_page.dart' show confirmPermission;
 import '../features/session_export_page.dart';
 import '../onboarding/local_install.dart';
 import '../pets/pet_perch.dart';
@@ -125,6 +126,7 @@ import 'mention/mention_controller.dart';
 import 'mention/mention_picker.dart';
 import 'mention/mention_text_controller.dart';
 import 'model_sheet.dart';
+import 'owed_preset.dart';
 import 'run_info.dart';
 import 'session_usage_footer.dart';
 import 'slash_palette.dart';
@@ -700,9 +702,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     if (current != null) {
       // A session made on the new-chat screen may still owe its picks (a
       // failed apply, kept across screens and restarts): settle them first.
-      // (The saved ones are read when this screen starts, long before a send.)
       final host = ref.read(activeHostProvider);
-      final owed = ref.read(owedSetupsProvider.notifier).of(host, current);
+      final setups = ref.read(owedSetupsProvider.notifier);
+      await setups.ready;
+      if (!isCurrent() || ref.read(activeHostProvider) != host || ref.read(currentSessionProvider) != current) return null;
+      final owed = setups.of(host, current);
       if (owed != null && !await _applyOwedSetup(host, current, owed, isCurrent)) return null;
       return current;
     }
@@ -808,7 +812,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       if (!setup.isEmpty) {
         ref.read(owedSetupsProvider.notifier).put(host, sessionId, setup);
         if (!ownsCreation()) return null;
-        if (!await _applyOwedSetup(host, sessionId, setup, ownsCreation)) return null;
+        if (!await _applyOwedSetup(host, sessionId, setup, ownsCreation, firstAttempt: true)) return null;
       }
       if (!ownsCreation() || _draftKey != sessionId || ref.read(currentSessionProvider) != sessionId) return null;
       return sessionId;
@@ -823,7 +827,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   /// across screens and restarts) until the Host confirms it, and is retried
   /// on the next send: the message must not go out under a setup the person
   /// did not choose.
-  Future<bool> _applyOwedSetup(HostRef host, String sessionId, OwedSetup owed, bool Function() isCurrent) async {
+  Future<bool> _applyOwedSetup(
+    HostRef host,
+    String sessionId,
+    OwedSetup owed,
+    bool Function() isCurrent, {
+    bool firstAttempt = false,
+  }) async {
     if (_applyingSetup != null) return false;
     final client = ref.read(activeConnectionProvider).value?.client;
     if (client == null) return false;
@@ -831,33 +841,56 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final container = ProviderScope.containerOf(context, listen: false);
     final setups = ref.read(owedSetupsProvider.notifier);
     final attempt = Object();
+    final generation = client.mux.generation;
     _applyingSetup = attempt;
-    bool current() => identical(_applyingSetup, attempt) && mounted && isCurrent();
+    bool current() =>
+        identical(_applyingSetup, attempt) &&
+        _sameConnection(client, generation) &&
+        ref.read(activeHostProvider) == host &&
+        isCurrent();
     var failure = appL10n.viewNewChatModesFailed;
+    var stage = 'snapshot';
     try {
+      final live = owed.preset == null && owed.permission == null ? null : await readChatSetup(client, sessionId);
+      if (!mounted || !current() || !identical(setups.of(host, sessionId), owed)) return false;
       if (owed.preset case final preset?) {
-        await client.selectAgentPreset(sessionId, preset);
+        stage = 'preset';
+        if (!await ensureOwedPreset(context, client, sessionId, preset, live, current)) return false;
+        if (!current() || !identical(setups.of(host, sessionId), owed)) return false;
         setups.settled(host, sessionId, preset: preset);
-        if (!current()) return false;
       }
       if (owed.permission case final permission?) {
-        final CommandResult result;
-        try {
-          result = await client.setPermissionPreset(sessionId, permission);
-        } finally {
-          container.invalidate(permissionStateProvider(sessionId));
+        stage = 'permission';
+        // A changed preset or a long confirmation can invalidate the first read.
+        final samePreset = owed.preset == null || live?.agentPreset == owed.preset;
+        final snapshot = samePreset || live == null ? live : await readChatSetup(client, sessionId);
+        if (!mounted || !current() || setups.of(host, sessionId)?.permission != permission) return false;
+        if (snapshot?.permissionPreset != permission) {
+          // Never replay an old Full Access / Auto grant over a stricter choice.
+          if (!firstAttempt || snapshot?.values['agentPresetSelectable'] == false || snapshot?.blank == false) {
+            if (!await confirmPermission(context, permission)) return false;
+            if (!current() || setups.of(host, sessionId)?.permission != permission) return false;
+          }
+          final CommandResult result;
+          try {
+            result = await client.setPermissionPreset(sessionId, permission);
+          } finally {
+            container.invalidate(permissionStateProvider(sessionId));
+          }
+          if (!result.success) throw DshRemoteException('permission', result.text ?? permission);
         }
-        if (!result.success) throw DshRemoteException('permission', result.text ?? permission);
         setups.settled(host, sessionId, permission: permission);
         if (!current()) return false;
       }
       if (owed.model case final model?) {
+        stage = 'model';
         // setModel says itself what went wrong.
         if (!await ref.read(chatProvider(sessionId).notifier).setModel(model)) return false;
         setups.settled(host, sessionId, model: model);
         if (!current()) return false;
       }
       if (owed.plan) {
+        stage = 'plan';
         failure = '${appL10n.hubSessionPlanMode} · ${appL10n.featuresSwitchFailed}';
         final result = await client.executeCommand(sessionId, '/plan');
         if (!result.success) {
@@ -868,6 +901,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         if (!current()) return false;
       }
       if (owed.team case final team?) {
+        stage = 'team';
         failure = '${appL10n.botsTeamwork} · ${appL10n.botsTeamModeFailed}';
         final supported = await setTeamMode(client, sessionId, enabled: team);
         if (!supported) {
@@ -882,6 +916,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     } catch (e) {
       // The session exists by now, so the new-chat error slot is gone: say it
       // where the person is looking. The message stays in the composer.
+      appErrorLog.record(
+        AppErrorSource.session,
+        'chat_setup_failure host=${host.kind.name} stage=$stage category=${chatFailureCategory(e)}${chatFailureCode(e)}',
+        StackTrace.empty,
+      );
       if (current()) _toast(chatErrorText(e, action: failure));
       return false;
     } finally {
@@ -1886,7 +1925,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             return made;
           }
           // Picks it still owes (a failed apply on the new-chat screen) are settled before it is spoken to.
-          final owed = ref.read(owedSetupsProvider.notifier).of(host, id);
+          final setups = ref.read(owedSetupsProvider.notifier);
+          await setups.ready;
+          if (!mounted || ref.read(activeHostProvider) != host) return null;
+          final owed = setups.of(host, id);
           if (owed != null && !await _applyOwedSetup(host, id, owed, () => mounted)) return null;
           return id;
         },

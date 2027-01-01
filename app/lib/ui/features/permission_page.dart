@@ -18,6 +18,7 @@ import '../../state/android_features.dart';
 import '../../state/connection_state.dart';
 import '../../state/engine_settings_state.dart' show describeSettingsError;
 import '../../state/features_state.dart';
+import '../../state/new_chat_modes.dart' show owedSetupsProvider;
 import '../../state/settings_state.dart';
 import '../../state/system_actions_state.dart';
 import '../../runtime/runtime_bridge.dart';
@@ -90,18 +91,23 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
 
   Future<void> _setCurrent(String value) async {
     final sessionId = widget.sessionId;
+    final host = ref.read(activeHostProvider);
     final client = ref.read(activeConnectionProvider).value?.client;
     if (sessionId == null || client == null || _busy) return;
-    if (!await _confirm(value) || !mounted) return;
+    if (!await _confirm(value) || !mounted || ref.read(activeHostProvider) != host) return;
+    final setups = ref.read(owedSetupsProvider.notifier);
     setState(() => _busy = true);
     try {
       final result = await client.setPermissionPreset(sessionId, value);
+      if (result.success) await setups.permissionChanged(host, sessionId, value);
       if (!result.success && mounted) _toast(context.l10n.featuresSwitchFailed);
     } catch (e) {
       if (mounted) _toast(featureErrorText(context.l10n.featuresSwitchFailed, e));
     } finally {
-      ref.invalidate(permissionStateProvider(sessionId));
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        ref.invalidate(permissionStateProvider(sessionId));
+        setState(() => _busy = false);
+      }
     }
   }
 

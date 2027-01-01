@@ -32,6 +32,8 @@ ChatError chatError(Object error, {required String action}) {
       // mount (the detail lists which), or the preset is gone — with the
       // plugin that declared it, say one too old for this engine (#3685).
       'agent-preset/invalid' => appL10n.stateChatPresetBroken,
+      'agent-preset/locked' => appL10n.viewChatPresetUnknown,
+      'permission' => appL10n.viewChatPermissionRetry,
       'agent-preset/not-found' => switch (details['agentPreset']) {
         final String preset => appL10n.stateChatPresetGone(preset),
         _ => appL10n.stateChatPresetMissing,

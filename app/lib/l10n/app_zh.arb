@@ -22617,6 +22617,19 @@
   "viewNewChatUnavailable": "不可用",
   "viewNewChatChange": "更改",
   "viewNewChatModesFailed": "没能设置预设或权限，消息还没发出",
+  "viewLockedChatPreset": "这条对话已使用「{active}」，不能再切换到「{requested}」。要用「{active}」继续吗？取消会保留草稿。",
+  "@viewLockedChatPreset": {
+    "placeholders": {
+      "active": {
+        "type": "String"
+      },
+      "requested": {
+        "type": "String"
+      }
+    }
+  },
+  "viewChatPresetUnknown": "对话已开始，但无法确认当前预设。草稿已保留，请重连后再试。",
+  "viewChatPermissionRetry": "请在「＋ → 权限」里重新选择本对话的权限。",
   "viewGreetingMorning": "早上好",
   "viewGreetingNoon": "中午好",
   "viewGreetingAfternoon": "下午好",

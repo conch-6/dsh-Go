@@ -4,8 +4,10 @@
 // did not choose when applying fails, not even after a restart.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dsh_app/state/connection_state.dart';
+import 'package:dsh_app/state/hosts_state.dart' show HostRef, activeHostProvider;
 import 'package:dsh_app/state/models_state.dart' show pendingModelProvider;
 import 'package:dsh_app/state/new_chat_modes.dart';
 import 'package:dsh_app/state/features_state.dart' show PermissionOption, PermissionState, agentPresetsProvider;
@@ -97,6 +99,8 @@ void main() {
     await loadTestFonts();
     tipStart = (_) => 0;
   });
+
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   for (final lookup in [false, true]) {
     testWidgets('welcome plan and team mode stay on the draft until first send (lookup: $lookup)', (tester) async {
@@ -271,6 +275,174 @@ void main() {
     expect(host.calls('commands/execute'), isEmpty);
     expect(host.calls('agentTeams/setEnabled'), isEmpty);
     expect(harness.controllers['fresh']!.sent, ['你好']);
+  });
+
+  // A welcome-page lookup can become a real conversation on another device
+  // while this phone still has its first-send settings saved.
+  _Host startedHost(String? actual) {
+    final host = _Host();
+    host.carrier.handlers['session/projections'] = (_) => {
+      'asOfSeq': 469,
+      'values': {'agentPreset': actual, 'agentPresetSelectable': false},
+    };
+    host.carrier.handlers['agentPresets/select'] = (args) => throw DshRemoteException(
+      'agent-preset/locked', 'This session has already started', {'agentPreset': args['agentPreset']},
+    );
+    return host;
+  }
+
+  void owe(WidgetTester tester, OwedSetup setup) {
+    final c = _container(tester);
+    c.read(owedSetupsProvider.notifier).put(c.read(activeHostProvider), 'old', setup);
+  }
+
+  testWidgets('restored preset already locked in: no reselection and exactly one send', (tester) async {
+    final other = OwedSetups.key(const HostRef.ssh('other'), 'old');
+    SharedPreferences.setMockInitialValues({
+      OwedSetups.preferenceKey: jsonEncode({
+        OwedSetups.key(HostRef.local, 'old'): {'preset': 'standard'},
+        other: {'preset': 'minimal'},
+      }),
+    });
+    addTearDown(() => SharedPreferences.setMockInitialValues({}));
+    final host = startedHost('standard');
+    final harness = ChatHarness(session: 'old');
+    await _pump(tester, harness, host);
+    expect(_container(tester).read(owedSetupsProvider), hasLength(2));
+    await _send(tester, '继续');
+    expect(harness.controllers['old']!.sent, ['继续']);
+    expect(host.calls('agentPresets/select'), isEmpty);
+    expect(_container(tester).read(owedSetupsProvider).keys, [other]);
+    final prefs = await SharedPreferences.getInstance();
+    expect((jsonDecode(prefs.getString(OwedSetups.preferenceKey)!) as Map).keys, [other]);
+  });
+
+  testWidgets('a different locked preset needs consent and cancelling keeps the draft', (tester) async {
+    final host = startedHost('standard');
+    final harness = ChatHarness(session: 'old');
+    await _pump(tester, harness, host);
+    owe(tester, const OwedSetup(preset: 'minimal', permission: 'read-only'));
+    await _send(tester, '原文');
+    expect(find.textContaining('标准模式'), findsWidgets);
+    expect(find.textContaining('极简模式'), findsWidgets);
+    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await pumpFrames(tester);
+    expect(harness.controllers['old']!.sent, isEmpty);
+    expect(host.calls('commands/execute'), isEmpty);
+    expect(_container(tester).read(owedSetupsProvider).values.single.preset, 'minimal');
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '原文');
+    await tester.tap(find.byIcon(AppIcons.send));
+    await pumpFrames(tester);
+    await tester.tap(find.widgetWithText(FilledButton, '继续'));
+    await pumpFrames(tester);
+    expect(host.calls('agentPresets/select'), isEmpty);
+    expect(host.calls('commands/execute').map((a) => a['line']), ['/permission read-only']);
+    expect(harness.controllers['old']!.sent, ['原文']);
+    expect(_container(tester).read(owedSetupsProvider), isEmpty);
+  });
+
+  testWidgets('a confirmed manual permission supersedes the stale pick but keeps other settings', (tester) async {
+    final host = startedHost('standard');
+    final harness = ChatHarness(session: 'old', newChatCatalogs: true);
+    await _pump(tester, harness, host);
+    owe(tester, const OwedSetup(permission: 'danger-full-access', team: false));
+    await tester.tap(find.byType(AttachButton));
+    await pumpFrames(tester);
+    await tester.tap(find.text('权限'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('仅可查看'));
+    await pumpFrames(tester);
+    expect(harness.controllers['old']!.commandLines, ['/permission read-only']);
+    final pending = _container(tester).read(owedSetupsProvider).values.single;
+    expect(pending.permission, isNull);
+    expect(pending.team, isFalse);
+  });
+
+  testWidgets('an old full access request cannot silently loosen an existing chat', (tester) async {
+    final host = startedHost('standard');
+    host.carrier.handlers['session/projections'] = (_) => {
+      'values': {
+        'agentPreset': 'standard',
+        'agentPresetSelectable': false,
+        'permissions': {'currentValue': 'read-only'},
+      },
+    };
+    final harness = ChatHarness(session: 'old');
+    await _pump(tester, harness, host);
+    owe(tester, const OwedSetup(permission: 'danger-full-access'));
+    await _send(tester, '保持只读');
+    expect(host.calls('commands/execute'), isEmpty);
+    expect(harness.controllers['old']!.sent, isEmpty);
+    expect(_container(tester).read(owedSetupsProvider).values.single.permission, 'danger-full-access');
+  });
+
+  testWidgets('a matching effective permission does not need another permission command', (tester) async {
+    final host = startedHost('standard')..failPermission = true;
+    host.carrier.handlers['session/projections'] = (_) => {
+      'values': {
+        'permissions': {'currentValue': 'read-only'},
+      },
+    };
+    final harness = ChatHarness(session: 'old');
+    await _pump(tester, harness, host);
+    owe(tester, const OwedSetup(permission: 'read-only'));
+    await _send(tester, '继续');
+    expect(host.calls('commands/execute'), isEmpty);
+    expect(harness.controllers['old']!.sent, ['继续']);
+    expect(_container(tester).read(owedSetupsProvider), isEmpty);
+  });
+
+  testWidgets('lock during selection requires a fresh host identity, not the requested id in error details', (tester) async {
+    final host = startedHost('standard');
+    final harness = ChatHarness(session: 'old');
+    await _pump(tester, harness, host);
+    owe(tester, const OwedSetup(preset: 'minimal'));
+    var locked = false;
+    host.carrier.handlers['session/projections'] = (_) => {
+      'values': {'agentPreset': 'standard', 'agentPresetSelectable': !locked},
+    };
+    host.carrier.handlers['agentPresets/select'] = (_) {
+      locked = true;
+      throw const DshRemoteException('agent-preset/locked', 'started', {'agentPreset': 'minimal'});
+    };
+    await _send(tester, '不应偷发');
+    expect(host.calls('agentPresets/select'), hasLength(1));
+    expect(harness.controllers['old']!.sent, isEmpty);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await pumpFrames(tester);
+    expect(_container(tester).read(owedSetupsProvider).values.single.preset, 'minimal');
+  });
+
+  testWidgets('unknown locked identity holds the draft; matching preset never bypasses rejected permissions', (tester) async {
+    final host = startedHost(null)..failPermission = true;
+    final harness = ChatHarness(session: 'old');
+    await _pump(tester, harness, host);
+    owe(tester, const OwedSetup(preset: 'standard', permission: 'read-only'));
+    await _send(tester, '保留');
+    expect(harness.controllers['old']!.sent, isEmpty);
+    expect(host.calls('commands/execute'), isEmpty);
+    expect(_container(tester).read(owedSetupsProvider).values.single.preset, 'standard');
+    host.carrier.handlers['session/projections'] = (_) => {
+      'values': {'agentPreset': 'standard', 'agentPresetSelectable': false},
+    };
+    await tester.pump(const Duration(seconds: 5));
+    await pumpFrames(tester);
+    await tester.tap(find.byIcon(AppIcons.send));
+    await pumpFrames(tester);
+    expect(harness.controllers['old']!.sent, isEmpty);
+    final remaining = _container(tester).read(owedSetupsProvider).values.single;
+    expect(remaining.preset, isNull);
+    expect(remaining.permission, 'read-only');
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '保留');
+    host.failPermission = false;
+    await tester.pump(const Duration(seconds: 5));
+    await pumpFrames(tester);
+    await tester.tap(find.byIcon(AppIcons.send));
+    await pumpFrames(tester);
+    expect(harness.controllers['old']!.sent, ['保留']);
+    expect(host.calls('commands/execute'), hasLength(2));
+    expect(host.calls('agentPresets/select'), isEmpty);
   });
 
   testWidgets('a permission that does not apply holds the message; the retry applies only what is owed', (

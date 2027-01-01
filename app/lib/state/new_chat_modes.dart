@@ -147,6 +147,8 @@ class OwedSetups extends Notifier<Map<String, OwedSetup>> {
 
   late Future<void> _restored;
 
+  Future<void> get ready => _restored;
+
   /// Written before the saved setups were in: this run's value wins.
   final _touched = <String>{};
 
@@ -218,6 +220,26 @@ class OwedSetups extends Notifier<Map<String, OwedSetup>> {
   void dropModel(HostRef host, String sessionId) {
     final model = of(host, sessionId)?.model;
     if (model != null) settled(host, sessionId, model: model);
+  }
+
+  /// A confirmed manual pick replaces an old first-send permission. Keep the
+  /// new pick if a later preset switch could still change its defaults.
+  Future<void> permissionChanged(HostRef host, String sessionId, String value) async {
+    await _restored;
+    if (!ref.mounted) return;
+    final owed = of(host, sessionId);
+    if (owed == null || owed.permission == null) return;
+    put(
+      host,
+      sessionId,
+      OwedSetup(
+        preset: owed.preset,
+        permission: owed.preset == null ? null : value,
+        model: owed.model,
+        plan: owed.plan,
+        team: owed.team,
+      ),
+    );
   }
 
   Future<void> _write() async {
